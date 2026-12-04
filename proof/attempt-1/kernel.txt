@@ -1,0 +1,41 @@
+-- dmesg
+[   11.791837] kauditd_printk_skb: 174 callbacks suppressed
+[   11.791842] audit: type=1400 audit(1796355973.021:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1208 comm="apparmor_parser"
+[   11.959630] audit: type=1400 audit(1796355973.189:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1335 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   11.963015] audit: type=1400 audit(1796355973.192:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1335 comm="systemd-detect-" capability=38  capname="perfmon"
+[   11.963188] audit: type=1400 audit(1796355973.192:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1335 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   12.192291] loop0: detected capacity change from 0 to 8
+[   12.284735] NET: Registered PF_QIPCRTR protocol family
+[   12.462383] audit: type=1400 audit(1796355973.692:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1458 comm="apparmor_parser"
+[   12.578803] Adding 3145724k swap on /swapfile.  Priority:-1 extents:8 across:9363452k 
+[   12.970425] audit: type=1400 audit(1796355974.200:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1622 comm="apparmor_parser"
+[   13.286875] Initializing XFRM netlink socket
+[   13.309953] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   13.515064] systemd-fstab-generator[1885]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   14.603867] systemd-fstab-generator[2066]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   14.925813] systemd-fstab-generator[2136]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   49.025817] hv_balloon: Max. dynamic memory size: 16384 MB
+[   54.268601] hv_netvsc 6045bdd4-8f9b-6045-bdd4-8f9b6045bdd4 eth0: VF slot 1 added
+[   54.270178] hv_pci c8ad11d6-cfdd-4b73-af5c-00639f481934: PCI VMBus probing: Using version 0x10004
+[   54.271763] hv_pci c8ad11d6-cfdd-4b73-af5c-00639f481934: PCI host bridge to bus cfdd:00
+[   54.271769] pci_bus cfdd:00: root bus resource [mem 0xfc0000000-0xfc00fffff window]
+[   54.271775] pci_bus cfdd:00: No busn resource found for root bus, will use [bus 00-ff]
+[   54.274251] pci cfdd:00:02.0: [15b3:1016] type 00 class 0x020000 PCIe Endpoint
+[   54.279624] pci cfdd:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]
+[   54.280516] pci cfdd:00:02.0: enabling Extended Tags
+[   54.289400] pci cfdd:00:02.0: 0.000 Gb/s available PCIe bandwidth, limited by Unknown x0 link at cfdd:00:02.0 (capable of 63.008 Gb/s with 8.0 GT/s PCIe x8 link)
+[   54.315398] pci_bus cfdd:00: busn_res: [bus 00-ff] end is updated to 00
+[   54.315415] pci cfdd:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]: assigned
+[   54.530682] mlx5_core cfdd:00:02.0: enabling device (0000 -> 0002)
+[   54.533785] mlx5_core cfdd:00:02.0: firmware version: 14.30.5034
+[   54.676260] mlx5_core cfdd:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[   54.754489] hv_netvsc 6045bdd4-8f9b-6045-bdd4-8f9b6045bdd4 eth0: VF registering: eth1
+[   54.754543] mlx5_core cfdd:00:02.0 eth1: joined to eth0
+[   54.755119] mlx5_core cfdd:00:02.0: MLX5E: StrdRq(0) RqSz(1024) StrdSz(256) RxCqeCmprss(0 basic)
+[   54.779838] mlx5_core cfdd:00:02.0 enP53213s1: renamed from eth1
+[   54.804460] MACsec IEEE 802.1AE
+[   54.914857] mlx5_core cfdd:00:02.0 enP53213s1: Link up
+[   54.946387] hv_netvsc 6045bdd4-8f9b-6045-bdd4-8f9b6045bdd4 eth0: Data path switched to VF: enP53213s1
+[   54.946647] mlx5_core cfdd:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[  177.002915] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info
+[  761.610011] kvm: kvm [4532]: vcpu0, guest rIP: 0xffffffffa8c03a51 Unhandled WRMSR(0xc0010007) = 0xffff

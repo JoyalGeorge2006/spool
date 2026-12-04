@@ -1,0 +1,56 @@
+INSTRUMENTATION_STATUS: class=com.music.bitchord.OnboardingEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.music.bitchord.OnboardingEmulatorTest:
+INSTRUMENTATION_STATUS: test=onboardingProof
+INSTRUMENTATION_STATUS_CODE: 1
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: class=com.music.bitchord.OnboardingEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:98)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.music.bitchord.OnboardingEmulatorTest.textShown(OnboardingEmulatorTest.kt:66)
+	at com.music.bitchord.OnboardingEmulatorTest.runProof(OnboardingEmulatorTest.kt:162)
+	at com.music.bitchord.OnboardingEmulatorTest.onboardingProof(OnboardingEmulatorTest.kt:128)
+
+INSTRUMENTATION_STATUS: stream=
+Error in onboardingProof(com.music.bitchord.OnboardingEmulatorTest):
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:98)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.music.bitchord.OnboardingEmulatorTest.textShown(OnboardingEmulatorTest.kt:66)
+	at com.music.bitchord.OnboardingEmulatorTest.runProof(OnboardingEmulatorTest.kt:162)
+	at com.music.bitchord.OnboardingEmulatorTest.onboardingProof(OnboardingEmulatorTest.kt:128)
+
+INSTRUMENTATION_STATUS: test=onboardingProof
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 67.721
+There was 1 failure:
+1) onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:98)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.music.bitchord.OnboardingEmulatorTest.textShown(OnboardingEmulatorTest.kt:66)
+	at com.music.bitchord.OnboardingEmulatorTest.runProof(OnboardingEmulatorTest.kt:162)
+	at com.music.bitchord.OnboardingEmulatorTest.onboardingProof(OnboardingEmulatorTest.kt:128)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
