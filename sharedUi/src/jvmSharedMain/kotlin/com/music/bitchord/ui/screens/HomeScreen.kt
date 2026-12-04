@@ -710,17 +710,19 @@ private fun SpeedDialTile(
 ) {
     val text = cardText(pick, listenerName)
     var menuOpen by remember { mutableStateOf(false) }
-    Column(modifier) {
+    // The whole tile (art + title + subtitle) is the tap and long-press target.
+    Column(
+        modifier.longPressMenuClickable(
+            onClick = { onClick(pick, text.title) },
+            onLongClick = { menuOpen = true },
+        ),
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .longPressMenuClickable(
-                    onClick = { onClick(pick, text.title) },
-                    onLongClick = { menuOpen = true },
-                ),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             when {
                 pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
