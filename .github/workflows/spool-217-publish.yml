@@ -20,16 +20,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: RELEASE_COMMIT_PLACEHOLDER
+        ref: fabf592dfceae15f0606a26b5750b08a9a6865d5
     - name: Wait for signed candidate and download exact artifact
       run: |
         set -euo pipefail
-        gh run watch CANDIDATE_RUN_ID_PLACEHOLDER --repo "$REPO" --exit-status
-        gh run download CANDIDATE_RUN_ID_PLACEHOLDER --repo "$REPO" --name spool-217-candidate-CANDIDATE_RUN_ID_PLACEHOLDER-1 --dir candidate
+        gh run watch 47250290319 --repo "$REPO" --exit-status
+        gh run download 47250290319 --repo "$REPO" --name spool-217-candidate-47250290319-1 --dir candidate
         python3 - <<'PY'
         import json,hashlib,pathlib
         m=json.loads(pathlib.Path('candidate/manifest.json').read_text())
-        assert m['commit'].startswith('RELEASE_COMMIT_SHORT_PLACEHOLDER') and m['code']==66 and m['version']=='2.1.7' and m['package']=='app.spool.music'
+        assert m['commit'].startswith('fabf592d') and m['code']==66 and m['version']=='2.1.7' and m['package']=='app.spool.music'
         assert m['certificate_sha256']=='a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee'
         for name,v in m['files'].items():
             p=pathlib.Path('candidate')/name
