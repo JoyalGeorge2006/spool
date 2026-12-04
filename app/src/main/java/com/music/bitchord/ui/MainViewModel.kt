@@ -20,6 +20,7 @@ import com.music.bitchord.data.Taste
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.TopPick
+import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.stats.ReplayPeriod
 import com.music.bitchord.data.stats.TasteProfile
@@ -1938,6 +1939,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val stored = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
             }?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
+                // A row saved before the Speed dial (no Daily tile, not nine) is the
+                // old shelf's shape: never paint it, build the dial instead.
+                ?.takeIf { row -> row.picks.size == 9 && row.picks.any { it.kind == TopPickKind.DAILY } }
             if (!current()) return@launch
             // The taste profile off disk, so a mood tapped before this hour's
             // rebuild still steers by the listener rather than the region.
@@ -2806,7 +2810,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
-        private const val TOP_PICKS_FILE = "top_picks_v4.json"
+        private const val TOP_PICKS_FILE = "top_picks_v5.json"
         private const val TASTE_FILE = "taste_profile_v1.json"
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */
