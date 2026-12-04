@@ -1,5 +1,8 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.MusicRegion
+import com.music.bitchord.data.Taste
+import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.SearchFilter
@@ -13,6 +16,9 @@ import kotlinx.coroutines.CancellationException
 
 /** Most AutoPlay-suggested tracks kept queued ahead of the current one at once. */
 const val MAX_QUEUED_AUTOPLAY = 10
+
+/** How many of the listener's latest plays AutoPlay will not suggest again. */
+private const val RECENT_NO_REPEAT = 50
 
 /**
  * Whether AutoPlay is on for the music this device is playing.
@@ -107,7 +113,19 @@ suspend fun loadAutoplayTracks(
     // they would only be converted again, when the station's songs are the answer.
     val videos = seedSong.isVideo && seed == seedSong.videoId
     val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
-    val extra = QueueBuilder.extend(existing, related.filterNot { it.videoId in excludedIds }, limit, preferVideos = videos)
+    val allowed = related.filterNot { it.videoId in excludedIds }
+    // Songs played lately stay out while enough others remain.
+    val recent = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+        .take(RECENT_NO_REPEAT).mapTo(HashSet()) { it.videoId }
+    val inLanguage = allowed.filter { MusicRegion.fitsLanguages(it.title, it.artist) }
+        .let { if (it.size >= limit) it else allowed }
+    val notRecent = inLanguage.filterNot { it.videoId in recent }
+    val candidates = if (notRecent.size >= limit) notRecent else inLanguage
+    // The listener's taste orders the batch: loved artists and songs first,
+    // twice-skipped songs and demoted artists last, dislikes gone, a mix of
+    // familiar and new (Taste.rerank). No taste yet leaves the batch as is.
+    val ranked = Taste.rerank(candidates, TopPicks.currentTaste())
+    val extra = QueueBuilder.extend(existing, ranked, limit, preferVideos = videos)
     if (extra.isEmpty()) return Result.success(emptyList())
 
     return Result.success(extra.map {

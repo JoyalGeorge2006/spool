@@ -95,3 +95,15 @@ class MusicRegionTest {
         assertEquals(10, few.count { it.second == "Singer" })
     }
 }
+
+class LanguageFitTest {
+    private val state = MusicRegion.State(auto = true, detectedCountry = "IN", selected = setOf("malayalam", "english"))
+
+    @Test
+    fun clearScriptLeaksAreDroppedAndLatinTitlesStay() {
+        assertTrue(MusicRegion.fitsLanguages("മഞ്ഞ് പെയ്യും", "Artist", state))
+        assertTrue(MusicRegion.fitsLanguages("Some Song", "Some Artist", state))
+        assertTrue(!MusicRegion.fitsLanguages("사랑해", "Artist", state))
+        assertTrue(!MusicRegion.fitsLanguages("Song", "ஆர்டிஸ்ட்", state))
+    }
+}

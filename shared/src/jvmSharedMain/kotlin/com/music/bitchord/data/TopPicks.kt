@@ -792,6 +792,12 @@ object TopPicks {
                 // the player menu's version switch turns it into the song.
                 .distinctBy { it.videoId }
                 .let { all ->
+                    // Songs written in a language the listener didn't choose go,
+                    // unless that would leave too few to play.
+                    val fitting = all.filter { MusicRegion.fitsLanguages(it.title, it.artist) }
+                    if (fitting.size >= MIN_FILTERED_QUEUE) fitting else all
+                }
+                .let { all ->
                     if (mood == TopPickMood.SLEEP && langs.isNotEmpty())
                         MusicRegion.preferSongs(all, MIN_SEARCHED_QUEUE, { it.title }, { it.artist }) else all
                 }

@@ -164,6 +164,42 @@ object MusicRegion {
     fun needsConfirmation(s: State = state): Boolean =
         languagesFor(countryOf(s)).none { it.id in s.selected }
 
+    private fun idsForScript(script: Character.UnicodeScript): Set<String>? = when (script) {
+        Character.UnicodeScript.DEVANAGARI -> setOf("hindi", "marathi", "nepali")
+        Character.UnicodeScript.GURMUKHI -> setOf("punjabi")
+        Character.UnicodeScript.BENGALI -> setOf("bengali")
+        Character.UnicodeScript.GUJARATI -> setOf("gujarati")
+        Character.UnicodeScript.TAMIL -> setOf("tamil")
+        Character.UnicodeScript.TELUGU -> setOf("telugu")
+        Character.UnicodeScript.KANNADA -> setOf("kannada")
+        Character.UnicodeScript.MALAYALAM -> setOf("malayalam")
+        Character.UnicodeScript.SINHALA -> setOf("sinhala")
+        Character.UnicodeScript.HANGUL -> setOf("korean")
+        Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> setOf("japanese")
+        Character.UnicodeScript.HAN -> setOf("chinese", "japanese")
+        Character.UnicodeScript.ARABIC -> setOf("arabic", "urdu")
+        Character.UnicodeScript.CYRILLIC -> setOf("russian")
+        Character.UnicodeScript.THAI -> setOf("thai")
+        else -> null
+    }
+
+    /**
+     * False when a song's title or artist is written in a script that belongs
+     * only to languages the listener has not chosen (a Korean title for a
+     * Malayalam and English listener). Latin-script titles and listeners with
+     * no language set always fit, so this only removes the clear leaks.
+     */
+    fun fitsLanguages(title: String, artist: String, s: State = state): Boolean {
+        val active = activeLanguages(s).map { it.id }.toSet()
+        if (active.isEmpty()) return true
+        for (ch in title + artist) {
+            if (!ch.isLetter()) continue
+            val owners = idsForScript(Character.UnicodeScript.of(ch.code)) ?: continue
+            if (owners.none { it in active }) return false
+        }
+        return true
+    }
+
     /** Languages that name a scene on a shelf. English names none, so it never steers. */
     fun steeringLanguages(s: State = state): List<Language> = activeLanguages(s).filter { it.hints.isNotEmpty() }
 
