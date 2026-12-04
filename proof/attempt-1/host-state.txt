@@ -1,0 +1,35 @@
+07:39:50
+Mem:           15983        5087        1924          57        9372       10895
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    228 4379416    31 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   1988 Sl    8.0 118520    550 /tmp/provjobd1786903291
+07:39:55
+Mem:           15983        5194        1916          57        9274       10789
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    237 4486144    36 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   1988 Sl    8.0 118720    555 /tmp/provjobd1786903291
+07:40:00
+Mem:           15983        5318        2196          57        8870       10664
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    245 4610896    41 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   1988 Sl    8.0 119104    560 /tmp/provjobd1786903291
+07:40:05
+Mem:           15983        5324        2189          57        8871       10658
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    229 4613880    46 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2042 Sl    0.8 118468    555 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
+07:40:10
+Mem:           15983        5326        2187          57        8871       10656
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    212 4614236    51 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2042 Sl    0.8 118468    560 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
+07:40:15
+Mem:           15983        5329        2183          57        8872       10653
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    207 4614628    56 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2042 Sl    0.8 118468    565 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
+07:40:20
+Mem:           15983        5385        2126          57        8873       10597
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4314 Sl    199 4664768    61 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   1988 Sl    7.8 118468    580 /tmp/provjobd1786903291
