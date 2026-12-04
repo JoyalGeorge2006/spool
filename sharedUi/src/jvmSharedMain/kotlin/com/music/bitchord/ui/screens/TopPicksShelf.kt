@@ -222,22 +222,30 @@ fun LazyListScope.topPicksSkeleton() {
  * alone. Until covers load it is the neutral placeholder, never a gradient.
  */
 @Composable
-internal fun DialCollageArt(images: List<String>, modifier: Modifier = Modifier) {
-    if (images.size < 4) {
-        StationQueueArt(images, modifier)
-        return
-    }
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        for (row in 0 until 2) {
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                for (col in 0 until 2) {
-                    AsyncImage(
-                        model = images[row * 2 + col].artworkAt(CARD_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.weight(1f).fillMaxSize(),
-                    )
+internal fun DialCollageArt(images: List<String>, modifier: Modifier = Modifier, question: Boolean = false) {
+    Box(modifier) {
+        if (images.size < 4) {
+            StationQueueArt(images, Modifier.fillMaxSize())
+        } else {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                for (row in 0 until 2) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (col in 0 until 2) {
+                            AsyncImage(
+                                model = images[row * 2 + col].artworkAt(CARD_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.weight(1f).fillMaxSize(),
+                            )
+                        }
+                    }
                 }
+            }
+        }
+        if (question) {
+            // Random Daily: a "?" over a darkened collage of real covers.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Text("?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 44.sp)
             }
         }
     }
@@ -337,7 +345,7 @@ private fun TopPickCard(
                     )
                 }
                 TopPickKind.DAILY, TopPickKind.RANDOM_DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY -> {
-                    DialCollageArt(pick.images, Modifier.fillMaxSize())
+                    DialCollageArt(pick.images, Modifier.fillMaxSize(), question = pick.kind == TopPickKind.RANDOM_DAILY)
                 }
                 TopPickKind.FEATURED_ARTIST -> {
                     AsyncImage(
