@@ -167,7 +167,11 @@ object AppUpdateChecker {
                             require(MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }.equals(hash,true))
                             UpdateCatalog.parse(payload.toString(Charsets.UTF_8),detected,assets,
                                 BuildConfig.APPLICATION_ID,BuildConfig.VERSION_CODE.toLong(),Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS.toList())
-                        }.getOrDefault(emptyList())
+                        }.getOrElse { failure ->
+                            // A rejected catalog means a full-APK offer. Say why, instead of failing silently.
+                            android.util.Log.w("AppUpdateChecker", "OTA catalog rejected, offering full APK: ${failure.message}", failure)
+                            emptyList()
+                        }
                         detected=detected.copy(deltas=patches)
                     }
                     publishAvailable(newerOffer(transferInfo) ?: detected)

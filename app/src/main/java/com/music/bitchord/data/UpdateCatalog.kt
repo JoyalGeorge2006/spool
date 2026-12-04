@@ -29,7 +29,7 @@ object UpdateCatalog {
         val root = Json.parseToJsonElement(text).jsonObject
         require(root["schema"]?.jsonPrimitive?.int == 1) { "Unsupported update catalog" }
         val entries = root["patches"]?.jsonArray ?: return emptyList()
-        require(entries.size <= 16) { "Too many delta pairs" }
+        require(entries.size <= 32) { "Too many delta pairs" }
         return entries.map { value ->
             val v=value.jsonObject
             fun str(key:String)=requireNotNull(v[key]?.jsonPrimitive?.contentOrNull) { "Missing delta $key" }
