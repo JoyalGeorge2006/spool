@@ -82,12 +82,12 @@ class GeistFontEmulatorTest {
     private fun openSettingsFromHome(): Boolean {
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val nodes = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
-        val avatar = nodes.firstOrNull {
+        val avatar = nodes.filter {
             val b = it.boundsInRoot
             val cx = (b.left + b.right) / 2f
             val cy = (b.top + b.bottom) / 2f
             cx > root.width * 0.75f && cy < root.height * 0.15f && cy > root.height * 0.02f
-        } ?: return false
+        }.maxByOrNull { (it.boundsInRoot.left + it.boundsInRoot.right) / 2f } ?: return false
         val bb = avatar.boundsInRoot
         osTap(((bb.left + bb.right) / 2f).toInt(), ((bb.top + bb.bottom) / 2f).toInt())
         settle(1500)
