@@ -1,27 +1,27 @@
-name: Spool 2.1.8 signed production candidate (no publish)
+name: Spool 2.1.9 signed production candidate (no publish)
 
 on:
   workflow_dispatch:
   push:
-    branches: [spool-218]
-    paths: [.github/workflows/spool-218-candidate.yml]
+    branches: [spool-219]
+    paths: [.github/workflows/spool-219-candidate.yml]
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: spool-218-candidate
+  group: spool-219-candidate
   cancel-in-progress: false
 
 env:
   GH_TOKEN: ${{ github.token }}
   REPO: JoyalGeorge2006/spool
-  TAG: v2.1.8
+  TAG: v2.1.9
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/spool-218'
+    if: github.ref == 'refs/heads/spool-219'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -80,8 +80,8 @@ jobs:
         python3 - <<'PY'
         import hashlib, json, os, pathlib, re, shutil, subprocess
         CERT = 'a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee'
-        CODE = 67
-        NAME = '2.1.8'
+        CODE = 68
+        NAME = '2.1.9'
         def sha(p):
             h = hashlib.sha256()
             with open(p, 'rb') as f:
@@ -100,7 +100,7 @@ jobs:
         out = pathlib.Path('release-output')
         out.mkdir()
         verified = {}
-        for abi, dest in [('arm64-v8a', 'Spool-2.1.8-arm64-v8a.apk'), ('universal', 'spool.apk')]:
+        for abi, dest in [('arm64-v8a', 'Spool-2.1.9-arm64-v8a.apk'), ('universal', 'spool.apk')]:
             c = list(generated.glob('*-' + abi + '-release.apk'))
             assert len(c) == 1, c
             cert = cmd(tools / 'apksigner', 'verify', '--verbose', '--print-certs', c[0])
@@ -117,8 +117,8 @@ jobs:
             assert abis == ({'armeabi-v7a', 'arm64-v8a', 'x86_64'} if abi == 'universal' else {'arm64-v8a'}), abis
             shutil.copyfile(c[0], out / dest)
             verified[dest] = dict(sha256=sha(out / dest), size=(out / dest).stat().st_size, abis=sorted(abis))
-        subprocess.run(['git', 'archive', '--format=tar.gz', '-o', str(out / 'spool-v2.1.8-source.tar.gz'), 'HEAD'], check=True)
-        verified['spool-v2.1.8-source.tar.gz'] = dict(sha256=sha(out / 'spool-v2.1.8-source.tar.gz'), size=(out / 'spool-v2.1.8-source.tar.gz').stat().st_size)
+        subprocess.run(['git', 'archive', '--format=tar.gz', '-o', str(out / 'spool-v2.1.9-source.tar.gz'), 'HEAD'], check=True)
+        verified['spool-v2.1.9-source.tar.gz'] = dict(sha256=sha(out / 'spool-v2.1.9-source.tar.gz'), size=(out / 'spool-v2.1.9-source.tar.gz').stat().st_size)
         (out / 'SHA256SUMS.txt').write_text(''.join(verified[n]['sha256'] + '  ' + n + '\n' for n in sorted(verified)))
         manifest = dict(commit=os.environ['GITHUB_SHA'], tree=open('/tmp/source-tree.txt').read().strip(), version=NAME, code=CODE, package='app.spool.music', certificate_sha256=CERT, run_id=os.environ['GITHUB_RUN_ID'], run_attempt=os.environ['GITHUB_RUN_ATTEMPT'], files=verified)
         (out / 'manifest.json').write_text(json.dumps(manifest, indent=2))
@@ -127,7 +127,7 @@ jobs:
     - name: Upload release candidate files
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
-        name: spool-218-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+        name: spool-219-candidate-${{ github.run_id }}-${{ github.run_attempt }}
         path: release-output/
         if-no-files-found: error
         retention-days: 7
