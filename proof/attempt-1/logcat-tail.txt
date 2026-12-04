@@ -1,0 +1,30 @@
+12-04 08:14:41.325 D/AccessibilityManagerService(  518): restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+12-04 08:14:41.331 D/BatterySaverPolicy(  518): accessibility changed to false, updating policy.
+12-04 08:14:41.332 I/ActivityManager(  518): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-04 08:14:41.338 E/ActivityManager(  518): Unable to freeze binder for 2458: -11
+12-04 08:14:41.355 I/binder  (    0): 518:908 ioctl 400c620e 7ebf024bc930 returned -11
+12-04 08:14:41.357 I/binder  (    0): 518:908 ioctl 400c620e 7ebf024bc930 returned -11
+12-04 08:14:41.339 D/DisplayManagerService(  518): Drop pending events for gone uid 10141
+12-04 08:14:41.344 I/app_process( 2435): System.exit called, status: 0
+12-04 08:14:41.344 I/AndroidRuntime( 2435): VM exiting with result code 0.
+12-04 08:14:41.347 I/ActivityManager(  518): Killing 2458:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 08:14:41.409 W/ServiceManagerCppClient(  518): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-04 08:14:41.409 D/PermissionCache(  518): checking android.permission.ROTATE_SURFACE_FLINGER for uid=10142 => denied (137 us)
+12-04 08:14:41.409 W/ServiceManagerCppClient(  518): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10142 pid=0
+12-04 08:14:41.409 D/PermissionCache(  518): checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10142 => denied (17 us)
+12-04 08:14:41.409 W/ServiceManagerCppClient(  518): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-04 08:14:41.409 D/PermissionCache(  518): checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (11 us)
+12-04 08:14:41.422 V/WindowManagerShell(  829): Transition requested: android.os.BinderProxy@4b45229 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] fl
+12-04 08:14:41.424 W/ziparchive(  518): Unable to open '/data/app/~~Iq7s-WHqwSYnUZbcqWuP4g==/app.spool.music.dev.test-VTVHxMYI7bqSZUlzY4JIPw==/base.dm': No such file or directory
+12-04 08:14:41.424 I/ActivityTaskManager(  518): Displayed app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +885ms
+12-04 08:14:41.431 V/ActivityManager(  518): Got obituary of 2458:app.spool.music.dev
+12-04 08:14:41.432 I/ImeTracker(  518): app.spool.music.dev:7895ca7b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 08:14:41.436 I/ImeTracker(  518): app.spool.music.dev:7895ca7b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 08:14:41.437 W/ActivityManager(  518): setHasOverlayUi called on unknown pid: 2458
+12-04 08:14:41.443 I/Zygote  (  336): Process 2458 exited due to signal 9 (Killed)
+12-04 08:14:41.463 D/ConnectivityService(  518): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 08:14:41.463 D/ConnectivityService(  518): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 08:14:41.536 I/BpBinder(  400): onLastStrongRef automatically unlinking death recipients: 
+12-04 08:14:41.540 W/OpenGLRenderer( 1101): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 08:14:41.540 W/OpenGLRenderer( 1101): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-04 08:14:41.592 E/OpenGLRenderer( 1101): Unable to match the desired swap behavior.

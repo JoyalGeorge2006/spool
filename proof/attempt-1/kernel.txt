@@ -1,0 +1,41 @@
+-- dmesg
+[   12.186078] ppdev: user-space parallel port driver
+[   12.197419] loop1: detected capacity change from 0 to 66584
+[   12.215304] piix4_smbus 0000:00:01.3: SMBus base address uninitialized - upgrade BIOS or use force_addr=0xaddr
+[   12.406883] intel_powerclamp: No package C-state available
+[   13.140918] EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   13.165074] EXT4-fs (nvme0n1p13): mounted filesystem 41d4ec56-730a-4d37-ba35-802b830292bd r/w with ordered data mode. Quota mode: none.
+[   13.510440] audit: type=1400 audit(1796371468.389:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=828 comm="apparmor_parser"
+[   13.510449] audit: type=1400 audit(1796371468.389:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=831 comm="apparmor_parser"
+[   13.510451] audit: type=1400 audit(1796371468.389:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=829 comm="apparmor_parser"
+[   13.510452] audit: type=1400 audit(1796371468.389:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=830 comm="apparmor_parser"
+[   13.548387] audit: type=1400 audit(1796371468.427:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=835 comm="apparmor_parser"
+[   13.549337] audit: type=1400 audit(1796371468.428:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=834 comm="apparmor_parser"
+[   13.549704] audit: type=1400 audit(1796371468.428:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=833 comm="apparmor_parser"
+[   13.551011] audit: type=1400 audit(1796371468.429:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=836 comm="apparmor_parser"
+[   13.552264] audit: type=1400 audit(1796371468.431:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=838 comm="apparmor_parser"
+[   13.552302] audit: type=1400 audit(1796371468.431:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bgpd" pid=837 comm="apparmor_parser"
+[   15.222912] 8021q: 802.1Q VLAN Support v1.8
+[   15.267435] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   15.267682] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[   15.267774] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[   15.268298] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[   15.268302] cfg80211: failed to load regulatory.db
+[   16.811760] systemd-fstab-generator[1071]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   17.107994] EXT4-fs (dm-0): resizing filesystem from 19370235 to 39031035 blocks
+[   17.450114] EXT4-fs (dm-0): resized filesystem to 39031035
+[   17.460559] ephemeral0: Can't lookup blockdev
+[   17.507323] systemd-fstab-generator[1151]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   18.078992] ephemeral0: Can't lookup blockdev
+[   18.423448] loop2: detected capacity change from 0 to 8
+[   18.700456] kauditd_printk_skb: 179 callbacks suppressed
+[   18.700462] audit: type=1400 audit(1796371473.579:191): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1495 comm="apparmor_parser"
+[   18.761836] nvme nvme0: using unchecked data buffer
+[   19.203445] NET: Registered PF_QIPCRTR protocol family
+[   20.160954] zram: Added device: zram0
+[   29.552710] systemd-fstab-generator[1829]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   29.572816] audit: type=1400 audit(1796371484.891:192): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1856 comm="apparmor_parser"
+[   29.752354] systemd-fstab-generator[1912]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   30.024202] Initializing XFRM netlink socket
+[   30.074886] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[  232.173257] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info
