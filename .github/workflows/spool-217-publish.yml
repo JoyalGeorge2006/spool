@@ -88,8 +88,8 @@ jobs:
       run: |
         set -euo pipefail
         cat > release-notes.md <<'NOTESEOF'
-Speed dial: Home now shows your top picks as nine instant tiles in a 3x3 grid, all in view with no swiping; long-press a tile to pin it. Disliked songs never show up on Home or in suggestions again. New heard list remembers what you have played. Queue suggestions re-rank by taste, avoid recent repeats, and fit your languages.
-NOTESEOF'
+        Speed dial: Home now shows your top picks as nine instant tiles in a 3x3 grid, all in view with no swiping; long-press a tile to pin it. Disliked songs never show up on Home or in suggestions again. New heard list remembers what you have played. Queue suggestions re-rank by taste, avoid recent repeats, and fit your languages.
+        NOTESEOF'
         Find Your Mood now follows your country and languages. Choose a country and languages in Find Your Mood; defaults come from your phone and you confirm them. Sleep prefers soft songs over generic sleep and meditation channels. Language matching ranks by title and artist, so some other-language songs can appear.
         NOTESEOF
         python3 - <<'PY'
