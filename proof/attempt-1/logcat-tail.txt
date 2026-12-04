@@ -1,0 +1,30 @@
+12-04 01:21:34.792 D/PermissionCache(  520): checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (14 us)
+12-04 01:21:34.798 V/WindowManagerShell(  832): Transition requested: android.os.BinderProxy@bd79d23 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] fl
+12-04 01:21:34.804 W/ziparchive(  520): Unable to open '/data/app/~~qNEfaTNHyQMY-uQPiyqSRQ==/app.spool.music.dev.test-V5XFfLhohEjs3Aei8-nLcw==/base.dm': No such file or directory
+12-04 01:21:34.816 I/ActivityTaskManager(  520): Displayed app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +591ms
+12-04 01:21:34.789 I/binder  (    0): undelivered transaction 127678, process died.
+12-04 01:21:34.791 I/binder  (    0): undelivered transaction 127679, process died.
+12-04 01:21:34.792 I/binder  (    0): undelivered transaction 127680, process died.
+12-04 01:21:34.823 D/ActivityManager(  520): freezing 1252 com.android.cellbroadcastreceiver.module
+12-04 01:21:34.853 I/BpBinder(  402): onLastStrongRef automatically unlinking death recipients: 
+12-04 01:21:34.862 W/OpenGLRenderer( 1094): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 01:21:34.863 W/OpenGLRenderer( 1094): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-04 01:21:34.889 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 01:21:34.890 I/binder  (    0): undelivered transaction 127807, process died.
+12-04 01:21:34.880 D/ConnectivityService(  520): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:21:34.880 D/ConnectivityService(  520): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:21:34.880 D/ConnectivityService(  520): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:21:34.882 I/ImeTracker(  520): app.spool.music.dev:de3c27d3: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 01:21:34.882 I/ImeTracker(  520): app.spool.music.dev:de3c27d3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 01:21:34.885 D/ActivityManager(  520): freezing 1727 com.android.imsserviceentitlement
+12-04 01:21:34.885 V/ActivityManager(  520): Got obituary of 2426:app.spool.music.dev
+12-04 01:21:34.890 W/ActivityManager(  520): setHasOverlayUi called on unknown pid: 2426
+12-04 01:21:34.895 D/DisplayManagerService(  520): Drop pending events for gone uid 99000
+12-04 01:21:34.895 I/Zygote  (  339): Process 2426 exited due to signal 9 (Killed)
+12-04 01:21:34.907 D/CompatibilityChangeReporter(  520): Compat change id reported: 265195908; UID 10103; state: ENABLED
+12-04 01:21:34.909 E/BpTransactionCompletedListener(  402): Failed to transact (-32)
+12-04 01:21:34.926 D/ActivityManager(  520): freezing 1853 com.android.messaging
+12-04 01:21:34.983 E/OpenGLRenderer( 1094): Unable to match the desired swap behavior.
+12-04 01:21:34.993 D/ActivityManager(  520): freezing 1976 com.android.camera2
+12-04 01:21:35.019 D/ActivityManager(  520): freezing 1950 com.android.calendar
+12-04 01:21:35.036 D/ActivityManager(  520): freezing 1781 com.android.providers.calendar
