@@ -292,13 +292,27 @@ object TopPicks {
      */
     internal fun fillCovers(picks: List<TopPick>, pool: List<String>): List<TopPick> {
         if (pool.isEmpty()) return picks
-        return picks.mapIndexed { index, pick ->
+        val filled = picks.mapIndexed { index, pick ->
             val need = if (pick.kind.isSpeedDialQueue) 4 else 1
             if (pick.images.size >= need) pick else {
                 val own = pick.images
                 val extra = List(pool.size) { pool[(index * 3 + it) % pool.size] }
                     .filter { it !in own }
                 pick.copy(images = (own + extra).distinct().take(need))
+            }
+        }
+        // Two single-cover tiles (say Chill and Relax) never show the same cover
+        // while the pool still has an unused one.
+        val used = HashSet<String>()
+        return filled.map { pick ->
+            if (pick.kind.isSpeedDialQueue || pick.images.isEmpty()) return@map pick
+            val lead = pick.images.first()
+            if (used.add(lead)) pick else {
+                val unused = pool.firstOrNull { it !in used }
+                if (unused == null) pick else {
+                    used += unused
+                    pick.copy(images = listOf(unused))
+                }
             }
         }
     }
