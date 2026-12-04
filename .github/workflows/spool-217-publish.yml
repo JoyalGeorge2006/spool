@@ -89,7 +89,7 @@ jobs:
         set -euo pipefail
         cat > release-notes.md <<'NOTESEOF'
         Speed dial: Home now shows your top picks as nine instant tiles in a 3x3 grid, all in view with no swiping; long-press a tile to pin it. Disliked songs never show up on Home or in suggestions again. New heard list remembers what you have played. Queue suggestions re-rank by taste, avoid recent repeats, and fit your languages.
-        NOTESEOF'
+
         Find Your Mood now follows your country and languages. Choose a country and languages in Find Your Mood; defaults come from your phone and you confirm them. Sleep prefers soft songs over generic sleep and meditation channels. Language matching ranks by title and artist, so some other-language songs can appear.
         NOTESEOF
         python3 - <<'PY'
@@ -97,19 +97,27 @@ jobs:
         repo=os.environ['REPO'];out=pathlib.Path('candidate');tag='v2.1.7'
         def cmd(*a):return subprocess.check_output([str(v) for v in a],text=True)
         def sha(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
-        existing=subprocess.run(['gh','api',f'repos/{repo}/releases/tags/{tag}'],capture_output=True,text=True)
-        assert existing.returncode!=0,'Release already exists: stop rather than overwrite'
+        def find_release():
+            rels=json.loads(cmd('gh','api',f'repos/{repo}/releases?per_page=100'))
+            return next((x for x in rels if x['tag_name']==tag),None)
         notes=open('release-notes.md').read()
-        subprocess.run(['gh','release','create',tag,'--repo',repo,'--target','spool-mood-region','--draft','--title','Spool 2.1.7','--notes',notes],check=True)
+        r=find_release()
+        if r is not None and not r['draft']:
+            raise SystemExit('Release already published: stop rather than overwrite')
+        if r is None:
+            subprocess.run(['gh','release','create',tag,'--repo',repo,'--target','spool-mood-region','--draft','--title','Spool 2.1.7','--notes',notes],check=True)
+            r=find_release();assert r is not None and r['draft']
+        else:
+            cmd('gh','api','-X','PATCH',f"repos/{repo}/releases/{r['id']}",'-f','body='+notes)
         assets=[p for p in out.iterdir() if p.suffix in ['.apk','.spdelta'] or p.name=='spool-v2.1.7-source.tar.gz']
-        subprocess.run(['gh','release','upload',tag,'--repo',repo]+[str(p) for p in assets],check=True)
-        r=json.loads(cmd('gh','api',f'repos/{repo}/releases/tags/{tag}'));assert r['draft']
+        subprocess.run(['gh','release','upload',tag,'--repo',repo,'--clobber']+[str(p) for p in assets],check=True)
+        r=json.loads(cmd('gh','api',f"repos/{repo}/releases/{r['id']}"));assert r['draft']
         by={a['name']:a for a in r['assets']};cat=json.loads(pathlib.Path('ota/patch-plan.json').read_text())
         for e in cat:
             name=e.pop('name');a=by[name];assert a['size']==e['patch_size'] and a['digest']=='sha256:'+e['patch_sha256'];e['patch_asset_id']=str(a['id'])
         (out/'spool-ota-v1.json').write_text(json.dumps(dict(schema=1,patches=cat),indent=2))
         files=assets+[out/'spool-ota-v1.json'];(out/'SHA256SUMS.txt').write_text(''.join(sha(p)+'  '+p.name+'\n' for p in sorted(files)))
-        subprocess.run(['gh','release','upload',tag,'--repo',repo,str(out/'spool-ota-v1.json'),str(out/'SHA256SUMS.txt')],check=True)
+        subprocess.run(['gh','release','upload',tag,'--repo',repo,'--clobber',str(out/'spool-ota-v1.json'),str(out/'SHA256SUMS.txt')],check=True)
         subprocess.run(['gh','release','edit',tag,'--repo',repo,'--draft=false','--latest'],check=True)
         PY
     - name: Verify live OTA catalog, published patches and APK bytes
