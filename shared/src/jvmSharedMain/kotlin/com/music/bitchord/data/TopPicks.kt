@@ -349,7 +349,15 @@ object TopPicks {
             val base = if (mood == moodFor(now)) moodPick(now, local) else moodStation(mood)
             base.copy(images = listOfNotNull(moodArt[mood]))
         }
-        return (fixed + moods).take(9)
+        // Random Daily sits bottom-right (row 3, column 3, tile 9): easy to reach with a thumb.
+        val grid = (fixed + moods).take(9).toMutableList()
+        val random = grid.indexOfFirst { it.kind == TopPickKind.RANDOM_DAILY }
+        if (random >= 0 && grid.size >= 9) {
+            val other = grid[8]
+            grid[8] = grid[random]
+            grid[random] = other
+        }
+        return grid
     }
 
     /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
