@@ -97,10 +97,10 @@ jobs:
         repo=os.environ['REPO'];out=pathlib.Path('candidate');tag='v2.1.7'
         def cmd(*a):return subprocess.check_output([str(v) for v in a],text=True)
         def sha(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
-        GQL='query($o:String!,$n:String!){repository(owner:$o,name:$n){releases(last:50,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName isDraft databaseId}}}}'
         def find_release():
             owner,name=repo.split('/')
-            d=json.loads(cmd('gh','api','graphql','-f','query='+GQL,'-F','owner='+owner,'-F','name='+name))
+            q='query{repository(owner:"%s",name:"%s"){releases(last:50,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName isDraft databaseId}}}}'%(owner,name)
+            d=json.loads(cmd('gh','api','graphql','-f','query='+q))
             nodes=d['data']['repository']['releases']['nodes']
             return next(({'id':x['databaseId'],'draft':x['isDraft']} for x in nodes if x['tagName']==tag),None)
         def upload_asset(rid,path):
