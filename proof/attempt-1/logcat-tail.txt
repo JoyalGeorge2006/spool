@@ -1,0 +1,30 @@
+12-04 04:49:08.872 I/app_process( 2441): System.exit called, status: 0
+12-04 04:49:08.872 I/AndroidRuntime( 2441): VM exiting with result code 0.
+12-04 04:49:08.882 I/binder  (    0): 515:1180 ioctl 400c620e 735f643e1930 returned -11
+12-04 04:49:08.887 I/binder  (    0): 515:1180 ioctl 400c620e 735f643e1930 returned -11
+12-04 04:49:08.878 E/ActivityManager(  515): Unable to freeze binder for 2468: -11
+12-04 04:49:08.878 I/ActivityManager(  515): Killing 2468:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 04:49:08.879 I/ActivityManager(  515): Killing 2687:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i0 (adj 0): isolated not needed
+12-04 04:49:08.880 I/BpBinder(  400): onLastStrongRef automatically unlinking death recipients: 
+12-04 04:49:08.895 I/libprocessgroup(  515): Successfully killed process cgroup uid 99000 pid 2687 in 0ms
+12-04 04:49:08.902 D/DisplayManagerService(  515): Drop pending events for gone uid 10141
+12-04 04:49:08.915 I/Zygote  (  978): Process 2687 exited due to signal 9 (Killed)
+12-04 04:49:08.928 I/binder  (    0): undelivered transaction 130376, process died.
+12-04 04:49:08.930 I/binder  (    0): undelivered transaction 130377, process died.
+12-04 04:49:08.932 I/binder  (    0): undelivered transaction 130381, process died.
+12-04 04:49:08.951 D/DisplayManagerService(  515): Drop pending events for gone uid 99000
+12-04 04:49:08.961 D/CompatibilityChangeReporter(  515): Compat change id reported: 265195908; UID 10103; state: ENABLED
+12-04 04:49:08.965 W/OpenGLRenderer( 1086): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 04:49:08.965 W/OpenGLRenderer( 1086): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-04 04:49:08.980 I/OpenGLRenderer( 2869): Davey! duration=723ms; Flags=1, FrameTimelineVsyncId=5652, IntendedVsync=81827332259, Vsync=81827332259, InputEventId=0, HandleInputStart=81828947253, AnimationStart=81828951220, PerformTraversalsStart=81828954797, DrawStart=82350803656, FrameDeadline=8184
+12-04 04:49:09.034 I/Zygote  (  336): Process 2468 exited due to signal 9 (Killed)
+12-04 04:49:09.036 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 04:49:09.040 I/binder  (    0): undelivered transaction 130483, process died.
+12-04 04:49:09.037 V/ActivityManager(  515): Got obituary of 2468:app.spool.music.dev
+12-04 04:49:09.038 I/ImeTracker(  515): app.spool.music.dev:37264d7: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 04:49:09.039 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:49:09.039 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:49:09.039 W/ActivityManager(  515): setHasOverlayUi called on unknown pid: 2468
+12-04 04:49:09.042 I/ImeTracker(  515): app.spool.music.dev:37264d7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 04:49:09.042 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:49:09.069 E/OpenGLRenderer( 1086): Unable to match the desired swap behavior.

@@ -1,0 +1,19 @@
+12-04 04:47:52.591 I/lowmemorykiller(  142): Using psi monitors for memory pressure detection
+12-04 04:47:52.594 I/lowmemorykiller(  142): Process polling is supported
+12-04 04:47:52.596 I/lowmemorykiller(  142): Process reaper initialized with 2 threads in the pool
+12-04 04:48:02.073 I/lowmemorykiller(  142): lmkd data connection established
+12-04 04:48:06.735 I/ActivityManager(  515): Process WebViewLoader-x86_64 (pid 952) has died: psvc PER 
+12-04 04:48:24.136 I/TestRunner( 2468): run started: 1 tests
+12-04 04:48:24.138 I/TestRunner( 2468): started: onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+12-04 04:48:38.329 I/System.out( 2468): MOOD-PROOF name page shown=true
+12-04 04:48:39.574 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-00-name-light.png bytes=75260
+12-04 04:48:45.475 I/System.out( 2468): MOOD-PROOF languages page shown=true
+12-04 04:48:46.480 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-01-languages-light.png bytes=151959
+12-04 04:48:49.542 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-01b-languages-picked-light.png bytes=152082
+12-04 04:48:52.593 I/System.out( 2468): MOOD-PROOF artists page shown=true
+12-04 04:48:59.719 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-02-artists-light.png bytes=750174
+12-04 04:49:04.322 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-03-artists-dark.png bytes=729634
+12-04 04:49:06.825 I/System.out( 2468): MOOD-PROOF back to languages=true
+12-04 04:49:07.793 I/System.out( 2468): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-04-languages-dark.png bytes=159215
+12-04 04:49:08.829 I/TestRunner( 2468): finished: onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+12-04 04:49:08.843 I/TestRunner( 2468): run finished: 1 tests, 0 failed, 0 ignored

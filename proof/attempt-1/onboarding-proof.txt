@@ -1,0 +1,4 @@
+name page shown=true
+languages page shown=true
+artists page shown=true
+back to languages=true
