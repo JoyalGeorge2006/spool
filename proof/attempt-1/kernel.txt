@@ -1,0 +1,41 @@
+-- dmesg
+[    3.818870] mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
+[    3.819483] hv_netvsc f8615163-0000-1000-2000-6045bdf7b0ec eth0: Data path switched to VF: ens1
+[    3.819965] mana 7870:00:00.0 mana_0: Port: 1 Link ACTIVE
+[    3.836383] 8021q: 802.1Q VLAN Support v1.8
+[    3.880992] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.881255] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.881357] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    3.881427] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    3.881432] cfg80211: failed to load regulatory.db
+[    5.379643] hv_netvsc f8615163-0000-1000-2000-6045bdf7b0ec eth0: Data path switched from VF: ens1
+[    5.379809] mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
+[    5.408337] mana 7870:00:00.0 mana_0: Port: 1 Link DOWN
+[    5.826195] mana 7870:00:00.0 ens1: Configured vPort 0 PD 18 DB 16
+[    5.831796] mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
+[    5.832654] hv_netvsc f8615163-0000-1000-2000-6045bdf7b0ec eth0: Data path switched to VF: ens1
+[    5.832798] mana 7870:00:00.0 mana_0: Port: 1 Link ACTIVE
+[    7.172219] EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
+[    8.122836] EXT4-fs (nvme0n1p1): resized filesystem to 39031035
+[    8.176781] ephemeral0: Can't lookup blockdev
+[    8.217164] systemd-fstab-generator[852]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[    8.878317] ephemeral0: Can't lookup blockdev
+[    9.059602] kauditd_printk_skb: 175 callbacks suppressed
+[    9.059607] audit: type=1400 audit(1796362231.844:186): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1130 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[    9.059933] audit: type=1400 audit(1796362231.844:187): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1130 comm="systemd-detect-" capability=38  capname="perfmon"
+[    9.060056] audit: type=1400 audit(1796362231.844:188): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1130 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[    9.111734] audit: type=1400 audit(1796362231.896:189): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1022 comm="apparmor_parser"
+[    9.122879] block nvme0n1: No UUID available providing old NGUID
+[    9.294599] NET: Registered PF_QIPCRTR protocol family
+[    9.297609] loop0: detected capacity change from 0 to 8
+[    9.472372] audit: type=1400 audit(1796362232.257:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1289 comm="apparmor_parser"
+[    9.750989] audit: type=1400 audit(1796362232.535:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1383 comm="apparmor_parser"
+[    9.927224] Initializing XFRM netlink socket
+[    9.940807] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   10.087158] systemd-fstab-generator[1643]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   10.952596] Adding 3145724k swap on /swapfile.  Priority:-1 extents:5 across:9412604k SS
+[   11.847909] systemd-fstab-generator[1866]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.053850] systemd-fstab-generator[1941]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   49.150023] hv_balloon: Max. dynamic memory size: 16384 MB
+[   90.772635] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info
+[  414.072628] kvm: kvm [4061]: vcpu0, guest rIP: 0xffffffff83003a51 Unhandled WRMSR(0xc0010007) = 0xffff

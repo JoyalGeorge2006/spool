@@ -1,0 +1,30 @@
+12-04 05:38:36.556 W/WindowMagnificationMgr(  516): requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 05:38:36.556 D/AccessibilityManagerService(  516): restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+12-04 05:38:36.557 I/ActivityManager(  516): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-04 05:38:36.560 E/ActivityManager(  516): Unable to freeze binder for 2493: -11
+12-04 05:38:36.560 I/ActivityManager(  516): Killing 2493:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 05:38:36.561 D/DisplayManagerService(  516): Drop pending events for gone uid 10141
+12-04 05:38:36.570 I/binder  (    0): 516:2251 ioctl 400c620e 75bd874ea930 returned -11
+12-04 05:38:36.572 I/binder  (    0): 516:2251 ioctl 400c620e 75bd874ea930 returned -11
+12-04 05:38:36.561 D/CompatibilityChangeReporter(  516): Compat change id reported: 261072174; UID 10141; state: ENABLED
+12-04 05:38:36.562 D/CompatibilityChangeReporter(  516): Compat change id reported: 261072174; UID 10103; state: ENABLED
+12-04 05:38:36.562 I/cr_ChildProcessService( 2683): Destroying ChildProcessService pid=2683
+12-04 05:38:36.562 I/ActivityManager(  516): Killing 2683:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i0 (adj 0): isolated not needed
+12-04 05:38:36.567 I/app_process( 2463): System.exit called, status: 0
+12-04 05:38:36.567 I/AndroidRuntime( 2463): VM exiting with result code 0.
+12-04 05:38:36.569 I/Zygote  (  987): Process 2683 exited due to signal 9 (Killed)
+12-04 05:38:36.569 I/libprocessgroup(  516): Successfully killed process cgroup uid 99000 pid 2683 in 0ms
+12-04 05:38:36.621 D/OomAdjuster(  516): Not killing cached processes
+12-04 05:38:36.622 D/CompatibilityChangeReporter(  516): Compat change id reported: 265195908; UID 10103; state: ENABLED
+12-04 05:38:36.626 D/DisplayManagerService(  516): Drop pending events for gone uid 99000
+12-04 05:38:36.628 W/KernelCpuProcStringReader(  516): File not found. It's normal if not implemented: /proc/uid_concurrent_policy_time
+12-04 05:38:36.631 D/BatterySaverPolicy(  516): accessibility changed to false, updating policy.
+12-04 05:38:36.647 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 05:38:36.648 I/binder  (    0): undelivered transaction 128257, process died.
+12-04 05:38:36.641 V/ActivityManager(  516): Got obituary of 2493:app.spool.music.dev
+12-04 05:38:36.641 W/ActivityManager(  516): setHasOverlayUi called on unknown pid: 2493
+12-04 05:38:36.641 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:38:36.642 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:38:36.642 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:38:36.648 I/Zygote  (  335): Process 2493 exited due to signal 9 (Killed)
+12-04 05:38:36.698 D/StatusBarIconController(  832): ignoring old pipeline callback because the new wifi icon is enabled

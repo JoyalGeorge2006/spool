@@ -1,0 +1,101 @@
+12-04 05:37:22.055 I/lowmemorykiller(  139): Using psi monitors for memory pressure detection
+12-04 05:37:22.057 I/lowmemorykiller(  139): Process polling is supported
+12-04 05:37:22.057 I/lowmemorykiller(  139): Process reaper initialized with 2 threads in the pool
+12-04 05:37:28.951 I/lowmemorykiller(  139): lmkd data connection established
+12-04 05:37:32.156 I/ActivityManager(  516): Process WebViewLoader-x86_64 (pid 958) has died: psvc PER 
+12-04 05:37:44.976 I/TestRunner( 2493): run started: 1 tests
+12-04 05:37:44.976 I/TestRunner( 2493): started: geistFontProof(com.music.bitchord.GeistFontEmulatorTest)
+12-04 05:37:53.643 I/System.out( 2493): MOOD-PROOF made-for-tonight appeared=true
+12-04 05:37:56.779 I/System.out( 2493): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/geist-01-home-light.png bytes=1497627
+12-04 05:37:56.785 I/System.out( 2493): MOOD-PROOF STEP home light (Geist) taken
+12-04 05:38:01.381 I/System.out( 2493): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/geist-02a-settings.png bytes=161685
+12-04 05:38:11.255 I/System.out( 2493): MOOD-PROOF appearance-font shown=false
+12-04 05:38:12.166 I/System.out( 2493): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/geist-02-font-light.png bytes=161685
+12-04 05:38:12.171 I/System.out( 2493): MOOD-PROOF STEP settings font row light taken
+12-04 05:38:31.235 I/System.out( 2493): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/geist-03-home-dark.png bytes=1192932
+12-04 05:38:31.240 I/System.out( 2493): MOOD-PROOF STEP home dark (Geist) taken
+12-04 05:38:33.245 I/System.out( 2493): MOOD-PROOF TEST-FAILURE java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRu
+12-04 05:38:36.537 I/System.out( 2493): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/geist-failure.png bytes=1192932
+12-04 05:38:36.544 E/TestRunner( 2493): failed: geistFontProof(com.music.bitchord.GeistFontEmulatorTest)
+12-04 05:38:36.545 E/TestRunner( 2493): ----- begin exception -----
+12-04 05:38:36.545 E/TestRunner( 2493): java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at com.music.bitchord.GeistFontEmulatorTest.openSettingsFromHome(GeistFontEmulatorTest.kt:83)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at com.music.bitchord.GeistFontEmulatorTest.openAppearance(GeistFontEmulatorTest.kt:108)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at com.music.bitchord.GeistFontEmulatorTest.runProof(GeistFontEmulatorTest.kt:172)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at com.music.bitchord.GeistFontEmulatorTest.geistFontProof(GeistFontEmulatorTest.kt:122)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at java.lang.reflect.Method.invoke(Native Method)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:322)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:334)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:8)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:4)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:605)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:8)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:2)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.EspressoLink.withStrategy(EspressoLink.android.kt:69)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invokeSuspend(ComposeUiTest.android.kt:602)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:8)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:4)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunNextTaskUnless$kotlinx_coroutines_test(TestCoroutineScheduler.kt:98)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$workRunner$1.invokeSuspend(TestBuilders.kt:326)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+12-04 05:38:36.545 E/TestRunner( 2493): 	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt.runBlockingImpl(Unknown Source:1)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt.runBlockingK(Unknown Source:1)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.BuildersKt.runBlockingK$default(Unknown Source:1)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:1)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:1)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-04 05:38:36.548 E/TestRunner( 2493): 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-04 05:38:36.548 E/TestRunner( 2493): ----- end exception -----
+12-04 05:38:36.549 I/TestRunner( 2493): finished: geistFontProof(com.music.bitchord.GeistFontEmulatorTest)
+12-04 05:38:36.551 I/TestRunner( 2493): run finished: 1 tests, 1 failed, 0 ignored

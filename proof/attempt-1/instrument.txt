@@ -1,0 +1,65 @@
+INSTRUMENTATION_STATUS: class=com.music.bitchord.GeistFontEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.music.bitchord.GeistFontEmulatorTest:
+INSTRUMENTATION_STATUS: test=geistFontProof
+INSTRUMENTATION_STATUS_CODE: 1
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: class=com.music.bitchord.GeistFontEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openSettingsFromHome(GeistFontEmulatorTest.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openAppearance(GeistFontEmulatorTest.kt:108)
+	at com.music.bitchord.GeistFontEmulatorTest.runProof(GeistFontEmulatorTest.kt:172)
+	at com.music.bitchord.GeistFontEmulatorTest.geistFontProof(GeistFontEmulatorTest.kt:122)
+
+INSTRUMENTATION_STATUS: stream=
+Error in geistFontProof(com.music.bitchord.GeistFontEmulatorTest):
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openSettingsFromHome(GeistFontEmulatorTest.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openAppearance(GeistFontEmulatorTest.kt:108)
+	at com.music.bitchord.GeistFontEmulatorTest.runProof(GeistFontEmulatorTest.kt:172)
+	at com.music.bitchord.GeistFontEmulatorTest.geistFontProof(GeistFontEmulatorTest.kt:122)
+
+INSTRUMENTATION_STATUS: test=geistFontProof
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 51.575
+There was 1 failure:
+1) geistFontProof(com.music.bitchord.GeistFontEmulatorTest)
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openSettingsFromHome(GeistFontEmulatorTest.kt:83)
+	at com.music.bitchord.GeistFontEmulatorTest.openAppearance(GeistFontEmulatorTest.kt:108)
+	at com.music.bitchord.GeistFontEmulatorTest.runProof(GeistFontEmulatorTest.kt:172)
+	at com.music.bitchord.GeistFontEmulatorTest.geistFontProof(GeistFontEmulatorTest.kt:122)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
