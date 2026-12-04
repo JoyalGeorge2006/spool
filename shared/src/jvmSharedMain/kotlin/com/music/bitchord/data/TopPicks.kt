@@ -329,9 +329,11 @@ object TopPicks {
         val fixed = listOfNotNull(
             discovery,
             personal,
-            fallbackWatch?.let { TopPick(kind = TopPickKind.DAILY, watch = it) },
-            fallbackWatch?.let { TopPick(kind = TopPickKind.RANDOM_DAILY, watch = it) },
-            freshWatch?.let { TopPick(kind = TopPickKind.FRESH, watch = it) },
+            // Signed out there may be no watch target at all; the dials then draw
+            // their songs from a mood playlist when tapped (see dialSource).
+            TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch),
+            TopPick(kind = TopPickKind.RANDOM_DAILY, watch = fallbackWatch),
+            TopPick(kind = TopPickKind.FRESH, watch = freshWatch),
             TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch),
         )
         val pinned = com.music.bitchord.data.DialPins.keys.value
@@ -339,7 +341,7 @@ object TopPicks {
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
         val moodOrder = (
             pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, moodFor(now), TopPickMood.SLEEP) +
-                MOOD_CARD_SET
+                MOOD_CARD_SET + TopPickMood.entries
             ).distinct()
         // Always nine tiles: whatever the fixed dials leave open is filled with moods.
         val moodSlots = (9 - fixed.size).coerceAtLeast(0)
@@ -465,16 +467,16 @@ object TopPicks {
     private suspend fun dialQueue(pick: TopPick): Result<List<Song>> {
         val result: Result<List<Song>> = when (pick.kind) {
             TopPickKind.DAILY -> {
-                val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind DAILY"))
-                YtMusicRepository.watchQueue(target).map { mix ->
+                dialSource(pick).map { mix ->
                     // The same day always shuffles the same way: one set per day.
                     notDisliked(mix).distinctBy { it.videoId }
                         .shuffled(Random(todaySeed())).take(STATION_SIZE)
                 }
             }
             TopPickKind.RANDOM_DAILY -> {
-                val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind RANDOM_DAILY"))
-                freshStation(pick, target).map { notDisliked(it) }
+                val target = pick.watch
+                if (target != null) freshStation(pick, target).map { notDisliked(it) }
+                else dialSource(pick).map { notDisliked(it).distinctBy { s -> s.videoId }.shuffled().take(STATION_SIZE) }
             }
             TopPickKind.FRESH -> freshOnly(pick)
             else -> replayDaily(pick)
@@ -487,8 +489,7 @@ object TopPicks {
 
     /** Songs the listener has never played: nothing from Spool's own heard list or the account's history. */
     private suspend fun freshOnly(pick: TopPick): Result<List<Song>> = coroutineScope {
-        val target = pick.watch ?: return@coroutineScope Result.failure(IllegalStateException("no queue behind FRESH"))
-        val mixAsync = async { YtMusicRepository.watchQueue(target).getOrNull().orEmpty() }
+        val mixAsync = async { dialSource(pick).getOrNull().orEmpty() }
         val deepAsync = async { YtMusicRepository.history().getOrNull().orEmpty() }
         val recent = YtMusicRepository.recentHistory().getOrNull().orEmpty()
         val radios = recent.take(SEED_POOL).shuffled().take(SEED_RADIOS).map { seed ->
@@ -508,6 +509,13 @@ object TopPicks {
         Result.success(fresh)
     }
 
+    /** The songs a dial draws from: its watch target, or with none (signed out) a feel-good mood playlist. */
+    private suspend fun dialSource(pick: TopPick): Result<List<Song>> {
+        val target = pick.watch
+        return if (target != null) YtMusicRepository.watchQueue(target)
+        else moodQueue(moodStation(TopPickMood.FEEL_GOOD))
+    }
+
     /** The listener's most played songs, a different order each day. */
     private suspend fun replayDaily(pick: TopPick): Result<List<Song>> {
         val top = taste?.topSongs.orEmpty().map { t ->
@@ -518,8 +526,7 @@ object TopPicks {
             .shuffled(Random(todaySeed() + 7)).take(STATION_SIZE)
         if (songs.size >= MIN_FILTERED_QUEUE) return Result.success(songs)
         // No history yet: play today's shuffle of what is trending instead of nothing.
-        val target = pick.watch ?: return Result.success(songs)
-        return YtMusicRepository.watchQueue(target).map { mix ->
+        return dialSource(pick).map { mix ->
             notDisliked(songs + mix).distinctBy { it.videoId }.shuffled(Random(todaySeed() + 7)).take(STATION_SIZE)
         }
     }
