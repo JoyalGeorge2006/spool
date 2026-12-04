@@ -243,8 +243,11 @@ fun FrostedTopBar(
         val hairline = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
         Column(
             modifier.fillMaxWidth()
-                .background(bandColor.copy(alpha = 0.9f))
                 .drawBehind {
+                    // At rest nothing is drawn, so the page title under the bar
+                    // is never veiled. Band and hairline appear once the feed scrolls.
+                    if (!scrolled()) return@drawBehind
+                    drawRect(bandColor.copy(alpha = 0.9f))
                     drawLine(hairline, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx())
                 }
                 .onSizeChanged { onRootHeaderMeasured(it.height) }

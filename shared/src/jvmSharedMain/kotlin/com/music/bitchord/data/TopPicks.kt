@@ -246,13 +246,10 @@ object TopPicks {
         // paints the mood's own drawn art instead.
         val hourMood = moodFor(now)
         val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()
-        val moodArt = moods.map { mood ->
-            async {
-                mood to withTimeoutOrNull(MOOD_ART_TIMEOUT_MS) {
-                    YtMusicRepository.moodGenreArtwork(TopPickMood.CATEGORY_BROWSE_ID, mood.params).getOrNull()
-                }
-            }
-        }.awaitAll().toMap()
+        // Mood tiles never use YouTube's mood playlist art (it carries text and
+        // colour washes). They take real song covers from the mood's own queue,
+        // see prepareStationArtwork.
+        val moodArt: Map<TopPickMood, String?> = emptyMap()
 
         // The first card is always the new release when there is one, as on
         // Apple Music; the rest come in a different order every build.
