@@ -48,6 +48,12 @@ class MusicRegionTest {
     }
 
     @Test
+    fun aLanguageMapsToACountryThatOffersIt() {
+        assertEquals("IN", MusicRegion.countryFor("malayalam"))
+        assertTrue(MusicRegion.countryFor("klingon") == null)
+    }
+
+    @Test
     fun uncoveredCountryOffersNoLanguages() {
         assertTrue(MusicRegion.languagesFor("ZZ").isEmpty())
         assertTrue(!MusicRegion.isCovered("ZZ"))

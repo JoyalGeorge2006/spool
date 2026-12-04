@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -59,10 +58,10 @@ internal fun ColumnScope.LanguagePage(
     onSkip: () -> Unit,
 ) {
     val region by AppSettings.musicRegion.collectAsState()
-    val offered = MusicRegion.languagesFor(MusicRegion.countryOf(region))
     val active = MusicRegion.activeLanguages(region).map { it.id }.toSet()
-    // A country with no language list has nothing to ask here.
-    LaunchedEffect(offered.isEmpty()) { if (offered.isEmpty()) onNext() }
+    // Every language Spool knows, the phone country's own first.
+    val home = MusicRegion.languagesFor(MusicRegion.countryOf(region))
+    val offered = home + MusicRegion.languages.values.filter { l -> home.none { it.id == l.id } }
 
     Spacer(Modifier.height(16.dp))
     BackButton(onBack)
@@ -88,7 +87,7 @@ internal fun ColumnScope.LanguagePage(
                         if (on) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.secondaryContainer,
                     )
-                    .clickable { AppSettings.toggleMusicLanguage(language.id) }
+                    .clickable { AppSettings.pickMusicLanguage(language.id) }
                     .padding(horizontal = 18.dp, vertical = 11.dp),
             ) {
                 Text(

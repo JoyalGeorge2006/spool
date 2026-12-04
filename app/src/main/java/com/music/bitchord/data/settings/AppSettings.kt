@@ -1669,6 +1669,23 @@ object AppSettings {
         publishMusicRegion(current.copy(selected = next))
     }
 
+    /**
+     * Onboarding's language chips list every language Spool knows. A language
+     * the current country does not offer (Malayalam on a phone set to the US)
+     * moves the music country to one that does, so the choice takes effect
+     * instead of being filtered out; the country can be changed in Settings.
+     */
+    fun pickMusicLanguage(id: String) {
+        val current = musicRegion.value
+        val country = com.music.bitchord.data.MusicRegion.countryOf(current)
+        val offered = com.music.bitchord.data.MusicRegion.languagesFor(country).any { it.id == id }
+        if (!offered) {
+            val target = com.music.bitchord.data.MusicRegion.countryFor(id) ?: return
+            setMusicCountry(target)
+        }
+        toggleMusicLanguage(id)
+    }
+
     fun setHideHomeMoods(value: Boolean) {
         hideHomeMoods.value = value
         prefs.edit().putBoolean(KEY_HIDE_HOME_MOODS, value).apply()

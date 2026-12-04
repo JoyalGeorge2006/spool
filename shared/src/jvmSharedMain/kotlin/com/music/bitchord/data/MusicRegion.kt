@@ -114,6 +114,10 @@ object MusicRegion {
     fun languagesFor(country: String): List<Language> =
         (byCountry[country.uppercase(Locale.ROOT)] ?: emptyList()).mapNotNull(languages::get)
 
+    /** The first country whose list has [languageId] (India for Malayalam), or null. */
+    fun countryFor(languageId: String): String? =
+        byCountry.entries.firstOrNull { languageId in it.value }?.key
+
     fun isCovered(country: String): Boolean = country.uppercase(Locale.ROOT) in byCountry
 
     /** Language ids for the phone's configured languages (e.g. "ml" becomes "malayalam"). */
