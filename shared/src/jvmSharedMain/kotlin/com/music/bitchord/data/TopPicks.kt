@@ -277,7 +277,30 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
-        prepareStations(speedDial(rest, mixes, now, local, moodArt))
+        val coverPool = (
+            moodArt.values.filterNotNull() +
+                mixes.values.mapNotNull { it.thumbnailUrl } +
+                rest.flatMap { it.images }
+            ).filter { it.startsWith("http") }.distinct()
+        fillCovers(prepareStations(speedDial(rest, mixes, now, local, moodArt)), coverPool)
+    }
+
+    /**
+     * No tile is ever a flat icon: a dial with fewer covers than it shows (one
+     * for a station or mood, four for a collage) borrows real covers from the
+     * charts, mood playlists and mixes that did load, a different slice each.
+     */
+    internal fun fillCovers(picks: List<TopPick>, pool: List<String>): List<TopPick> {
+        if (pool.isEmpty()) return picks
+        return picks.mapIndexed { index, pick ->
+            val need = if (pick.kind.isSpeedDialQueue) 4 else 1
+            if (pick.images.size >= need) pick else {
+                val own = pick.images
+                val extra = List(pool.size) { pool[(index * 3 + it) % pool.size] }
+                    .filter { it !in own }
+                pick.copy(images = (own + extra).distinct().take(need))
+            }
+        }
     }
 
     /**
@@ -297,28 +320,34 @@ object TopPicks {
     ): List<TopPick> {
         val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
         val personal = cards.firstOrNull { it.kind == TopPickKind.PERSONAL_STATION }
-        val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: personal?.watch
+        // Signed out or no history yet: the dials still need a queue, so they
+        // fall back to the next best mix or station that loaded.
+        val fallbackWatch = personal?.watch ?: discovery?.watch
+            ?: mixes.values.firstNotNullOfOrNull { it.watchTarget() }
+            ?: cards.firstNotNullOfOrNull { it.watch }
+        val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: fallbackWatch
         val fixed = listOfNotNull(
             discovery,
             personal,
-            personal?.watch?.let { TopPick(kind = TopPickKind.DAILY, watch = it) },
-            personal?.watch?.let { TopPick(kind = TopPickKind.RANDOM_DAILY, watch = it) },
+            fallbackWatch?.let { TopPick(kind = TopPickKind.DAILY, watch = it) },
+            fallbackWatch?.let { TopPick(kind = TopPickKind.RANDOM_DAILY, watch = it) },
             freshWatch?.let { TopPick(kind = TopPickKind.FRESH, watch = it) },
-            TopPick(kind = TopPickKind.REPLAY_DAILY),
+            TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch),
         )
         val pinned = com.music.bitchord.data.DialPins.keys.value
             .filter { it.startsWith("MOOD:") }
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
-        val moodOrder = (pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, moodFor(now), TopPickMood.SLEEP))
-            .distinct()
-        val moodSlots = (9 - fixed.size).coerceAtMost(3).coerceAtLeast(0)
+        val moodOrder = (
+            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, moodFor(now), TopPickMood.SLEEP) +
+                MOOD_CARD_SET
+            ).distinct()
+        // Always nine tiles: whatever the fixed dials leave open is filled with moods.
+        val moodSlots = (9 - fixed.size).coerceAtLeast(0)
         val moods = moodOrder.take(moodSlots).map { mood ->
             val base = if (mood == moodFor(now)) moodPick(now, local) else moodStation(mood)
             base.copy(images = listOfNotNull(moodArt[mood]))
         }
-        val dials = fixed + moods
-        val spare = cards.filter { it !in dials && it.kind != TopPickKind.MOOD && it.kind != TopPickKind.LATEST_RELEASE }
-        return (dials + spare).take(9)
+        return (fixed + moods).take(9)
     }
 
     /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
@@ -448,7 +477,7 @@ object TopPicks {
                 freshStation(pick, target).map { notDisliked(it) }
             }
             TopPickKind.FRESH -> freshOnly(pick)
-            else -> replayDaily()
+            else -> replayDaily(pick)
         }
         return result.mapCatching { songs ->
             if (songs.size < MIN_FILTERED_QUEUE) throw IllegalStateException("${pick.kind} found too few songs")
@@ -480,14 +509,19 @@ object TopPicks {
     }
 
     /** The listener's most played songs, a different order each day. */
-    private suspend fun replayDaily(): Result<List<Song>> {
+    private suspend fun replayDaily(pick: TopPick): Result<List<Song>> {
         val top = taste?.topSongs.orEmpty().map { t ->
             Song(videoId = t.videoId, title = t.title, artist = t.artist, thumbnailUrl = t.thumbnailUrl)
         }
         val recent = YtMusicRepository.recentHistory().getOrNull().orEmpty()
         val songs = notDisliked(top + recent).distinctBy { it.videoId }
             .shuffled(Random(todaySeed() + 7)).take(STATION_SIZE)
-        return Result.success(songs)
+        if (songs.size >= MIN_FILTERED_QUEUE) return Result.success(songs)
+        // No history yet: play today's shuffle of what is trending instead of nothing.
+        val target = pick.watch ?: return Result.success(songs)
+        return YtMusicRepository.watchQueue(target).map { mix ->
+            notDisliked(songs + mix).distinctBy { it.videoId }.shuffled(Random(todaySeed() + 7)).take(STATION_SIZE)
+        }
     }
 
     /** History tracks a station's extra radios are seeded from: the recent end of it. */
@@ -929,6 +963,6 @@ object TopPicks {
     fun decode(text: String): Stored? = runCatching {
         val stored = json.decodeFromString(Stored.serializer(), text)
         // Transient queues cannot survive restart. Never display an old cover against a new shuffle.
-        stored.copy(picks = stored.picks.map { if (it.isPreparedStation) it.copy(images = emptyList()) else it })
+        stored.copy(picks = stored.picks.map { if (it.isPreparedStation && !it.kind.isSpeedDialQueue) it.copy(images = emptyList()) else it })
     }.getOrNull()
 }
