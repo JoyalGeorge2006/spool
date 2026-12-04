@@ -65,6 +65,12 @@ class GeistFontEmulatorTest {
 
     private fun textShown(t: String) = compose.onAllNodesWithText(t, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    private fun osTap(x: Int, y: Int) {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input tap $x $y")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+        settle(1500)
+    }
+
     private fun osKeyBack() {
         val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("input keyevent 4")
@@ -82,26 +88,26 @@ class GeistFontEmulatorTest {
             val cy = (b.top + b.bottom) / 2f
             cx > root.width * 0.75f && cy < root.height * 0.15f && cy > root.height * 0.02f
         } ?: return false
-        runCatching {
-            val idx = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().indexOf(avatar)
-            compose.onAllNodes(hasClickAction())[idx].performClick()
-        }
+        val bb = avatar.boundsInRoot
+        osTap(((bb.left + bb.right) / 2f).toInt(), ((bb.top + bb.bottom) / 2f).toInt())
         settle(1500)
         return textShown("Appearance")
     }
 
     private fun clickRowWithText(t: String): Boolean {
-        val m = compose.onAllNodes(hasClickAction() and hasAnyDescendant(hasText(t)), useUnmergedTree = true)
-        if (m.fetchSemanticsNodes().isEmpty()) return false
-        runCatching { m[0].performClick() }
-        settle(1500)
+        val m = compose.onAllNodes(hasText(t), useUnmergedTree = true)
+        val nodes = m.fetchSemanticsNodes()
+        if (nodes.isEmpty()) return false
+        val bb = nodes[0].boundsInRoot
+        osTap(((bb.left + bb.right) / 2f).toInt(), ((bb.top + bb.bottom) / 2f).toInt())
         return true
     }
 
     /** Open Settings > Appearance from Home; false when navigation failed. */
     private fun openAppearance(): Boolean {
-        if (!openSettingsFromHome()) return false
-        if (!clickRowWithText("Appearance")) return false
+        if (!openSettingsFromHome()) { say("settings-open failed"); runCatching { shot("geist-settings-open-failed") }; return false }
+        shot("geist-02a-settings")
+        if (!clickRowWithText("Appearance")) { say("appearance row not found"); return false }
         var shown = false
         for (i in 1..10) {
             compose.waitForIdle()
