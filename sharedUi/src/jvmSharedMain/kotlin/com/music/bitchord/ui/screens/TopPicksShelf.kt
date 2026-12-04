@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -215,26 +216,30 @@ fun LazyListScope.topPicksSkeleton() {
     }
 }
 
-/** A drawn tile for the Speed dial kinds that have no cover of their own. */
+/**
+ * The Speed dial tiles that have no cover of their own: a 2x2 collage of the
+ * first four songs' real covers; fewer than four covers show the lead cover
+ * alone. Until covers load it is the neutral placeholder, never a gradient.
+ */
 @Composable
-internal fun DialArt(kind: TopPickKind, modifier: Modifier = Modifier) {
-    val (start, end, label) = when (kind) {
-        TopPickKind.DAILY -> Triple(Color(0xFFC2410C), Color(0xFFFBBF24), "Daily")
-        TopPickKind.RANDOM_DAILY -> Triple(Color(0xFF0E7490), Color(0xFFA5F3FC), "Random Daily")
-        TopPickKind.FRESH -> Triple(Color(0xFF15803D), Color(0xFFBEF264), "Fresh")
-        else -> Triple(Color(0xFFB3261E), Color(0xFFF2A33A), "Replay Daily")
+internal fun DialCollageArt(images: List<String>, modifier: Modifier = Modifier) {
+    if (images.size < 4) {
+        StationQueueArt(images, modifier)
+        return
     }
-    Box(
-        modifier.background(Brush.linearGradient(listOf(start, end))),
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(8.dp),
-        )
+    Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        for (row in 0 until 2) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                for (col in 0 until 2) {
+                    AsyncImage(
+                        model = images[row * 2 + col].artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -332,7 +337,7 @@ private fun TopPickCard(
                     )
                 }
                 TopPickKind.DAILY, TopPickKind.RANDOM_DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY -> {
-                    DialArt(pick.kind, Modifier.fillMaxSize())
+                    DialCollageArt(pick.images, Modifier.fillMaxSize())
                 }
                 TopPickKind.FEATURED_ARTIST -> {
                     AsyncImage(

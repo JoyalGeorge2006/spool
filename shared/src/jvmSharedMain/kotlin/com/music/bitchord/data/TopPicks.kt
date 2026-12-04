@@ -351,7 +351,10 @@ object TopPicks {
     /** The queue a card starts. Never called for [TopPickKind.LATEST_RELEASE], which opens a page. */
     suspend fun queue(pick: TopPick): Result<List<Song>> {
         if (pick.isPreparedStation && pick.preparedSongs.isNotEmpty()) {
-            return Result.success(pick.preparedSongs)
+            // Random Daily is reshuffled on every tap, from the songs its cover shows.
+            return Result.success(
+                if (pick.kind == TopPickKind.RANDOM_DAILY) pick.preparedSongs.shuffled() else pick.preparedSongs,
+            )
         }
         if (pick.kind == TopPickKind.MOOD) return moodQueue(pick)
         if (pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||

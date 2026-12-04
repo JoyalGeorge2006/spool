@@ -725,7 +725,7 @@ private fun SpeedDialTile(
             when {
                 pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
                     pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                    DialArt(pick.kind, Modifier.fillMaxSize())
+                    DialCollageArt(pick.images, Modifier.fillMaxSize())
                 pick.mood != null && pick.images.isEmpty() ->
                     MoodArt(pick.mood!!, Modifier.fillMaxSize(), square = true)
                 pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->

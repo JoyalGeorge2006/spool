@@ -4,7 +4,13 @@ import com.music.bitchord.data.model.*
 import kotlinx.coroutines.CancellationException
 
 val TopPick.isPreparedStation: Boolean
-    get() = kind == TopPickKind.PERSONAL_STATION || kind == TopPickKind.DISCOVERY_STATION
+    get() = kind == TopPickKind.PERSONAL_STATION || kind == TopPickKind.DISCOVERY_STATION ||
+        kind.isSpeedDialQueue
+
+/** The Speed dial tiles with no cover of their own: they show the first songs' covers. */
+val TopPickKind.isSpeedDialQueue: Boolean
+    get() = this == TopPickKind.DAILY || this == TopPickKind.RANDOM_DAILY ||
+        this == TopPickKind.FRESH || this == TopPickKind.REPLAY_DAILY
 
 /** A metadata-only preview. Does not download audio or change playback. */
 suspend fun prepareStationArtwork(
@@ -18,6 +24,6 @@ suspend fun prepareStationArtwork(
     if (songs.isEmpty()) return pick.copy(images = emptyList())
     val covers = songs.mapNotNull { it.thumbnailUrl?.takeIf { url ->
         url.startsWith("https://") || url.startsWith("http://") || url.startsWith("content://") || url.startsWith("file:")
-    } }.distinct().take(3)
+    } }.distinct().take(if (pick.kind.isSpeedDialQueue) 4 else 3)
     return pick.copy(images = covers, preparedSongs = songs)
 }
