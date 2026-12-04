@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [spool-mood-region]
-    paths: [.github/workflows/spool-216-candidate.yml]
+    paths: [.github/workflows/spool-217-candidate.yml]
 
 permissions:
   contents: read
