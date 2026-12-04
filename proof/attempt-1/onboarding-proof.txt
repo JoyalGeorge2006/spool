@@ -1,0 +1,5 @@
+name page shown=true
+languages page shown=true
+artists page shown=false
+back to languages=false
+TEST-FAILURE java.lang.AssertionError: artists page shown

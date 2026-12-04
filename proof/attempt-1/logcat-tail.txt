@@ -1,0 +1,30 @@
+12-04 04:14:43.904 D/PermissionCache(  515): checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (58 us)
+12-04 04:14:43.904 E/ActivityManager(  515): Unable to freeze binder for 2487: -11
+12-04 04:14:43.905 I/app_process( 2460): System.exit called, status: 0
+12-04 04:14:43.905 I/AndroidRuntime( 2460): VM exiting with result code 0.
+12-04 04:14:43.909 I/Choreographer( 2851): Skipped 36 frames!  The application may be doing too much work on its main thread.
+12-04 04:14:43.912 I/ActivityManager(  515): Killing 2487:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 04:14:43.917 D/DisplayManagerService(  515): Drop pending events for gone uid 10141
+12-04 04:14:43.919 I/cr_ChildProcessService( 2690): Destroying ChildProcessService pid=2690
+12-04 04:14:43.919 D/CompatibilityChangeReporter(  515): Compat change id reported: 261072174; UID 10105; state: ENABLED
+12-04 04:14:43.920 I/ActivityManager(  515): Killing 2690:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i0 (adj 0): isolated not needed
+12-04 04:14:43.926 I/libprocessgroup(  515): Successfully killed process cgroup uid 99000 pid 2690 in 6ms
+12-04 04:14:43.927 V/WindowManagerShell(  828): Transition requested: android.os.BinderProxy@151606d TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] fl
+12-04 04:14:43.937 I/Zygote  (  979): Process 2690 exited due to signal 9 (Killed)
+12-04 04:14:43.944 I/binder  (    0): undelivered transaction 130782, process died.
+12-04 04:14:43.972 D/DisplayManagerService(  515): Drop pending events for gone uid 99000
+12-04 04:14:43.980 E/OpenGLRenderer( 1085): Unable to match the desired swap behavior.
+12-04 04:14:43.980 D/CompatibilityChangeReporter(  515): Compat change id reported: 265195908; UID 10105; state: ENABLED
+12-04 04:14:43.983 I/BpBinder(  402): onLastStrongRef automatically unlinking death recipients: 
+12-04 04:14:43.986 W/KernelCpuProcStringReader(  515): File not found. It's normal if not implemented: /proc/uid_concurrent_policy_time
+12-04 04:14:44.039 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 04:14:44.040 I/binder  (    0): undelivered transaction 130898, process died.
+12-04 04:14:44.037 V/ActivityManager(  515): Got obituary of 2487:app.spool.music.dev
+12-04 04:14:44.039 W/ActivityManager(  515): setHasOverlayUi called on unknown pid: 2487
+12-04 04:14:44.039 I/ImeTracker(  515): app.spool.music.dev:751bbd4a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 04:14:44.042 I/ImeTracker(  515): app.spool.music.dev:751bbd4a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 04:14:44.060 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:14:44.061 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:14:44.061 D/ConnectivityService(  515): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:14:44.061 I/OpenGLRenderer( 2851): Davey! duration=724ms; Flags=1, FrameTimelineVsyncId=5773, IntendedVsync=85427219516, Vsync=85493886180, InputEventId=0, HandleInputStart=85505972424, AnimationStart=85505976289, PerformTraversalsStart=85505978553, DrawStart=85958857478, FrameDeadline=8544
+12-04 04:14:44.067 I/Zygote  (  338): Process 2487 exited due to signal 9 (Killed)

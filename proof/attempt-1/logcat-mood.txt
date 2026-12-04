@@ -1,0 +1,96 @@
+12-04 04:13:23.627 I/lowmemorykiller(  142): Using psi monitors for memory pressure detection
+12-04 04:13:23.631 I/lowmemorykiller(  142): Process polling is supported
+12-04 04:13:23.632 I/lowmemorykiller(  142): Process reaper initialized with 2 threads in the pool
+12-04 04:13:31.699 I/lowmemorykiller(  142): lmkd data connection established
+12-04 04:13:35.339 I/ActivityManager(  515): Process WebViewLoader-x86_64 (pid 953) has died: psvc PER 
+12-04 04:13:49.547 I/TestRunner( 2487): run started: 1 tests
+12-04 04:13:49.548 I/TestRunner( 2487): started: onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+12-04 04:14:00.245 I/System.out( 2487): MOOD-PROOF name page shown=true
+12-04 04:14:01.469 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-00-name-light.png bytes=75108
+12-04 04:14:06.517 I/System.out( 2487): MOOD-PROOF languages page shown=true
+12-04 04:14:07.464 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-01-languages-light.png bytes=79887
+12-04 04:14:09.951 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-01b-languages-picked-light.png bytes=79887
+12-04 04:14:28.166 I/System.out( 2487): MOOD-PROOF artists page shown=false
+12-04 04:14:35.096 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-02-artists-light.png bytes=79887
+12-04 04:14:38.565 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-03-artists-dark.png bytes=84441
+12-04 04:14:40.983 I/System.out( 2487): MOOD-PROOF back to languages=false
+12-04 04:14:41.912 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onb-04-languages-dark.png bytes=78233
+12-04 04:14:41.917 I/System.out( 2487): MOOD-PROOF TEST-FAILURE java.lang.AssertionError: artists page shown
+12-04 04:14:42.853 I/System.out( 2487): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/onboarding-failure.png bytes=78233
+12-04 04:14:43.849 E/TestRunner( 2487): failed: onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+12-04 04:14:43.853 E/TestRunner( 2487): ----- begin exception -----
+12-04 04:14:43.853 E/TestRunner( 2487): java.lang.AssertionError: artists page shown
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.Assert.fail(Assert.java:89)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.Assert.assertTrue(Assert.java:42)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at com.music.bitchord.OnboardingEmulatorTest.runProof(OnboardingEmulatorTest.kt:169)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at com.music.bitchord.OnboardingEmulatorTest.onboardingProof(OnboardingEmulatorTest.kt:132)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at java.lang.reflect.Method.invoke(Native Method)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:322)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:54)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:334)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:8)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(Unknown Source:4)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:605)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:8)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1.invoke(Unknown Source:2)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.EspressoLink.withStrategy(EspressoLink.android.kt:69)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invokeSuspend(ComposeUiTest.android.kt:602)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:8)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1.invoke(Unknown Source:4)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunNextTaskUnless$kotlinx_coroutines_test(TestCoroutineScheduler.kt:98)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$workRunner$1.invokeSuspend(TestBuilders.kt:326)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt.runBlockingImpl(Unknown Source:1)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt.runBlockingK(Unknown Source:1)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.BuildersKt.runBlockingK$default(Unknown Source:1)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersJvmKt.createTestResult(TestBuildersJvm.kt:10)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:309)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:1)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:167)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at kotlinx.coroutines.test.TestBuildersKt.runTest-8Mi8wO0(TestBuilders.kt:1)
+12-04 04:14:43.853 E/TestRunner( 2487): 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.runTest(ComposeUiTest.android.kt:585)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1.evaluate(AndroidComposeTestRule.android.kt:334)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-04 04:14:43.854 E/TestRunner( 2487): 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-04 04:14:43.854 E/TestRunner( 2487): ----- end exception -----
+12-04 04:14:43.858 I/TestRunner( 2487): finished: onboardingProof(com.music.bitchord.OnboardingEmulatorTest)
+12-04 04:14:43.862 I/TestRunner( 2487): run finished: 1 tests, 1 failed, 0 ignored
