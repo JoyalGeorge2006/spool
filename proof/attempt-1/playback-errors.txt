@@ -1,0 +1,400 @@
+12-04 02:16:37.673 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:37.871 I/spool.music.dev( 2446): Background young concurrent copying GC freed 73023(2366KB) AllocSpace objects, 0(0B) LOS objects, 0% free, 169MB/169MB, paused 62us,75us total 371.955ms
+12-04 02:16:37.885 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:37.888 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:37.903 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:37.979 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:38.044 I/spool.music.dev( 2446): Background concurrent copying GC freed 1045691(36MB) AllocSpace objects, 29(73MB) LOS objects, 27% free, 61MB/85MB, paused 123us,49us total 162.623ms
+12-04 02:16:39.052 D/CarrierSvcBindHelper( 1052): onPackageModified: app.spool.music.dev
+12-04 02:16:39.070 D/AppWidgetServiceImpl(  519): Provider info from ComponentInfo{app.spool.music.dev/com.music.bitchord.widget.MediaWidgetSquare} won't be persisted.
+12-04 02:16:39.070 D/AppWidgetServiceImpl(  519): Provider info from ComponentInfo{app.spool.music.dev/com.music.bitchord.widget.MediaWidgetWide} won't be persisted.
+12-04 02:16:39.070 D/AppWidgetServiceImpl(  519): Provider info from ComponentInfo{app.spool.music.dev/com.music.bitchord.widget.MediaWidgetPill} won't be persisted.
+12-04 02:16:39.076 D/ImsResolver( 1052): maybeAddedImsService, packageName: app.spool.music.dev
+12-04 02:16:39.185 I/spool.music.dev( 2446): Background young concurrent copying GC freed 28474(3770KB) AllocSpace objects, 1(1884KB) LOS objects, 0% free, 122MB/122MB, paused 224us,174us total 777.800ms
+12-04 02:16:40.052 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:40.307 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:40.317 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:40.428 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:40.620 I/spool.music.dev( 2446): Background concurrent copying GC freed 1305546(51MB) AllocSpace objects, 7(15MB) LOS objects, 18% free, 105MB/129MB, paused 63us,31us total 1.431s
+12-04 02:16:40.670 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:40.846 W/spool.music.dev( 2446): Suspending all threads took: 7.851ms
+12-04 02:16:40.853 I/spool.music.dev( 2446): Background young concurrent copying GC freed 229953(10MB) AllocSpace objects, 5(7976KB) LOS objects, 0% free, 140MB/140MB, paused 16us,8.303ms total 127.573ms
+12-04 02:16:41.093 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:41.182 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:41.208 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.209 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.219 I/spool.music.dev( 2446): Background concurrent copying GC freed 1033935(41MB) AllocSpace objects, 14(38MB) LOS objects, 17% free, 111MB/135MB, paused 7.496ms,19us total 361.702ms
+12-04 02:16:41.221 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 12.687ms
+12-04 02:16:41.221 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:41.222 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 13.035ms
+12-04 02:16:41.222 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:41.278 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:41.413 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:41.852 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.852 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.858 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.864 I/spool.music.dev( 2446): Background young concurrent copying GC freed 179236(8593KB) AllocSpace objects, 2(8652KB) LOS objects, 0% free, 177MB/177MB, paused 71us,4.004ms total 320.319ms
+12-04 02:16:41.864 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 12.624ms
+12-04 02:16:41.864 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:41.865 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 12.506ms
+12-04 02:16:41.868 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:41.877 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 19.448ms
+12-04 02:16:41.877 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:41.962 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.963 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:41.965 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:42.096 I/spool.music.dev( 2446): Background concurrent copying GC freed 1665955(61MB) AllocSpace objects, 17(44MB) LOS objects, 21% free, 86MB/110MB, paused 17us,18us total 212.242ms
+12-04 02:16:42.096 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 133.956ms
+12-04 02:16:42.096 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:42.096 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 133.838ms
+12-04 02:16:42.096 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:42.098 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 132.450ms
+12-04 02:16:42.098 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:42.117 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:42.179 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:42.236 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:42.264 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:42.508 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:43.022 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.050 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.050 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.050 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.061 I/spool.music.dev( 2446): Background concurrent copying GC freed 1511503(59MB) AllocSpace objects, 16(33MB) LOS objects, 19% free, 99MB/123MB, paused 96us,14us total 532.076ms
+12-04 02:16:43.061 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 38.724ms
+12-04 02:16:43.061 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:43.062 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 11.807ms
+12-04 02:16:43.062 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:43.062 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 12.080ms
+12-04 02:16:43.063 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:43.063 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 12.772ms
+12-04 02:16:43.063 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:43.100 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:43.129 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:43.196 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:43.201 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-01-home-light.png bytes=1449372
+12-04 02:16:43.354 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:43.478 I/spool.music.dev( 2446): Background young concurrent copying GC freed 138513(5513KB) AllocSpace objects, 1(2376KB) LOS objects, 5% free, 116MB/123MB, paused 16us,24us total 235.629ms
+12-04 02:16:43.595 W/spool.music.dev( 2446): Accessing hidden method Landroid/view/ViewTreeObserver;->dispatchOnScrollChanged()V (unsupported, reflection, allowed)
+12-04 02:16:43.962 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.964 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.969 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.972 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:43.972 I/spool.music.dev( 2446): Waiting for a blocking GC Alloc
+12-04 02:16:44.014 I/spool.music.dev( 2446): Background concurrent copying GC freed 1542712(62MB) AllocSpace objects, 16(43MB) LOS objects, 21% free, 86MB/110MB, paused 3.842ms,14us total 384.755ms
+12-04 02:16:44.014 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 51.812ms
+12-04 02:16:44.014 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:44.015 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 50.602ms
+12-04 02:16:44.015 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:44.018 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 48.180ms
+12-04 02:16:44.018 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:44.018 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 46.166ms
+12-04 02:16:44.018 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:44.019 I/spool.music.dev( 2446): WaitForGcToComplete blocked Alloc on Background for 46.631ms
+12-04 02:16:44.019 I/spool.music.dev( 2446): Starting a blocking GC Alloc
+12-04 02:16:44.507 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:44.563 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:44.647 I/spool.music.dev( 2446): Background young concurrent copying GC freed 21269(1102KB) AllocSpace objects, 0(0B) LOS objects, 0% free, 121MB/121MB, paused 165us,62us total 195.834ms
+12-04 02:16:44.651 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:44.674 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:45.002 D/BitChord( 2446): mood-genre:FEmusic_moods_and_genres_category ok
+12-04 02:16:46.246 D/BitChord( 2446): ITX EjsChallengeSolver: EJS evaluate done preprocessed=false requests=1 elapsed=8563ms player=05692067
+12-04 02:16:46.489 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-01b-home-light-scrolled.png bytes=1380186
+12-04 02:16:46.534 D/BitChord( 2446): ITX YouTubeCipherService: player JS preload done source=downloaded size=2762566 elapsed=10654ms player=05692067
+12-04 02:16:46.534 D/BitChord( 2446): ITX InnerTubeExtractor: prewarm completed [elapsedMs=15225]
+12-04 02:16:46.534 D/BitChord( 2446): InnerTubeX warmed in 15248ms
+12-04 02:16:46.984 D/BitChord( 2446): history:recent ok
+12-04 02:16:46.986 D/BitChord( 2446): history:recent ok
+12-04 02:16:47.064 D/BitChord( 2446): history ok
+12-04 02:16:47.490 D/BitChord( 2446): home ok
+12-04 02:16:47.552 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:47.553 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:47.557 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:47.581 I/spool.music.dev( 2446): Background concurrent copying GC freed 465181(15MB) AllocSpace objects, 19(22MB) LOS objects, 40% free, 35MB/59MB, paused 84us,75us total 113.192ms
+12-04 02:16:47.596 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:48.543 D/BitChord( 2446): home:more ok
+12-04 02:16:49.883 D/BitChord( 2446): history:recent ok
+12-04 02:16:49.886 D/BitChord( 2446): history ok
+12-04 02:16:49.887 D/BitChord( 2446): history:recent ok
+12-04 02:16:50.183 D/BitChord( 2446): home ok
+12-04 02:16:50.472 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:50.481 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:50.505 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:50.506 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:51.486 D/BitChord( 2446): home:more ok
+12-04 02:16:52.798 D/BitChord( 2446): history:recent ok
+12-04 02:16:52.802 D/BitChord( 2446): history:recent ok
+12-04 02:16:52.858 D/BitChord( 2446): history ok
+12-04 02:16:53.105 D/BitChord( 2446): home ok
+12-04 02:16:53.313 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:53.333 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:53.360 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:53.371 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:54.370 D/BitChord( 2446): home:more ok
+12-04 02:16:55.461 D/BitChord( 2446): history:recent ok
+12-04 02:16:55.463 D/BitChord( 2446): history ok
+12-04 02:16:55.464 D/BitChord( 2446): history:recent ok
+12-04 02:16:55.738 D/BitChord( 2446): home ok
+12-04 02:16:55.948 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:56.016 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:56.024 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:56.041 D/BitChord( 2446): search:SONGS ok
+12-04 02:16:57.002 D/BitChord( 2446): home:more ok
+12-04 02:16:57.495 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@a94b1cf in: PAUSED
+12-04 02:16:57.495 V/ActivityScenario( 2446): Update currentActivityStage to PAUSED, currentActivity=com.music.bitchord.MainActivity@a94b1cf
+12-04 02:16:57.609 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@a94b1cf in: STOPPED
+12-04 02:16:57.610 V/ActivityScenario( 2446): Update currentActivityStage to STOPPED, currentActivity=com.music.bitchord.MainActivity@a94b1cf
+12-04 02:16:57.690 I/MediaController( 2446): Release 14d6487 [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:16:57.694 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@a94b1cf in: DESTROYED
+12-04 02:16:57.695 D/CoreBackPreview(  519): Window{8d7e846 u0 app.spool.music.dev/com.music.bitchord.MainActivity}: Setting back callback null
+12-04 02:16:57.698 W/InputManager-JNI(  519): Input channel object '8d7e846 app.spool.music.dev/com.music.bitchord.MainActivity (client)' was disposed without first being removed with the input manager!
+12-04 02:16:57.709 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: PRE_ON_CREATE
+12-04 02:16:57.716 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: CREATED
+12-04 02:16:57.716 V/ActivityScenario( 2446): Update currentActivityStage to CREATED, currentActivity=com.music.bitchord.MainActivity@34fdf93
+12-04 02:16:57.717 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: STARTED
+12-04 02:16:57.717 V/ActivityScenario( 2446): Update currentActivityStage to STARTED, currentActivity=com.music.bitchord.MainActivity@34fdf93
+12-04 02:16:57.718 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: RESUMED
+12-04 02:16:57.718 V/ActivityScenario( 2446): Update currentActivityStage to RESUMED, currentActivity=com.music.bitchord.MainActivity@34fdf93
+12-04 02:16:57.771 D/CoreBackPreview(  519): Window{e2dc663 u0 app.spool.music.dev/com.music.bitchord.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@9691fde, mPriority=0, mIsAnimationCallback=false}
+12-04 02:16:58.020 I/WindowManager(  519): finishDrawing of relaunch: Window{e2dc663 u0 app.spool.music.dev/com.music.bitchord.MainActivity} 533ms
+12-04 02:16:58.150 I/ImeTracker(  519): app.spool.music.dev:f72b2484: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-04 02:16:58.150 I/ImeTracker(  519): app.spool.music.dev:f72b2484: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 02:17:02.848 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-02-home-dark.png bytes=1451071
+12-04 02:17:06.410 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-02b-home-dark-scrolled.png bytes=1684030
+12-04 02:17:06.422 D/CompatibilityChangeReporter(  519): Compat change id reported: 174042980; UID 10142; state: DISABLED
+12-04 02:17:06.422 D/CompatibilityChangeReporter(  519): Compat change id reported: 174042936; UID 10142; state: DISABLED
+12-04 02:17:06.426 V/WindowManagerShell(  831): Transition requested: android.os.BinderProxy@7ad3f1c TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=app.s
+12-04 02:17:06.426 I/ActivityTaskManager(  519): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity} with LAUNCH_MULTIPLE from uid 10141 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-04 02:17:06.430 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: PAUSED
+12-04 02:17:06.431 V/ActivityScenario( 2446): Update currentActivityStage to PAUSED, currentActivity=com.music.bitchord.MainActivity@34fdf93
+12-04 02:17:06.434 I/ActivityManager(  519): Start proc 2832:app.spool.music.dev.test/u0a142 for next-top-activity {app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity}
+12-04 02:17:06.436 D/CoreBackPreview(  519): Window{ab15b69 u0 Splash Screen app.spool.music.dev.test}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@afb4525, mPriority=0, mIsAnimationCallback=false}
+12-04 02:17:06.545 D/nativeloader( 2832): Configuring clns-6 for other apk /system/framework/android.test.mock.jar. target_sdk_version=36, uses_libraries=ALL, library_path=/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{107d801 com.android.cts.priv.ctsshim/10129} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5ed76a6 com.android.uwb.resources/10135} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{aa648e7 com.android.internal.display.cutout.emulation.corner/10037} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{cad9c94 com.android.internal.display.cutout.emulation.double/10007} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a18f33d com.android.healthconnect.controller/10124} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4ea5732 com.android.health.connect.backuprestore/10125} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1048c83 com.android.internal.systemui.navbar.gestural_wide_back/10045} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{211ee00 com.android.virtualmachine.res/10140} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{c268639 com.android.carrierconfig.auto_generated_rro_vendor__/10055} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{262b47e com.android.systemui.emulation.pixel_3_xl/10021} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e796ddf com.android.systemui.emulation.pixel_4_xl/10039} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2a7ea2c com.android.systemui.emulation.pixel_fold/10014} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4e04cf5 com.android.htmlviewer/10090} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5719a8a com.android.quicksearchbox/10106} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f3108fb com.android.federatedcompute.services/10138} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bf7d18 com.android.networkstack.tethering.emulator/10030} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{335c371 com.android.internal.emulation.pixel_3a_xl/10003} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9d6d556 com.android.internal.emulation.pixel_6_pro/10015} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bfd39d7 com.android.internal.emulation.pixel_7_pro/10040} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bb52c4 com.android.internal.emulation.pixel_8_pro/10026} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{b9225ad com.android.internal.emulation.pixel_3a/10047} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{582f0e2 com.android.internal.emulation.pixel_4a/10012} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ef19c73 com.android.internal.emulation.pixel_6a/10044} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e7cd730 com.android.internal.emulation.pixel_7a/10023} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3d86fa9 com.android.safetycenter.resources/10136} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ae3392e com.android.simappdialog/10077} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bf8ccf com.android.connectivity.resources/10119} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{690365c com.android.internal.display.cutout.emulation.hole/10019} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{31f5d65 com.android.internal.display.cutout.emulation.tall/10038} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3edba3a com.android.modulemetadata/10097} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{dd226eb com.android.internal.systemui.navbar.threebutton/10034} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f185c48 com.android.wifi.dialog/10132} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{12d6ae1 com.android.contacts/10095} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1ed4006 com.android.camera2/10103} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{62a46c7 com.android.launcher3/10112} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{67af4f4 com.android.systemui.auto_generated_rro_vendor__/10056} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1b4d41d com.android.internal.systemui.navbar.twobutton/10035} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e0d5692 com.android.settings.intelligence/10093} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2fa8863 com.android.calendar/10105} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9cc6c60 com.android.internal.systemui.navbar.gestural_extra_wide_back/10009} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{74f9519 com.android.systemui.emulation.pixel_3/10048} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6a649de com.android.systemui.emulation.pixel_4/10049} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f0347bf com.android.systemui.emulation.pixel_5/10046} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{fbee8c com.android.systemui.emulation.pixel_6/10005} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a3b69d5 com.android.systemui.emulation.pixel_7/10033} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{54925ea com.android.systemui.emulation.pixel_8/10043} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6aea0db com.android.printspooler/10078} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1bf6778 com.android.dreams.basic/10086} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ed5ce51 com.android.webview/10104} BLOCKED
+12-04 02:17:06.545 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{98bb6b6 com.android.rkpdapp/10121} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8ec6fb7 com.android.internal.emulation.pixel_3/10008} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{53f8324 com.android.internal.emulation.pixel_4/10027} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7d7fe8d com.android.internal.emulation.pixel_5/10006} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4948842 com.android.internal.emulation.pixel_6/10018} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9ce5053 com.android.internal.emulation.pixel_7/10011} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{c83ad90 com.android.internal.emulation.pixel_8/10010} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{52f689 com.android.musicfx/10075} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{166e68e com.android.providers.settings.auto_generated_rro_vendor__/10053} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2e39eaf com.android.printservice.recommendation/10080} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f9e12bc com.android.dialer/10096} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{96b7245 com.android.gallery3d/10107} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5eedd9a com.android.wifi.resources/10131} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{d5576cb com.android.theme.font.notoserifsource/10036} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3979ea8 com.android.internal.display.cutout.emulation.waterfall/10042} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7d5edc1 com.android.nearby.halfsheet/10120} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8cd3966 com.android.inputmethod.latin/10109} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1c2b4a7 com.android.internal.systemui.navbar.transparent/10031} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{31bfd54 org.chromium.webview_shell/10099} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{d12a4fd com.android.systemui.emulation.pixel_3a_xl/10025} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7e385f2 com.android.systemui.emulation.pixel_6_pro/10050} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9dbf443 com.android.systemui.emulation.pixel_7_pro/10017} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5e59ac0 com.android.systemui.emulation.pixel_8_pro/10020} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{86993f9 com.android.dreams.phototable/10098} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ba00f3e com.android.providers.partnerbookmarks/10085} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{fbf919f com.android.wallpaper.livepicker/10068} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2e9a2ec com.android.cellbroadcastreceiver.module/10122} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ba676b5 com.android.phone.auto_generated_rro_vendor__/10051} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{309e14a com.android.apps.tag/10071} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{715a8bb com.android.imsserviceentitlement/10094} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{94401d8 com.android.internal.emulation.pixel_2_xl/10041} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f94c931 com.android.internal.emulation.pixel_3_xl/10004} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{48cc816 com.android.internal.emulation.pixel_4_xl/10000} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bec1597 com.android.internal.emulation.pixel_fold/10032} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{be36384 com.android.bookmarkprovider/10091} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{43bc76d com.android.systemui.emulation.pixel_3a/10028} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f854fa2 com.android.systemui.emulation.pixel_4a/10022} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3527433 com.android.systemui.emulation.pixel_6a/10024} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bf533f0 com.android.systemui.emulation.pixel_7a/10013} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f18f5e2 com.android.cts.ctsshim/10130} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8da6d69 com.android.connectivity.resources.goldfish.overlay/10054} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a8cc3ee com.android.music/10101} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9b6208f com.android.hotspot2.osulogin/10133} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e119f1c com.android.internal.systemui.navbar.gestural/10016} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7a37725 com.android.deskclock/10102} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a8530fa com.android.bluetoothmidiservice/10089} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{afe36ab com.android.wallpaperpicker/10100} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6279108 com.android.captiveportallogin/10081} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{13960a1 com.android.internal.systemui.navbar.gestural_narrow_back/10002} BLOCKED
+12-04 02:17:06.546 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e6562c6 android.auto_generated_rro_vendor__/10052} BLOCKED
+12-04 02:17:06.546 D/nativeloader( 2832): Configuring clns-7 for other apk /system/framework/android.test.runner.jar. target_sdk_version=36, uses_libraries=ALL, library_path=/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/a
+12-04 02:17:06.547 W/ziparchive( 2832): Unable to open '/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/base.dm': No such file or directory
+12-04 02:17:06.547 W/ziparchive( 2832): Unable to open '/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/base.dm': No such file or directory
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{107d801 com.android.cts.priv.ctsshim/10129} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5ed76a6 com.android.uwb.resources/10135} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{aa648e7 com.android.internal.display.cutout.emulation.corner/10037} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{cad9c94 com.android.internal.display.cutout.emulation.double/10007} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a18f33d com.android.healthconnect.controller/10124} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4ea5732 com.android.health.connect.backuprestore/10125} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1048c83 com.android.internal.systemui.navbar.gestural_wide_back/10045} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{211ee00 com.android.virtualmachine.res/10140} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{c268639 com.android.carrierconfig.auto_generated_rro_vendor__/10055} BLOCKED
+12-04 02:17:06.548 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{262b47e com.android.systemui.emulation.pixel_3_xl/10021} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e796ddf com.android.systemui.emulation.pixel_4_xl/10039} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2a7ea2c com.android.systemui.emulation.pixel_fold/10014} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4e04cf5 com.android.htmlviewer/10090} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5719a8a com.android.quicksearchbox/10106} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f3108fb com.android.federatedcompute.services/10138} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bf7d18 com.android.networkstack.tethering.emulator/10030} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{335c371 com.android.internal.emulation.pixel_3a_xl/10003} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9d6d556 com.android.internal.emulation.pixel_6_pro/10015} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bfd39d7 com.android.internal.emulation.pixel_7_pro/10040} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bb52c4 com.android.internal.emulation.pixel_8_pro/10026} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{b9225ad com.android.internal.emulation.pixel_3a/10047} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{582f0e2 com.android.internal.emulation.pixel_4a/10012} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ef19c73 com.android.internal.emulation.pixel_6a/10044} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e7cd730 com.android.internal.emulation.pixel_7a/10023} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3d86fa9 com.android.safetycenter.resources/10136} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ae3392e com.android.simappdialog/10077} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5bf8ccf com.android.connectivity.resources/10119} BLOCKED
+12-04 02:17:06.549 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{690365c com.android.internal.display.cutout.emulation.hole/10019} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{31f5d65 com.android.internal.display.cutout.emulation.tall/10038} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3edba3a com.android.modulemetadata/10097} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{dd226eb com.android.internal.systemui.navbar.threebutton/10034} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f185c48 com.android.wifi.dialog/10132} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{12d6ae1 com.android.contacts/10095} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1ed4006 com.android.camera2/10103} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{62a46c7 com.android.launcher3/10112} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{67af4f4 com.android.systemui.auto_generated_rro_vendor__/10056} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1b4d41d com.android.internal.systemui.navbar.twobutton/10035} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e0d5692 com.android.settings.intelligence/10093} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2fa8863 com.android.calendar/10105} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9cc6c60 com.android.internal.systemui.navbar.gestural_extra_wide_back/10009} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{74f9519 com.android.systemui.emulation.pixel_3/10048} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6a649de com.android.systemui.emulation.pixel_4/10049} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f0347bf com.android.systemui.emulation.pixel_5/10046} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{fbee8c com.android.systemui.emulation.pixel_6/10005} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a3b69d5 com.android.systemui.emulation.pixel_7/10033} BLOCKED
+12-04 02:17:06.550 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{54925ea com.android.systemui.emulation.pixel_8/10043} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6aea0db com.android.printspooler/10078} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1bf6778 com.android.dreams.basic/10086} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ed5ce51 com.android.webview/10104} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{98bb6b6 com.android.rkpdapp/10121} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8ec6fb7 com.android.internal.emulation.pixel_3/10008} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{53f8324 com.android.internal.emulation.pixel_4/10027} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7d7fe8d com.android.internal.emulation.pixel_5/10006} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{4948842 com.android.internal.emulation.pixel_6/10018} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9ce5053 com.android.internal.emulation.pixel_7/10011} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{c83ad90 com.android.internal.emulation.pixel_8/10010} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{52f689 com.android.musicfx/10075} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{166e68e com.android.providers.settings.auto_generated_rro_vendor__/10053} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2e39eaf com.android.printservice.recommendation/10080} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f9e12bc com.android.dialer/10096} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{96b7245 com.android.gallery3d/10107} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5eedd9a com.android.wifi.resources/10131} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{d5576cb com.android.theme.font.notoserifsource/10036} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3979ea8 com.android.internal.display.cutout.emulation.waterfall/10042} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7d5edc1 com.android.nearby.halfsheet/10120} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8cd3966 com.android.inputmethod.latin/10109} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{1c2b4a7 com.android.internal.systemui.navbar.transparent/10031} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{31bfd54 org.chromium.webview_shell/10099} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{d12a4fd com.android.systemui.emulation.pixel_3a_xl/10025} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7e385f2 com.android.systemui.emulation.pixel_6_pro/10050} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9dbf443 com.android.systemui.emulation.pixel_7_pro/10017} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{5e59ac0 com.android.systemui.emulation.pixel_8_pro/10020} BLOCKED
+12-04 02:17:06.551 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{86993f9 com.android.dreams.phototable/10098} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ba00f3e com.android.providers.partnerbookmarks/10085} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{fbf919f com.android.wallpaper.livepicker/10068} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{2e9a2ec com.android.cellbroadcastreceiver.module/10122} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{ba676b5 com.android.phone.auto_generated_rro_vendor__/10051} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{309e14a com.android.apps.tag/10071} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{715a8bb com.android.imsserviceentitlement/10094} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{94401d8 com.android.internal.emulation.pixel_2_xl/10041} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f94c931 com.android.internal.emulation.pixel_3_xl/10004} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{48cc816 com.android.internal.emulation.pixel_4_xl/10000} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bec1597 com.android.internal.emulation.pixel_fold/10032} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{be36384 com.android.bookmarkprovider/10091} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{43bc76d com.android.systemui.emulation.pixel_3a/10028} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f854fa2 com.android.systemui.emulation.pixel_4a/10022} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{3527433 com.android.systemui.emulation.pixel_6a/10024} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{bf533f0 com.android.systemui.emulation.pixel_7a/10013} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{f18f5e2 com.android.cts.ctsshim/10130} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{8da6d69 com.android.connectivity.resources.goldfish.overlay/10054} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a8cc3ee com.android.music/10101} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{9b6208f com.android.hotspot2.osulogin/10133} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e119f1c com.android.internal.systemui.navbar.gestural/10016} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{7a37725 com.android.deskclock/10102} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{a8530fa com.android.bluetoothmidiservice/10089} BLOCKED
+12-04 02:17:06.552 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{afe36ab com.android.wallpaperpicker/10100} BLOCKED
+12-04 02:17:06.553 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{6279108 com.android.captiveportallogin/10081} BLOCKED
+12-04 02:17:06.553 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{13960a1 com.android.internal.systemui.navbar.gestural_narrow_back/10002} BLOCKED
+12-04 02:17:06.553 I/AppsFilter(  519): interaction: PackageSetting{fd0f087 app.spool.music.dev.test/10142} -> PackageSetting{e6562c6 android.auto_generated_rro_vendor__/10052} BLOCKED
+12-04 02:17:06.576 D/nativeloader( 2832): Configuring clns-8 for other apk /data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/lib/x86_
+12-04 02:17:06.582 V/GraphicsEnvironment( 2832): ANGLE GameManagerService for app.spool.music.dev.test: false
+12-04 02:17:06.582 V/GraphicsEnvironment( 2832): app.spool.music.dev.test is not listed in per-application setting
+12-04 02:17:06.611 V/WindowManager(  519): Sent Transition #7 createdAt=12-04 02:17:06.423 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=app
+12-04 02:17:06.611 V/WindowManager(  519):     info={id=7 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{800df20 Task{2220354 #9 type=standard A=10142:app.spool.music.dev.test}}} m=OPEN f=NONE leash=Surface(name=Task=9)/@0x84c5b52 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{550
+12-04 02:17:06.756 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: STOPPED
+12-04 02:17:06.756 V/ActivityScenario( 2446): Update currentActivityStage to STOPPED, currentActivity=com.music.bitchord.MainActivity@34fdf93
+12-04 02:17:06.760 D/CoreBackPreview(  519): Window{697274e u0 app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@22cd226, mPriority=0, mIsAnimationCallback=false}
+12-04 02:17:06.885 I/MediaController( 2446): Release ee9f2a8 [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:17:06.898 D/LifecycleMonitor( 2446): Lifecycle status change: com.music.bitchord.MainActivity@34fdf93 in: DESTROYED
+12-04 02:17:06.899 D/CoreBackPreview(  519): Window{e2dc663 u0 app.spool.music.dev/com.music.bitchord.MainActivity}: Setting back callback null
+12-04 02:17:06.915 W/InputManager-JNI(  519): Input channel object 'e2dc663 app.spool.music.dev/com.music.bitchord.MainActivity (client)' was disposed without first being removed with the input manager!
+12-04 02:17:06.937 I/MediaSessionImpl( 2446): Release e84b2e9 [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:17:06.938 I/MediaSessionStack(  519): removeSession | record: app.spool.music.dev/androidx.media3.session.id.BitChordPlayback (userId=0)
+12-04 02:17:06.939 I/MediaController( 2446): Release 22503da [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:17:06.942 I/ExoPlayerImpl( 2446): Release 2dd327d [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:17:06.946 I/ExoPlayerImpl( 2446): Release 22fc6be [AndroidXMedia3/1.11.0] [emu64x, Android SDK built for x86_64, unknown, 34] [media3.common, media3.database, media3.session, media3.exoplayer, media3.decoder]
+12-04 02:17:07.048 I/ActivityManager(  519): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-04 02:17:07.066 I/ActivityManager(  519): Killing 2446:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 02:17:07.197 V/ActivityManager(  519): Got obituary of 2446:app.spool.music.dev
+12-04 02:17:07.200 I/ImeTracker(  519): app.spool.music.dev:7d856215: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 02:17:07.201 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.201 I/ImeTracker(  519): app.spool.music.dev:7d856215: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 02:17:07.202 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.202 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.247 V/WindowManagerShell(  831): Transition requested: android.os.BinderProxy@5b4e381 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=app
+12-04 02:17:07.249 W/ziparchive(  519): Unable to open '/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/base.dm': No such file or directory
+12-04 02:17:07.251 I/ActivityTaskManager(  519): Displayed app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +827ms

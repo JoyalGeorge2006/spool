@@ -1,0 +1,30 @@
+12-04 02:17:07.106 I/Gralloc4( 2832): mapper 4.x is not supported
+12-04 02:17:07.113 I/servicemanager(    0): Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+12-04 02:17:07.122 I/binder  (    0): undelivered transaction 130973, process died.
+12-04 02:17:07.131 I/binder  (    0): undelivered transaction 130974, process died.
+12-04 02:17:07.130 D/DisplayManagerService(  519): Drop pending events for gone uid 99000
+12-04 02:17:07.131 I/Zygote  (  984): Process 2655 exited due to signal 9 (Killed)
+12-04 02:17:07.162 E/OpenGLRenderer( 2832): Unable to match the desired swap behavior.
+12-04 02:17:07.204 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 02:17:07.205 I/binder  (    0): undelivered transaction 131004, process died.
+12-04 02:17:07.197 V/ActivityManager(  519): Got obituary of 2446:app.spool.music.dev
+12-04 02:17:07.199 W/ActivityManager(  519): setHasOverlayUi called on unknown pid: 2446
+12-04 02:17:07.200 I/Zygote  (  338): Process 2446 exited due to signal 9 (Killed)
+12-04 02:17:07.200 I/ImeTracker(  519): app.spool.music.dev:7d856215: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 02:17:07.201 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.201 I/ImeTracker(  519): app.spool.music.dev:7d856215: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 02:17:07.202 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.202 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:17:07.243 W/ServiceManagerCppClient(  519): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-04 02:17:07.243 D/PermissionCache(  519): checking android.permission.ROTATE_SURFACE_FLINGER for uid=10142 => denied (85 us)
+12-04 02:17:07.243 W/ServiceManagerCppClient(  519): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10142 pid=0
+12-04 02:17:07.243 D/PermissionCache(  519): checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10142 => denied (15 us)
+12-04 02:17:07.243 W/ServiceManagerCppClient(  519): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-04 02:17:07.243 D/PermissionCache(  519): checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (8 us)
+12-04 02:17:07.247 V/WindowManagerShell(  831): Transition requested: android.os.BinderProxy@5b4e381 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] fl
+12-04 02:17:07.249 W/ziparchive(  519): Unable to open '/data/app/~~xfsaxKJxI_qYY7a7LOzpyg==/app.spool.music.dev.test-F6qDtGXM-g1WHmGs2cu5kg==/base.dm': No such file or directory
+12-04 02:17:07.251 I/ActivityTaskManager(  519): Displayed app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +827ms
+12-04 02:17:07.329 I/BpBinder(  402): onLastStrongRef automatically unlinking death recipients: 
+12-04 02:17:07.343 W/OpenGLRenderer( 1092): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 02:17:07.345 W/OpenGLRenderer( 1092): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-04 02:17:07.495 E/OpenGLRenderer( 1092): Unable to match the desired swap behavior.
