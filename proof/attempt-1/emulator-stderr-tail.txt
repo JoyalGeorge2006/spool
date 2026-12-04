@@ -1,0 +1,120 @@
+[   28.485333] apexd: Didn't generate uevent for [com.android.healthfitness] removal
+[   28.487297] apexd: Failed to delete dm-device com.android.healthfitness
+[   28.489755] apexd: Deleting unused dm device com.android.i18n
+[   28.491582] apexd: Didn't generate uevent for [com.android.i18n] removal
+[   28.492772] apexd: Failed to delete dm-device com.android.i18n
+[   28.493924] apexd: Deleting unused dm device com.android.os.statsd
+[   28.495274] apexd: Didn't generate uevent for [com.android.os.statsd] removal
+[   28.496699] apexd: Failed to delete dm-device com.android.os.statsd
+[   28.498013] apexd: Deleting unused dm device com.android.rkpd
+[   28.499316] apexd: Didn't generate uevent for [com.android.rkpd] removal
+[   28.500950] apexd: Failed to delete dm-device com.android.rkpd
+[   28.502125] apexd: Deleting unused dm device com.android.runtime
+[   28.509334] type=1400 audit(1796347866.373:12): avc:  denied  { getopt } for  comm="binder:522_D" scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+[   28.513930] type=1400 audit(1796347866.381:13): avc:  denied  { getopt } for  comm="binder:522_D" scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+[   28.517935] apexd: Didn't generate uevent for [com.android.runtime] removal
+[   28.519625] apexd: Failed to delete dm-device com.android.runtime
+[   28.520821] type=1400 audit(1796347866.381:14): avc:  denied  { getopt } for  comm="binder:522_D" scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+[   28.521440] apexd: Deleting unused dm device com.android.sdkext
+[   28.528388] apexd: Didn't generate uevent for [com.android.sdkext] removal
+[   28.529711] type=1400 audit(1796347866.397:15): avc:  denied  { getopt } for  comm="binder:522_11" scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+[   28.529794] apexd: Failed to delete dm-device com.android.sdkext
+[   28.532589] audit: audit_lost=1 audit_rate_limit=5 audit_backlog_limit=64
+[   28.532590] audit: rate limit exceeded
+[   28.535653] type=1400 audit(1796347866.397:16): avc:  denied  { getopt } for  comm="binder:522_11" scontext=u:r:system_server:s0 tcontext=u:r:shell:s0 tclass=unix_stream_socket permissive=0
+[   28.536231] apexd: Deleting unused dm device com.android.tzdata
+[   28.547066] apexd: Didn't generate uevent for [com.android.tzdata] removal
+[   28.549981] apexd: Failed to delete dm-device com.android.tzdata
+[   28.551268] apexd: Deleting unused dm device com.android.virt
+[   28.553378] apexd: Didn't generate uevent for [com.android.virt] removal
+[   28.554878] apexd: Failed to delete dm-device com.android.virt
+[   28.556194] apexd: Deleting unused dm device com.android.vndk.v34
+[   28.558558] apexd: Didn't generate uevent for [com.android.vndk.v34] removal
+[   28.560829] apexd: Failed to delete dm-device com.android.vndk.v34
+[   28.563954] AidlLazyServiceRegistrar: Trying to shut down the service. No clients in use for any service in process.
+[   28.568964] servicemanager: Unregistering apexservice
+[   28.570394] BpBinder: onLastStrongRef automatically unlinking death recipients: 
+[   28.572574] AidlLazyServiceRegistrar: Unregistered all clients and exiting
+[   28.577503] init: Service 'apexd' (pid 212) exited with status 0 oneshot service took 21.243999 seconds in background
+[   28.579700] init: Sending signal 9 to service 'apexd' (pid 212) process group...
+[   28.581467] libprocessgroup: Successfully killed process cgroup uid 0 pid 212 in 0ms
+[   28.863628] logd: logdr: UID=2000 GID=2000 PID=2423 b tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+[   30.930486] servicemanager: Notifying android.hardware.drm.IDrmFactory/clearkey they do (previously: don't) have clients when service is guaranteed to be in use
+[   30.933008] servicemanager: Notifying android.hardware.drm.IDrmFactory/clearkey they don't (previously: do) have clients when we now have no record of a client
+[   30.936391] servicemanager: Unregistering android.hardware.drm.IDrmFactory/clearkey
+[   30.938087] BpBinder: onLastStrongRef automatically unlinking death recipients: 
+[   30.940291] init: Service 'vendor.drm-clearkey-service' (pid 2354) exited with status 0 oneshot service took 4.385000 seconds in background
+[   30.942539] init: Sending signal 9 to service 'vendor.drm-clearkey-service' (pid 2354) process group...
+[   30.944218] libprocessgroup: Successfully killed process cgroup uid 1013 pid 2354 in 0ms
+DEBUG   | ColorBuffer 91, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 93, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 94, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | Waiting for exit signal RenderThread @0x589fa97b2000
+VERBOSE | Created RenderThread. Active RenderThreads: 18
+DEBUG   | Exited a RenderThread @0x589fa97b2000
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 17
+DEBUG   | Started new RenderThread (total 17) @0x589fa07323c0
+DEBUG   | ColorBuffer 97, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+[   32.639378] servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+VERBOSE | Created RenderThread. Active RenderThreads: 18
+DEBUG   | Started new RenderThread (total 18) @0x589fa97b2000
+DEBUG   | ColorBuffer 98, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 100, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 101, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 102, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 104, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 105, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+ERROR        | Failed to find ColorBuffer: 100
+ERROR        | Failed to bind to texture: invalid color buffer.
+[   37.535890] SELinux: avc:  denied  { find } for pid=2648 uid=99000 name=content_capture scontext=u:r:isolated_app:s0:c512,c768 tcontext=u:object_r:content_capture_service:s0 tclass=service_manager permissive=0
+[   37.686341] init: Sending signal 9 to service 'idmap2d' (pid 442) process group...
+[   37.693175] libprocessgroup: Successfully killed process cgroup uid 1000 pid 442 in 5ms
+[   37.695122] init: Control message: Processed ctl.stop for 'idmap2d' from pid: 522 (system_server)
+[   37.697035] init: Service 'idmap2d' (pid 442) received signal 9
+VERBOSE | Created RenderThread. Active RenderThreads: 19
+DEBUG   | Started new RenderThread (total 19) @0x589fa0732d20
+DEBUG   | ColorBuffer 107, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 110, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 113, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+[   42.838354] servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+VERBOSE | Created RenderThread. Active RenderThreads: 20
+DEBUG   | Started new RenderThread (total 20) @0x589fa97b23c0
+VERBOSE | Created RenderThread. Active RenderThreads: 21
+DEBUG   | Started new RenderThread (total 21) @0x589f9e5e4b40
+DEBUG   | ColorBuffer 116, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | Waiting for exit signal RenderThread @0x589fa97b2b40
+DEBUG   | ColorBuffer 117, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 118, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 120, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 121, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 122, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 123, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 124, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 126, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 127, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 128, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+VERBOSE | Created RenderThread. Active RenderThreads: 22
+DEBUG   | Exited a RenderThread @0x589fa97b2b40
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 21
+DEBUG   | Started new RenderThread (total 21) @0x589fbc1c1860
+DEBUG   | ColorBuffer 131, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+VERBOSE | Created RenderThread. Active RenderThreads: 22
+DEBUG   | Started new RenderThread (total 22) @0x589fa0d310e0
+DEBUG   | ColorBuffer 134, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+[   67.793774] servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+VERBOSE | Created RenderThread. Active RenderThreads: 23
+DEBUG   | Started new RenderThread (total 23) @0x589fa0d30f00
+DEBUG   | ColorBuffer 135, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 137, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 138, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+VERBOSE | Created RenderThread. Active RenderThreads: 24
+DEBUG   | Started new RenderThread (total 24) @0x589fa067b2c0
+DEBUG   | ColorBuffer 141, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 142, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 144, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 145, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+[   68.137006] binder: 522:1682 ioctl 400c620e 7eff6dfe1930 returned -11
+[   68.143862] binder: 522DEBUG   | Waiting for exit signal RenderThread @0x589fa97b23c0
+:1682DEBUG   | Waiting for exit signal RenderThread @0x589f9e5e4b40
+ ioctl 400c620e 7eff6dfe1930 returned -11
+[   68.173871] binder: undelivered transaction 124968, process died.
