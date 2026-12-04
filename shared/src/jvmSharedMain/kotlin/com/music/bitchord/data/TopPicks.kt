@@ -244,7 +244,8 @@ object TopPicks {
         // set — every one a real Find Your Mood station. Each asks its
         // category page for one real playlist cover; without one the card
         // paints the mood's own drawn art instead.
-        val moods = (listOf(moodFor(now)) + MOOD_CARD_SET).distinct()
+        val hourMood = moodFor(now)
+        val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()
         val moodArt = moods.map { mood ->
             async {
                 mood to withTimeoutOrNull(MOOD_ART_TIMEOUT_MS) {
@@ -258,7 +259,7 @@ object TopPicks {
         val rest = buildList {
             personalStation(mixes, history, local)?.let(::add)
             moods.forEach { mood ->
-                val base = if (mood == moodFor(now)) moodPick(now, local) else moodStation(mood)
+                val base = if (mood == hourMood) moodPick(mood, local) else moodStation(mood)
                 add(base.copy(images = listOfNotNull(moodArt[mood])))
             }
             artists.getOrNull(0)?.let { andSimilar(it, photos) }?.let(::add)
@@ -277,12 +278,14 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
+        val dial = prepareStations(speedDial(rest, mixes, now, local, moodArt, history, hourMood))
+        // Borrowed covers are real song and playlist art only. Mix thumbnails
+        // (My Supermix and the like) carry text and are never borrowed.
         val coverPool = (
-            moodArt.values.filterNotNull() +
-                mixes.values.mapNotNull { it.thumbnailUrl } +
-                rest.flatMap { it.images }
+            dial.filter { it.isPreparedStation }.flatMap { it.images } +
+                moodArt.values.filterNotNull()
             ).filter { it.startsWith("http") }.distinct()
-        fillCovers(prepareStations(speedDial(rest, mixes, now, local, moodArt)), coverPool)
+        fillCovers(dial, coverPool)
     }
 
     /**
@@ -331,9 +334,20 @@ object TopPicks {
         now: LocalDateTime,
         local: LocalTaste,
         moodArt: Map<TopPickMood, String?>,
+        history: List<Song>,
+        hourMood: TopPickMood,
     ): List<TopPick> {
-        val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
         val personal = cards.firstOrNull { it.kind == TopPickKind.PERSONAL_STATION }
+        // Discovery always has a tile: with no Discover Mix and no artist radio it
+        // is a radio off the track played most, with everything heard left out.
+        val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
+            ?: (local.songs.firstOrNull() ?: history.firstOrNull())?.let { song ->
+                TopPick(
+                    kind = TopPickKind.DISCOVERY_STATION,
+                    watch = WatchTarget(playlistId = "RDAMVM${song.videoId}", videoId = song.videoId),
+                    exclude = history.take(200).map { it.videoId },
+                )
+            }
         // Signed out or no history yet: the dials still need a queue, so they
         // fall back to the next best mix or station that loaded.
         val fallbackWatch = personal?.watch ?: discovery?.watch
@@ -354,13 +368,13 @@ object TopPicks {
             .filter { it.startsWith("MOOD:") }
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
         val moodOrder = (
-            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, moodFor(now), TopPickMood.SLEEP) +
+            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, hourMood, TopPickMood.SLEEP) +
                 MOOD_CARD_SET + TopPickMood.entries
             ).distinct()
         // Always nine tiles: whatever the fixed dials leave open is filled with moods.
         val moodSlots = (9 - fixed.size).coerceAtLeast(0)
         val moods = moodOrder.take(moodSlots).map { mood ->
-            val base = if (mood == moodFor(now)) moodPick(now, local) else moodStation(mood)
+            val base = if (mood == hourMood) moodPick(mood, local) else moodStation(mood)
             base.copy(images = listOfNotNull(moodArt[mood]))
         }
         // Random Daily sits bottom-right (row 3, column 3, tile 9): easy to reach with a thumb.
@@ -378,7 +392,7 @@ object TopPicks {
     suspend fun prepareStations(picks: List<TopPick>): List<TopPick> = coroutineScope {
         picks.map { pick -> async {
             if (!pick.isPreparedStation || pick.preparedSongs.isNotEmpty()) pick else {
-                withTimeoutOrNull(12_000L) { prepareStationArtwork(pick) { queue(it) } }
+                withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
                     ?: pick.copy(images = emptyList())
             }
         } }.awaitAll()
@@ -435,7 +449,7 @@ object TopPicks {
      * Discover Mix), so what it adds stays new to the listener.
      */
     private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> = coroutineScope {
-        val mixAsync = async { YtMusicRepository.watchQueue(target) }
+        val mixAsync = async { sharedWatchQueue(target) }
         val history = YtMusicRepository.recentHistory().getOrNull().orEmpty()
         val seeds = history.take(SEED_POOL).shuffled().take(SEED_RADIOS)
         val radios = seeds.map { seed ->
@@ -531,10 +545,36 @@ object TopPicks {
         Result.success(fresh)
     }
 
+    private val flights = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, kotlinx.coroutines.CompletableDeferred<Result<List<Song>>>>>()
+
+    /**
+     * One fetch of a watch queue shared by every tile that wants it. Daily,
+     * Random Daily, Replay Daily, Fresh and the personal station all read the
+     * same Supermix, which used to be requested once per tile.
+     */
+    private suspend fun sharedWatchQueue(target: WatchTarget): Result<List<Song>> {
+        val key = target.toString()
+        val now = System.currentTimeMillis()
+        flights[key]?.let { (at, pending) -> if (now - at < FLIGHT_TTL_MS) return pending.await() }
+        val mine = kotlinx.coroutines.CompletableDeferred<Result<List<Song>>>()
+        val entry = now to mine
+        flights[key] = entry
+        return try {
+            YtMusicRepository.watchQueue(target).also { result ->
+                mine.complete(result)
+                if (result.isFailure) flights.remove(key, entry)
+            }
+        } catch (e: Throwable) {
+            mine.complete(Result.failure(e))
+            flights.remove(key, entry)
+            throw e
+        }
+    }
+
     /** The songs a dial draws from: its watch target, or with none (signed out) a feel-good mood playlist. */
     private suspend fun dialSource(pick: TopPick): Result<List<Song>> {
         val target = pick.watch
-        return if (target != null) YtMusicRepository.watchQueue(target)
+        return if (target != null) sharedWatchQueue(target)
         else moodQueue(moodStation(TopPickMood.FEEL_GOOD))
     }
 
@@ -558,6 +598,7 @@ object TopPicks {
     private const val SEED_RADIOS = 3
     private const val STATION_FROM_MIX = 30
     private const val STATION_SIZE = 60
+    private const val FLIGHT_TTL_MS = 120_000L
 
     // ---- Cards --------------------------------------------------------------
 
@@ -649,10 +690,10 @@ object TopPicks {
         return TopPick(kind = TopPickKind.PERSONAL_STATION, watch = watch)
     }
 
-    private fun moodPick(now: LocalDateTime, local: LocalTaste): TopPick =
+    private fun moodPick(mood: TopPickMood, local: LocalTaste): TopPick =
         TopPick(
             kind = TopPickKind.MOOD,
-            mood = moodFor(now),
+            mood = mood,
             hints = moodHints(local),
         )
 
