@@ -1,0 +1,3 @@
+made-for-tonight appeared=true
+STEP light screenshot taken
+STEP dark screenshot taken
