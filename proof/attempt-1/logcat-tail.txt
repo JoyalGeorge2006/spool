@@ -1,0 +1,30 @@
+12-04 07:57:51.682 V/WindowManagerShell(  833): Track 0 became idle
+12-04 07:57:51.682 V/WindowManagerShell(  833): All active transition animations finished
+12-04 07:57:51.682 W/Looper  (  833): Drained
+12-04 07:57:51.686 I/Zygote  (  978): Process 2657 exited due to signal 9 (Killed)
+12-04 07:57:51.711 W/KernelCpuProcStringReader(  519): File not found. It's normal if not implemented: /proc/uid_concurrent_policy_time
+12-04 07:57:51.799 D/EGL_emulation(  833): app_time_stats: avg=588.82ms min=16.64ms max=1161.00ms count=2
+12-04 07:57:52.064 D/StatusBarIconController(  833): ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-04 07:57:52.082 W/WindowOnBackDispatcher( 2817): sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5900802
+12-04 07:57:52.083 D/CoreBackPreview(  519): Window{4b432a2 u0 app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity}: Setting back callback null
+12-04 07:57:52.092 W/InputManager-JNI(  519): Input channel object '4b432a2 app.spool.music.dev.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-04 07:57:52.098 W/InputManager-JNI(  519): Input channel object '4f7753 Splash Screen app.spool.music.dev.test (client)' was disposed without first being removed with the input manager!
+12-04 07:57:52.152 W/Looper  (  833): Slow delivery took 50ms wmshell.main h=android.os.Handler c=com.android.wm.shell.pip.PinnedStackListenerForwarder$PinnedTaskListenerImpl$$ExternalSyntheticLambda1@d592582 m=0
+12-04 07:57:52.153 W/Looper  (  833): Drained
+12-04 07:57:52.184 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 07:57:52.185 I/binder  (    0): undelivered transaction 129213, process died.
+12-04 07:57:52.182 V/ActivityManager(  519): Got obituary of 2440:app.spool.music.dev
+12-04 07:57:52.186 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 07:57:52.186 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 07:57:52.187 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 07:57:52.187 W/ActivityManager(  519): setHasOverlayUi called on unknown pid: 2440
+12-04 07:57:52.200 I/Zygote  (  338): Process 2440 exited due to signal 9 (Killed)
+12-04 07:57:52.319 W/WindowManager(  519): Failed looking up window session=Session{342b03 833:u0a10117} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6034 com.android.server.wm.WindowManagerService.relayoutWindow:2190 com.android.server.wm.Session.relayout:249 
+12-04 07:57:52.320 W/WindowOnBackDispatcher(  833): sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@299361f
+12-04 07:57:52.320 W/WindowManager(  519): Failed looking up window session=Session{342b03 833:u0a10117} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6034 com.android.server.wm.WindowManagerService.removeWindow:1974 com.android.server.wm.Session.remove:231 
+12-04 07:57:52.321 W/WindowManager(  519): Failed looking up window session=Session{342b03 833:u0a10117} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6034 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:944 android.view.IWindowSession$Stub.onTransact:1145 
+12-04 07:57:52.321 I/WindowManager(  519): setOnBackInvokedCallback(): No window state for package:com.android.systemui
+12-04 07:57:52.364 I/system_server(  519): NativeAlloc concurrent copying GC freed 50935(2595KB) AllocSpace objects, 12(240KB) LOS objects, 50% free, 16MB/33MB, paused 64us,43us total 183.004ms
+12-04 07:57:52.365 W/JavaBinder(  519): BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.am.ActivityManagerService$14
+12-04 07:57:52.365 I/BpBinder(  519): onLastStrongRef automatically unlinking death recipients: 
+12-04 07:57:52.379 I/DropBoxManagerService(  519): add tag=system_server_strictmode isTagEnabled=true flags=0x2
