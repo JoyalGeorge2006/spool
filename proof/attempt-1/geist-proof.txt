@@ -1,0 +1,7 @@
+made-for-tonight appeared=true
+STEP home light (Geist) taken
+settings-open failed
+appearance-font shown=false
+STEP settings font row light taken
+STEP home dark (Geist) taken
+TEST-FAILURE java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs

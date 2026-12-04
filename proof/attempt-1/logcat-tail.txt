@@ -1,0 +1,30 @@
+12-04 05:19:16.779 E/TestRunner( 2466): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-04 05:19:16.779 E/TestRunner( 2466): 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-04 05:19:16.779 E/TestRunner( 2466): 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-04 05:19:16.779 E/TestRunner( 2466): ----- end exception -----
+12-04 05:19:16.784 I/TestRunner( 2466): finished: geistFontProof(com.music.bitchord.GeistFontEmulatorTest)
+12-04 05:19:16.786 I/TestRunner( 2466): run finished: 1 tests, 1 failed, 0 ignored
+12-04 05:19:16.792 W/WindowMagnificationMgr(  516): requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 05:19:16.792 D/AccessibilityManagerService(  516): restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+12-04 05:19:16.793 D/BatterySaverPolicy(  516): accessibility changed to false, updating policy.
+12-04 05:19:16.794 I/ActivityManager(  516): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-04 05:19:16.795 I/app_process( 2430): System.exit called, status: 0
+12-04 05:19:16.795 I/AndroidRuntime( 2430): VM exiting with result code 0.
+12-04 05:19:16.801 E/ActivityManager(  516): Unable to freeze binder for 2466: -11
+12-04 05:19:16.801 D/DisplayManagerService(  516): Drop pending events for gone uid 10141
+12-04 05:19:16.802 I/ActivityManager(  516): Killing 2466:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-04 05:19:16.803 D/OomAdjuster(  516): Not killing cached processes
+12-04 05:19:16.803 I/ActivityManager(  516): Killing 2655:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i0 (adj 0): isolated not needed
+12-04 05:19:16.809 I/binder  (    0): 516:2794 ioctl 400c620e 78f3f9703930 returned -11
+12-04 05:19:16.814 I/binder  (    0): 516:2794 ioctl 400c620e 78f3f9703930 returned -11
+12-04 05:19:16.807 I/libprocessgroup(  516): Successfully killed process cgroup uid 99000 pid 2655 in 0ms
+12-04 05:19:16.816 D/CompatibilityChangeReporter(  516): Compat change id reported: 265195908; UID 10103; state: ENABLED
+12-04 05:19:16.842 D/DisplayManagerService(  516): Drop pending events for gone uid 99000
+12-04 05:19:16.843 I/Zygote  (  982): Process 2655 exited due to signal 9 (Killed)
+12-04 05:19:16.854 I/binder  (    0): undelivered transaction 127152, process died.
+12-04 05:19:16.901 V/ActivityManager(  516): Got obituary of 2466:app.spool.music.dev
+12-04 05:19:16.901 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:19:16.901 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:19:16.902 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 05:19:16.902 W/ActivityManager(  516): setHasOverlayUi called on unknown pid: 2466
+12-04 05:19:16.909 I/Zygote  (  337): Process 2466 exited due to signal 9 (Killed)
