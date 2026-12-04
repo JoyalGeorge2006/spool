@@ -1340,6 +1340,11 @@
     <string name="onboarding_sign_in_google">Sign in with Google</string>
     <string name="onboarding_skip_sign_in">Skip sign in</string>
     <string name="onboarding_back">Back</string>
+    <string name="onboarding_languages_title">What do you listen to?</string>
+    <string name="onboarding_languages_body">Pick your languages. Home and your queues stay in them. Change it any time in Settings.</string>
+    <string name="onboarding_artists_title">Pick artists you like</string>
+    <string name="onboarding_artists_body">Choose 3 or more. They shape your first Home.</string>
+    <string name="onboarding_skip">Skip</string>
     <string name="song_info">Song Info</string>
     <string name="song_info_album">Album</string>
     <string name="song_info_release_date">Release date</string>

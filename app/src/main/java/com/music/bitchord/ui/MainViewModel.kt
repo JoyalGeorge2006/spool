@@ -2041,10 +2041,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
     private suspend fun localTaste(): TopPicks.LocalTaste {
+        // Artists picked in onboarding come after this device's own Replay chart,
+        // so real listening takes over as it builds up.
+        val seeds = AppSettings.onboardingArtists.value
         val month = runCatching { ListeningStats.summary(ReplayPeriod.THIS_MONTH) }.getOrNull()
-            ?: return TopPicks.LocalTaste()
+            ?: return TopPicks.LocalTaste(artists = seeds)
         return TopPicks.LocalTaste(
-            artists = month.artists.take(10).map { ArtistRef(name = it.title, browseId = it.browseId) },
+            artists = (month.artists.take(10).map { ArtistRef(name = it.title, browseId = it.browseId) } + seeds)
+                .distinctBy { it.browseId ?: it.name },
             songs = month.songs.take(5).map { it.song },
             genres = month.genres.take(3).map { it.title },
         )

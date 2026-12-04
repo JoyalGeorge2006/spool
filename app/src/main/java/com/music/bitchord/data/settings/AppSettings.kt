@@ -538,6 +538,9 @@ object AppSettings {
      */
     val musicRegion = MutableStateFlow(com.music.bitchord.data.MusicRegion.State())
 
+    /** Artists picked in onboarding: taste seeds for a listener with no history yet. */
+    val onboardingArtists = MutableStateFlow<List<com.music.bitchord.data.model.ArtistRef>>(emptyList())
+
     /** Music videos are square wherever they show — see [com.music.bitchord.ui.components.VideoThumbnails]. */
     val squareVideoThumbnails = MutableStateFlow(false)
 
@@ -1110,6 +1113,12 @@ object AppSettings {
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+        onboardingArtists.value = prefs.getString(KEY_ONBOARDING_ARTISTS, "").orEmpty()
+            .lines().mapNotNull { line ->
+                val id = line.substringBefore('\t', "")
+                val name = line.substringAfter('\t', "")
+                if (id.isBlank() || name.isBlank()) null else com.music.bitchord.data.model.ArtistRef(name = name, browseId = id)
+            }
         diwaliGreetingShown.value = prefs.getBoolean(KEY_DIWALI_GREETING_SHOWN, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1529,6 +1538,12 @@ object AppSettings {
     fun setReduceAnimation(value: Boolean) {
         reduceAnimation.value = value
         prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value).apply()
+    }
+
+    fun setOnboardingArtists(artists: List<com.music.bitchord.data.model.ArtistRef>) {
+        val kept = artists.filter { it.browseId != null }
+        onboardingArtists.value = kept
+        prefs.edit().putString(KEY_ONBOARDING_ARTISTS, kept.joinToString("\n") { "${it.browseId}\t${it.name}" }).apply()
     }
 
     fun setOnboardingComplete() {
@@ -2460,6 +2475,7 @@ object AppSettings {
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
+    private const val KEY_ONBOARDING_ARTISTS = "onboarding_artists"
     private const val KEY_DIWALI_GREETING_SHOWN = "diwali_greeting_2026_shown"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"

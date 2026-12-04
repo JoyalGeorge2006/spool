@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_google_g
 import com.music.bitchord.sharedui.resources.ic_logo
@@ -101,7 +102,7 @@ fun OnboardingScreen(
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > PAGE_NAME) { page -= 1 }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -143,11 +144,24 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
-                            if (signedIn) onFinish() else page = PAGE_CONNECT
+                            page = PAGE_LANGUAGES
                         },
                     )
-                    else -> ConnectPage(
+                    PAGE_LANGUAGES -> LanguagePage(
                         onBack = { page = PAGE_NAME },
+                        onNext = { page = PAGE_ARTISTS },
+                        onSkip = { page = PAGE_ARTISTS },
+                    )
+                    PAGE_ARTISTS -> ArtistPage(
+                        onBack = { page = PAGE_LANGUAGES },
+                        onDone = { picked ->
+                            AppSettings.setOnboardingArtists(picked)
+                            if (signedIn) onFinish() else page = PAGE_CONNECT
+                        },
+                        onSkip = { if (signedIn) onFinish() else page = PAGE_CONNECT },
+                    )
+                    else -> ConnectPage(
+                        onBack = { page = PAGE_ARTISTS },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -272,7 +286,7 @@ private fun ColumnScope.ConnectPage(
 
 /** The one line each page exists to say, set in Figtree's display cut. */
 @Composable
-private fun Title(text: String) {
+internal fun Title(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.displayLarge.copy(
@@ -338,7 +352,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
  * button and an afterthought.
  */
 @Composable
-private fun PillButton(
+internal fun PillButton(
     label: String,
     onClick: () -> Unit,
     primary: Boolean,
@@ -390,7 +404,7 @@ private fun PillButton(
 }
 
 @Composable
-private fun BackButton(onClick: () -> Unit) {
+internal fun BackButton(onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
@@ -411,7 +425,9 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_LANGUAGES = 1
+private const val PAGE_ARTISTS = 2
+private const val PAGE_CONNECT = 3
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
