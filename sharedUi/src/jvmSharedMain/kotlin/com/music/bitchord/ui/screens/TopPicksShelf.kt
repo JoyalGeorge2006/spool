@@ -215,6 +215,29 @@ fun LazyListScope.topPicksSkeleton() {
     }
 }
 
+/** A drawn tile for the Speed dial kinds that have no cover of their own. */
+@Composable
+internal fun DialArt(kind: TopPickKind, modifier: Modifier = Modifier) {
+    val (start, end, label) = when (kind) {
+        TopPickKind.DAILY -> Triple(Color(0xFFC2410C), Color(0xFFFBBF24), "Daily")
+        TopPickKind.RANDOM_DAILY -> Triple(Color(0xFF0E7490), Color(0xFFA5F3FC), "Random Daily")
+        TopPickKind.FRESH -> Triple(Color(0xFF15803D), Color(0xFFBEF264), "Fresh")
+        else -> Triple(Color(0xFFB3261E), Color(0xFFF2A33A), "Replay Daily")
+    }
+    Box(
+        modifier.background(Brush.linearGradient(listOf(start, end))),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(8.dp),
+        )
+    }
+}
+
 /** What a card says: the small coloured line, the title, and an optional line under it. */
 internal class CardText(val eyebrow: String, val title: String, val subtitle: String)
 
@@ -262,6 +285,10 @@ internal fun cardText(pick: TopPick, listenerName: String?): CardText {
             title = stringResource(Res.string.top_pick_discovery_station),
             subtitle = "",
         )
+        TopPickKind.DAILY -> CardText(eyebrow = "", title = "Daily", subtitle = "Same all day")
+        TopPickKind.RANDOM_DAILY -> CardText(eyebrow = "", title = "Random Daily", subtitle = "Shuffled each tap")
+        TopPickKind.FRESH -> CardText(eyebrow = "", title = "Fresh", subtitle = "Never heard before")
+        TopPickKind.REPLAY_DAILY -> CardText(eyebrow = "", title = "Replay Daily", subtitle = "Your most replayed")
     }
 }
 
@@ -303,6 +330,9 @@ private fun TopPickCard(
                         pick.images.firstOrNull(),
                         Modifier.fillMaxSize(),
                     )
+                }
+                TopPickKind.DAILY, TopPickKind.RANDOM_DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY -> {
+                    DialArt(pick.kind, Modifier.fillMaxSize())
                 }
                 TopPickKind.FEATURED_ARTIST -> {
                     AsyncImage(

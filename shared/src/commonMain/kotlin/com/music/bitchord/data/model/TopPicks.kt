@@ -41,6 +41,18 @@ enum class TopPickKind {
 
     /** Music the listener hasn't played yet — YouTube's Discover Mix. */
     DISCOVERY_STATION,
+
+    /** Speed dial: one fixed set per day, built from the listener's taste. */
+    DAILY,
+
+    /** Speed dial: the same taste, reshuffled with surprises on every tap. */
+    RANDOM_DAILY,
+
+    /** Speed dial: only songs the listener has never played. */
+    FRESH,
+
+    /** Speed dial: the songs the listener plays and loves most, refreshed daily. */
+    REPLAY_DAILY,
 }
 
 /**

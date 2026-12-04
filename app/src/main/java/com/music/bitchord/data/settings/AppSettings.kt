@@ -1001,6 +1001,18 @@ object AppSettings {
         applicationContext = context.applicationContext
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
+        com.music.bitchord.data.LikeState.attachDislikedStorage(
+            saved = prefs.getStringSet("disliked_video_ids", emptySet()).orEmpty().toSet(),
+            save = { ids -> prefs.edit().putStringSet("disliked_video_ids", HashSet(ids)).apply() },
+        )
+        com.music.bitchord.data.HeardTracks.attachStorage(
+            saved = prefs.getStringSet("heard_video_ids", emptySet()).orEmpty().toSet(),
+            save = { ids -> prefs.edit().putStringSet("heard_video_ids", HashSet(ids)).apply() },
+        )
+        com.music.bitchord.data.DialPins.attachStorage(
+            saved = prefs.getStringSet("dial_pins", emptySet()).orEmpty().toSet(),
+            save = { keys -> prefs.edit().putStringSet("dial_pins", HashSet(keys)).apply() },
+        )
         // Recover an interrupted restore before any settings flow or download
         // consumer can observe one store without the other.
         com.music.bitchord.data.stats.Backup.recoverInterruptedRestore(context)

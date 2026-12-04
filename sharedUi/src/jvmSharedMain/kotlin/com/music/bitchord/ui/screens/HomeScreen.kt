@@ -41,6 +41,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
@@ -667,24 +671,113 @@ private fun MadeForTonight(
             actionLabel = stringResource(Res.string.home_refresh),
             onAction = onRefresh,
         )
-        BoxWithConstraints {
-            // Two cards in view, as the mockup; the row swipes to the rest.
-            val cardWidth = (maxWidth - PAGE_GUTTER * 2 - 12.dp) / 2
-            ShelfRow(
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(picks.size) { index ->
-                    MixCard(
-                        pick = picks[index],
-                        listenerName = listenerName,
-                        onClick = onClick,
-                        onLongPress = onLongPress,
-                        modifier = Modifier.width(cardWidth),
-                    )
+        // Speed dial: nine tiles in a 3x3 grid, all in view, no paging.
+        val pins by com.music.bitchord.data.DialPins.keys.collectAsStateWithLifecycle()
+        val dials = picks.take(9)
+        Column(
+            Modifier.padding(horizontal = PAGE_GUTTER),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            dials.chunked(3).forEach { rowPicks ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowPicks.forEach { pick ->
+                        SpeedDialTile(
+                            pick = pick,
+                            listenerName = listenerName,
+                            pinned = dialPinKey(pick) in pins,
+                            onClick = onClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(3 - rowPicks.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+    }
+}
+
+private fun dialPinKey(pick: TopPick): String =
+    pick.mood?.let { "MOOD:${it.name}" } ?: pick.kind.name
+
+/** One Speed dial tile: square art, the name, one quiet line. Long-press pins it. */
+@Composable
+private fun SpeedDialTile(
+    pick: TopPick,
+    listenerName: String?,
+    pinned: Boolean,
+    onClick: (TopPick, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val text = cardText(pick, listenerName)
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(modifier) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .longPressMenuClickable(
+                    onClick = { onClick(pick, text.title) },
+                    onLongClick = { menuOpen = true },
+                ),
+        ) {
+            when {
+                pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
+                    pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
+                    DialArt(pick.kind, Modifier.fillMaxSize())
+                pick.mood != null && pick.images.isEmpty() ->
+                    MoodArt(pick.mood!!, Modifier.fillMaxSize(), square = true)
+                pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
+                    StationQueueArt(pick.images, Modifier.fillMaxSize())
+                pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
+                    ArtistCollageArt(pick.images, Modifier.fillMaxSize())
+                else ->
+                    AsyncImage(
+                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+            }
+            if (pinned) {
+                Text(
+                    text = "\u2605",
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(if (pinned) "Unpin from Speed dial" else "Pin to Speed dial") },
+                    onClick = {
+                        menuOpen = false
+                        com.music.bitchord.data.DialPins.toggle(dialPinKey(pick))
+                    },
+                )
+            }
+        }
+        Text(
+            text = text.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            text = text.subtitle.ifBlank { " " },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

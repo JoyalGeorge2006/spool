@@ -95,8 +95,9 @@ object TopPicks {
      * without inherited mood provenance are unchanged. No small-batch fallback.
      */
     fun moodAutoplayDislikedIds(seed: Song, inParty: Boolean): Set<String> {
-        if (inParty || seed.playbackSourceType != com.music.bitchord.data.model.PlaybackSourceType.HOME ||
-            TopPickMood.entries.none { it.name == seed.playbackSourceId }) return emptySet()
+        // A disliked track never comes back through any AutoPlay, not only a
+        // mood's. Parties keep their shared policy.
+        if (inParty) return emptySet()
         val bound = boundTaste
         if (bound != null && bound.generation != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return emptySet()
         return moodDislikedIds(bound?.snapshot)
@@ -171,6 +172,7 @@ object TopPicks {
 
     private fun moodDislikedIds(snapshot: Taste.Snapshot?): Set<String> {
         val excluded = snapshot?.dislikedIds.orEmpty().toMutableSet()
+        excluded += LikeState.disliked.value
         LikeState.overrides.value.forEach { (id, rating) ->
             if (rating == com.music.bitchord.data.model.LikeStatus.DISLIKE) excluded += id
             else excluded -= id
@@ -253,7 +255,6 @@ object TopPicks {
 
         // The first card is always the new release when there is one, as on
         // Apple Music; the rest come in a different order every build.
-        val lead = latestRelease(artists)
         val rest = buildList {
             personalStation(mixes, history, local)?.let(::add)
             moods.forEach { mood ->
@@ -275,8 +276,49 @@ object TopPicks {
             }
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
-        }.shuffled()
-        prepareStations(listOfNotNull(lead) + rest)
+        }
+        prepareStations(speedDial(rest, mixes, now, local, moodArt))
+    }
+
+    /**
+     * Home's Speed dial: nine tiles in a fixed order. Discovery Station,
+     * joyal's Station (the personal one), Daily, Random Daily, Fresh and
+     * Replay Daily, then three moods. Pinned moods keep their tile; the
+     * unpinned ones are Focus, Chill and Party, then the hour's own mood.
+     * A tile whose source isn't available is skipped and the row is topped
+     * up from the other Top Picks cards, so it never shows a hole.
+     */
+    private fun speedDial(
+        cards: List<TopPick>,
+        mixes: Map<Mix, ShelfItem>,
+        now: LocalDateTime,
+        local: LocalTaste,
+        moodArt: Map<TopPickMood, String?>,
+    ): List<TopPick> {
+        val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
+        val personal = cards.firstOrNull { it.kind == TopPickKind.PERSONAL_STATION }
+        val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: personal?.watch
+        val fixed = listOfNotNull(
+            discovery,
+            personal,
+            personal?.watch?.let { TopPick(kind = TopPickKind.DAILY, watch = it) },
+            personal?.watch?.let { TopPick(kind = TopPickKind.RANDOM_DAILY, watch = it) },
+            freshWatch?.let { TopPick(kind = TopPickKind.FRESH, watch = it) },
+            TopPick(kind = TopPickKind.REPLAY_DAILY),
+        )
+        val pinned = com.music.bitchord.data.DialPins.keys.value
+            .filter { it.startsWith("MOOD:") }
+            .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
+        val moodOrder = (pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, moodFor(now), TopPickMood.SLEEP))
+            .distinct()
+        val moodSlots = (9 - fixed.size).coerceAtMost(3).coerceAtLeast(0)
+        val moods = moodOrder.take(moodSlots).map { mood ->
+            val base = if (mood == moodFor(now)) moodPick(now, local) else moodStation(mood)
+            base.copy(images = listOfNotNull(moodArt[mood]))
+        }
+        val dials = fixed + moods
+        val spare = cards.filter { it !in dials && it.kind != TopPickKind.MOOD && it.kind != TopPickKind.LATEST_RELEASE }
+        return (dials + spare).take(9)
     }
 
     /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
@@ -312,6 +354,9 @@ object TopPicks {
             return Result.success(pick.preparedSongs)
         }
         if (pick.kind == TopPickKind.MOOD) return moodQueue(pick)
+        if (pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
+            pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY
+        ) return dialQueue(pick)
         val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind ${pick.kind}"))
         if (pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION) {
             return freshStation(pick, target)
@@ -368,6 +413,78 @@ object TopPicks {
             mix.isNotEmpty() -> Result.success(mix.shuffled())
             else -> Result.failure(IllegalStateException("${pick.kind} came back empty"))
         }
+    }
+
+    // ---- Speed dial queues ----------------------------------------------------
+
+    private fun notDisliked(songs: List<Song>): List<Song> {
+        val blocked = moodDislikedIds(taste)
+        return songs.filter { it.videoId !in blocked }
+    }
+
+    private fun todaySeed(): Long = java.time.LocalDate.now().toEpochDay()
+
+    /**
+     * Daily and Random Daily play the account's own station; Fresh plays only
+     * what was never heard; Replay Daily plays what the listener plays most.
+     * Disliked songs are out of all four. A queue too short to stand on its
+     * own fails rather than being padded with songs the dial promises to avoid.
+     */
+    private suspend fun dialQueue(pick: TopPick): Result<List<Song>> {
+        val result: Result<List<Song>> = when (pick.kind) {
+            TopPickKind.DAILY -> {
+                val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind DAILY"))
+                YtMusicRepository.watchQueue(target).map { mix ->
+                    // The same day always shuffles the same way: one set per day.
+                    notDisliked(mix).distinctBy { it.videoId }
+                        .shuffled(Random(todaySeed())).take(STATION_SIZE)
+                }
+            }
+            TopPickKind.RANDOM_DAILY -> {
+                val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind RANDOM_DAILY"))
+                freshStation(pick, target).map { notDisliked(it) }
+            }
+            TopPickKind.FRESH -> freshOnly(pick)
+            else -> replayDaily()
+        }
+        return result.mapCatching { songs ->
+            if (songs.size < MIN_FILTERED_QUEUE) throw IllegalStateException("${pick.kind} found too few songs")
+            songs
+        }
+    }
+
+    /** Songs the listener has never played: nothing from Spool's own heard list or the account's history. */
+    private suspend fun freshOnly(pick: TopPick): Result<List<Song>> = coroutineScope {
+        val target = pick.watch ?: return@coroutineScope Result.failure(IllegalStateException("no queue behind FRESH"))
+        val mixAsync = async { YtMusicRepository.watchQueue(target).getOrNull().orEmpty() }
+        val deepAsync = async { YtMusicRepository.history().getOrNull().orEmpty() }
+        val recent = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+        val radios = recent.take(SEED_POOL).shuffled().take(SEED_RADIOS).map { seed ->
+            async {
+                YtMusicRepository.watchQueue(WatchTarget(playlistId = "RDAMVM${seed.videoId}", videoId = seed.videoId))
+                    .getOrNull().orEmpty()
+            }
+        }
+        val heard = HashSet<String>()
+        heard += com.music.bitchord.data.HeardTracks.ids.value
+        deepAsync.await().forEach { heard += it.videoId }
+        recent.forEach { heard += it.videoId }
+        taste?.topSongs?.forEach { heard += it.videoId }
+        taste?.likedIds?.let { heard += it }
+        val pool = mixAsync.await() + radios.awaitAll().flatten()
+        val fresh = notDisliked(pool).filter { it.videoId !in heard }.distinctBy { it.videoId }.shuffled().take(STATION_SIZE)
+        Result.success(fresh)
+    }
+
+    /** The listener's most played songs, a different order each day. */
+    private suspend fun replayDaily(): Result<List<Song>> {
+        val top = taste?.topSongs.orEmpty().map { t ->
+            Song(videoId = t.videoId, title = t.title, artist = t.artist, thumbnailUrl = t.thumbnailUrl)
+        }
+        val recent = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+        val songs = notDisliked(top + recent).distinctBy { it.videoId }
+            .shuffled(Random(todaySeed() + 7)).take(STATION_SIZE)
+        return Result.success(songs)
     }
 
     /** History tracks a station's extra radios are seeded from: the recent end of it. */

@@ -129,7 +129,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
+    /**
+     * What Home draws: the feed with every disliked track taken out, live. A
+     * thumbed-down song leaves the page the moment it is rated and never comes
+     * back with a refresh or a restart. Shelves left empty go too.
+     */
+    val home: StateFlow<UiState<List<HomeShelf>>> =
+        combine(_home, LikeState.disliked) { state, disliked ->
+            if (state !is UiState.Success || disliked.isEmpty()) state
+            else UiState.Success(state.data.mapNotNull { shelf ->
+                val kept = shelf.items.filterNot { it.videoId != null && it.videoId in disliked }
+                if (kept.size == shelf.items.size) shelf else if (kept.isEmpty()) null else shelf.copy(items = kept)
+            })
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, _home.value)
 
     /**
      * Token for the next page of Home shelves; null once there's nothing
