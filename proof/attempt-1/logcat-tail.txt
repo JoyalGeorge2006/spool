@@ -1,0 +1,30 @@
+12-04 02:01:35.827 I/ocessService0:0( 2634): System.exit called, status: 0
+12-04 02:01:35.827 I/AndroidRuntime( 2634): VM exiting with result code 0, cleanup skipped.
+12-04 02:01:35.832 V/WindowManagerShell(  837): Transition animation finished (aborted=false), notifying core (#9)android.os.BinderProxy@b180647@0
+12-04 02:01:35.833 V/WindowManager(  519): Finish Transition #9: created at 12-04 02:01:34.935 collect-started=0.027ms request-sent=0.066ms started=6.455ms ready=369.148ms sent=823.089ms finished=897.743ms
+12-04 02:01:35.834 V/WindowManagerShell(  837): Track 0 became idle
+12-04 02:01:35.834 V/WindowManagerShell(  837): All active transition animations finished
+12-04 02:01:35.840 D/BatterySaverPolicy(  519): accessibility changed to false, updating policy.
+12-04 02:01:35.843 I/PermissionControllerServiceImpl(  838): Updating user sensitive for user 0
+12-04 02:01:35.871 D/CompatibilityChangeReporter(  519): Compat change id reported: 265195908; UID 10103; state: ENABLED
+12-04 02:01:35.939 D/EGL_emulation(  837): app_time_stats: avg=343.49ms min=2.03ms max=868.79ms count=3
+12-04 02:01:35.947 I/libprocessgroup(  519): Successfully killed process cgroup uid 99000 pid 2634 in 118ms
+12-04 02:01:36.037 I/Zygote  (  980): Process 2634 exited cleanly (0)
+12-04 02:01:36.038 D/DisplayManagerService(  519): Drop pending events for gone uid 99000
+12-04 02:01:36.315 I/droid.launcher3( 1092): NativeAlloc concurrent copying GC freed 32017(1649KB) AllocSpace objects, 23(1816KB) LOS objects, 49% free, 5436KB/10MB, paused 29us,12us total 113.787ms
+12-04 02:01:36.345 I/DropBoxManagerService(  519): add tag=system_app_strictmode isTagEnabled=true flags=0x2
+12-04 02:01:36.351 W/WindowOnBackDispatcher(  837): sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f85cf80
+12-04 02:01:36.351 W/InputManager-JNI(  519): Input channel object '2c60658 Splash Screen app.spool.music.dev.test (client)' was disposed without first being removed with the input manager!
+12-04 02:01:36.355 W/WindowManager(  519): Failed looking up window session=Session{90a5414 837:u0a10117} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6034 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:944 android.view.IWindowSession$Stub.onTransact:1145 
+12-04 02:01:36.355 I/WindowManager(  519): setOnBackInvokedCallback(): No window state for package:com.android.systemui
+12-04 02:01:36.381 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 02:01:36.387 I/binder  (    0): undelivered transaction 130502, process died.
+12-04 02:01:36.390 V/ActivityManager(  519): Got obituary of 2437:app.spool.music.dev
+12-04 02:01:36.399 I/binder  (    0): undelivered transaction 130522, process died.
+12-04 02:01:36.393 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:01:36.393 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 02:01:36.394 I/Zygote  (  338): Process 2437 exited due to signal 9 (Killed)
+12-04 02:01:36.419 I/binder  (    0): undelivered transaction 130534, process died.
+12-04 02:01:36.420 I/binder  (    0): undelivered transaction 130510, process died.
+12-04 02:01:36.411 W/ActivityManager(  519): setHasOverlayUi called on unknown pid: 2437
+12-04 02:01:36.411 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)

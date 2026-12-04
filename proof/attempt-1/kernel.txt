@@ -1,0 +1,41 @@
+-- dmesg
+[    7.525803] EXT4-fs (sda1): resizing filesystem from 19370235 to 39031035 blocks
+[    8.563238] EXT4-fs (sda1): resized filesystem to 39031035
+[    8.577767] ephemeral0: Can't lookup blockdev
+[    8.636744] systemd-fstab-generator[1049]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[    9.374398] ephemeral0: Can't lookup blockdev
+[    9.949939] loop0: detected capacity change from 0 to 8
+[   10.101269] NET: Registered PF_QIPCRTR protocol family
+[   10.358246] Adding 3145724k swap on /swapfile.  Priority:-1 extents:8 across:9363452k 
+[   10.719403] kauditd_printk_skb: 179 callbacks suppressed
+[   10.719410] audit: type=1400 audit(1796348908.097:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1628 comm="apparmor_parser"
+[   10.897027] systemd-fstab-generator[1736]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   11.007337] Initializing XFRM netlink socket
+[   11.025745] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   12.003975] systemd-fstab-generator[2067]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.315349] systemd-fstab-generator[2132]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   31.106724] hv_netvsc 000d3a7a-6d4e-000d-3a7a-6d4e000d3a7a eth0: VF slot 1 added
+[   31.108333] hv_pci 4c39aed7-b370-4f43-8060-5ed09d3f607b: PCI VMBus probing: Using version 0x10004
+[   31.109850] hv_pci 4c39aed7-b370-4f43-8060-5ed09d3f607b: PCI host bridge to bus b370:00
+[   31.109856] pci_bus b370:00: root bus resource [mem 0xfc0000000-0xfc00fffff window]
+[   31.109863] pci_bus b370:00: No busn resource found for root bus, will use [bus 00-ff]
+[   31.112433] pci b370:00:02.0: [15b3:1016] type 00 class 0x020000 PCIe Endpoint
+[   31.117010] pci b370:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]
+[   31.117743] pci b370:00:02.0: enabling Extended Tags
+[   31.127108] pci b370:00:02.0: 0.000 Gb/s available PCIe bandwidth, limited by Unknown x0 link at b370:00:02.0 (capable of 63.008 Gb/s with 8.0 GT/s PCIe x8 link)
+[   31.133892] pci_bus b370:00: busn_res: [bus 00-ff] end is updated to 00
+[   31.133901] pci b370:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]: assigned
+[   31.358547] mlx5_core b370:00:02.0: enabling device (0000 -> 0002)
+[   31.361767] mlx5_core b370:00:02.0: firmware version: 14.30.5026
+[   31.500873] mlx5_core b370:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[   31.582104] hv_netvsc 000d3a7a-6d4e-000d-3a7a-6d4e000d3a7a eth0: VF registering: eth1
+[   31.582141] mlx5_core b370:00:02.0 eth1: joined to eth0
+[   31.582691] mlx5_core b370:00:02.0: MLX5E: StrdRq(0) RqSz(1024) StrdSz(256) RxCqeCmprss(0 basic)
+[   31.599861] mlx5_core b370:00:02.0 enP45936s1: renamed from eth1
+[   31.629875] MACsec IEEE 802.1AE
+[   31.742166] mlx5_core b370:00:02.0 enP45936s1: Link up
+[   31.769592] hv_netvsc 000d3a7a-6d4e-000d-3a7a-6d4e000d3a7a eth0: Data path switched to VF: enP45936s1
+[   31.769825] mlx5_core b370:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[   49.011048] hv_balloon: Max. dynamic memory size: 16384 MB
+[  270.096084] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info
+[  719.684288] kvm: kvm [4343]: vcpu0, guest rIP: 0xffffffff99c03a51 Unhandled WRMSR(0xc0010007) = 0xffff

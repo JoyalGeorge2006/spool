@@ -1,0 +1,18 @@
+12-04 02:00:22.706 I/lowmemorykiller(  141): Using psi monitors for memory pressure detection
+12-04 02:00:22.707 I/lowmemorykiller(  141): Process polling is supported
+12-04 02:00:22.708 I/lowmemorykiller(  141): Process reaper initialized with 2 threads in the pool
+12-04 02:00:31.977 I/lowmemorykiller(  141): lmkd data connection established
+12-04 02:00:36.462 I/ActivityManager(  519): Process WebViewLoader-x86_64 (pid 953) has died: psvc PER 
+12-04 02:00:53.021 I/TestRunner( 2437): run started: 1 tests
+12-04 02:00:53.022 I/TestRunner( 2437): started: homeSpeedDialLightAndDark(com.music.bitchord.SpeedDialEmulatorTest)
+12-04 02:01:06.556 I/System.out( 2437): MOOD-PROOF made-for-tonight appeared=true
+12-04 02:01:09.633 I/System.out( 2437): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-01-home-light.png bytes=1403395
+12-04 02:01:09.644 I/System.out( 2437): MOOD-PROOF STEP light screenshot taken
+12-04 02:01:13.264 I/System.out( 2437): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-01b-home-light-scrolled.png bytes=1406355
+12-04 02:01:13.272 I/System.out( 2437): MOOD-PROOF STEP light scrolled screenshot taken
+12-04 02:01:31.363 I/System.out( 2437): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-02-home-dark.png bytes=1376566
+12-04 02:01:31.369 I/System.out( 2437): MOOD-PROOF STEP dark screenshot taken
+12-04 02:01:34.484 I/System.out( 2437): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-02b-home-dark-scrolled.png bytes=1326179
+12-04 02:01:34.489 I/System.out( 2437): MOOD-PROOF STEP dark scrolled screenshot taken
+12-04 02:01:35.503 I/TestRunner( 2437): finished: homeSpeedDialLightAndDark(com.music.bitchord.SpeedDialEmulatorTest)
+12-04 02:01:35.553 I/TestRunner( 2437): run finished: 1 tests, 0 failed, 0 ignored
