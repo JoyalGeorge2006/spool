@@ -1,0 +1,41 @@
+-- dmesg
+[   11.437886] EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   11.462549] EXT4-fs (nvme0n1p13): mounted filesystem 41d4ec56-730a-4d37-ba35-802b830292bd r/w with ordered data mode. Quota mode: none.
+[   11.999198] audit: type=1400 audit(1796348052.939:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=831 comm="apparmor_parser"
+[   11.999204] audit: type=1400 audit(1796348052.939:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=833 comm="apparmor_parser"
+[   11.999205] audit: type=1400 audit(1796348052.939:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=832 comm="apparmor_parser"
+[   11.999207] audit: type=1400 audit(1796348052.939:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=830 comm="apparmor_parser"
+[   12.029044] audit: type=1400 audit(1796348052.969:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=837 comm="apparmor_parser"
+[   12.029630] audit: type=1400 audit(1796348052.969:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=836 comm="apparmor_parser"
+[   12.030617] audit: type=1400 audit(1796348052.970:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=835 comm="apparmor_parser"
+[   12.031040] audit: type=1400 audit(1796348052.971:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=838 comm="apparmor_parser"
+[   12.031770] audit: type=1400 audit(1796348052.971:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg" pid=834 comm="apparmor_parser"
+[   12.031774] audit: type=1400 audit(1796348052.971:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg_wrap" pid=834 comm="apparmor_parser"
+[   13.719505] 8021q: 802.1Q VLAN Support v1.8
+[   13.798012] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   13.798213] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[   13.798304] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[   13.798828] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[   13.798833] cfg80211: failed to load regulatory.db
+[   15.691754] systemd-fstab-generator[1067]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   15.971698] EXT4-fs (dm-0): resizing filesystem from 19370235 to 39031035 blocks
+[   16.370747] EXT4-fs (dm-0): resized filesystem to 39031035
+[   16.379798] ephemeral0: Can't lookup blockdev
+[   16.428111] systemd-fstab-generator[1155]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   16.896893] ephemeral0: Can't lookup blockdev
+[   17.154025] kauditd_printk_skb: 175 callbacks suppressed
+[   17.154029] audit: type=1400 audit(1796348058.094:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1353 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   17.154198] audit: type=1400 audit(1796348058.094:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1353 comm="systemd-detect-" capability=38  capname="perfmon"
+[   17.154802] audit: type=1400 audit(1796348058.094:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1353 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   17.162861] audit: type=1400 audit(1796348058.102:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1273 comm="apparmor_parser"
+[   17.209848] loop2: detected capacity change from 0 to 8
+[   17.519255] audit: type=1400 audit(1796348058.459:191): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1477 comm="apparmor_parser"
+[   17.607889] nvme nvme0: using unchecked data buffer
+[   18.136209] NET: Registered PF_QIPCRTR protocol family
+[   18.472404] zram: Added device: zram0
+[   26.882792] audit: type=1400 audit(1796348069.245:192): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1765 comm="apparmor_parser"
+[   27.253074] Initializing XFRM netlink socket
+[   27.316365] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   27.462035] systemd-fstab-generator[2037]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   27.648536] systemd-fstab-generator[2109]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[  211.432979] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info
