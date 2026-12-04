@@ -95,7 +95,10 @@ fun BottomFadeScrim(
             // ramped its radius along, so the strip reads at the same weight.
             colorStops = Array(STOPS) { i ->
                 val t = i / (STOPS - 1f)
-                t to pageColor.copy(alpha = EaseInCubic.transform(t))
+                // Clear above the mini player, then a smooth rise to nearly solid
+                // by the time the bars begin, so no row reads under them.
+                val u = ((t - 0.15f) / 0.4f).coerceIn(0f, 1f)
+                t to pageColor.copy(alpha = u * u * (3f - 2f * u) * 0.96f)
             },
         )
     }

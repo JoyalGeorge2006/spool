@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -235,7 +236,20 @@ fun FrostedTopBar(
 ) {
     if (controlsOnly) {
         // Only the controls float. There is no full-width pane, scrim or title.
-        Column(modifier.fillMaxWidth().onSizeChanged { onRootHeaderMeasured(it.height) }.windowInsetsPadding(statusBarInsets)) {
+        // A tinted band behind the status bar and the control row, with a hairline
+        // at its foot: the feed scrolls under it cleanly instead of showing
+        // through behind the buttons. Page-coloured, so it is invisible at rest.
+        val bandColor = MaterialTheme.colorScheme.background
+        val hairline = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        Column(
+            modifier.fillMaxWidth()
+                .background(bandColor.copy(alpha = 0.9f))
+                .drawBehind {
+                    drawLine(hairline, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx())
+                }
+                .onSizeChanged { onRootHeaderMeasured(it.height) }
+                .windowInsetsPadding(statusBarInsets),
+        ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.Top) {
                 if (onBack != null) HeaderActionButton(onBack, bare = false) {
