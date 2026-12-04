@@ -1,0 +1,14 @@
+12-04 00:30:58.223 I/lowmemorykiller(  142): Using psi monitors for memory pressure detection
+12-04 00:30:58.223 I/lowmemorykiller(  142): Process polling is supported
+12-04 00:30:58.223 I/lowmemorykiller(  142): Process reaper initialized with 2 threads in the pool
+12-04 00:31:05.010 I/lowmemorykiller(  142): lmkd data connection established
+12-04 00:31:07.885 I/ActivityManager(  524): Process WebViewLoader-x86_64 (pid 955) has died: psvc PER 
+12-04 00:31:18.844 I/TestRunner( 2446): run started: 1 tests
+12-04 00:31:18.845 I/TestRunner( 2446): started: homeSpeedDialLightAndDark(com.music.bitchord.SpeedDialEmulatorTest)
+12-04 00:31:27.501 I/System.out( 2446): MOOD-PROOF made-for-tonight appeared=true
+12-04 00:31:30.093 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-01-home-light.png bytes=620435
+12-04 00:31:30.097 I/System.out( 2446): MOOD-PROOF STEP light screenshot taken
+12-04 00:31:34.717 I/System.out( 2446): SHOT-SAVED /storage/emulated/0/Android/data/app.spool.music.dev/files/speeddial-02-home-dark.png bytes=621929
+12-04 00:31:34.721 I/System.out( 2446): MOOD-PROOF STEP dark screenshot taken
+12-04 00:31:35.384 I/TestRunner( 2446): finished: homeSpeedDialLightAndDark(com.music.bitchord.SpeedDialEmulatorTest)
+12-04 00:31:35.430 I/TestRunner( 2446): run finished: 1 tests, 0 failed, 0 ignored

@@ -1,0 +1,15 @@
+00:31:21
+Mem:           15983        5218        2046          57        9120       10764
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4245 Sl    225 4401172    30 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2037 Sl    0.7 141036    518 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
+00:31:26
+Mem:           15983        5319        1926          57        9138       10663
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4245 Sl    234 4533780    35 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2037 Sl    0.7 141036    523 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
+00:31:31
+Mem:           15983        5406        1630          57        9348       10576
+    PID STAT %CPU   RSS ELAPSED COMMAND
+   4245 Sl    230 4638020    40 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headl
+   2037 Sl    0.7 141036    528 /home/runner/actions-runner/cached/2.338.2/bin/Runner.Worker spawnclient 142 1
