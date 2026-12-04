@@ -152,6 +152,7 @@ class HomeTilesEmulatorTest {
         }
         say("made-for-tonight appeared=$appeared")
         settle(1500)
+        Thread.sleep(20000)
         shot("home-01-home-light-top")
         swipe(1250, 450)
         shot("home-02-home-light-scrolled")
