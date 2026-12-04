@@ -1,0 +1,30 @@
+12-04 01:02:56.603 I/ImeTracker(  516): app.spool.music.dev:34f63e25: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 01:02:56.603 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 01:02:56.607 I/binder  (    0): undelivered transaction 123913, process died.
+12-04 01:02:56.611 I/binder  (    0): undelivered transaction 123901, process died.
+12-04 01:02:56.605 W/ActivityManager(  516): setHasOverlayUi called on unknown pid: 2435
+12-04 01:02:56.606 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:02:56.606 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:02:56.606 D/ConnectivityService(  516): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 01:02:56.607 I/Zygote  (  340): Process 2435 exited due to signal 9 (Killed)
+12-04 01:02:56.930 V/WindowManagerShell(  831): onTransitionReady android.os.BinderProxy@b57246c: {id=8 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@8123d96} m=TO_FRONT f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xadafeca sb=Rect(0, 0 - 1080, 2400) 
+12-04 01:02:56.931 V/WindowManagerShell(  831): Playing animation for (#8)android.os.BinderProxy@b57246c@0
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.transition.DefaultMixedHandler@87e9ca
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.keyguard.KeyguardTransitionHandler@f56473b
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.activityembedding.ActivityEmbeddingController@4127e58
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.recents.RecentsTransitionHandler@e6ecbb1
+12-04 01:02:56.931 V/ShellRecents(  831): RecentsTransitionHandler.startAnimation: no controller found
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.pip.PipTransition@322d896
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.splitscreen.StageCoordinator@dd81c17
+12-04 01:02:56.931 V/WindowManagerShell(  831):  try handler com.android.wm.shell.transition.RemoteTransitionHandler@e5d2804
+12-04 01:02:56.931 V/WindowManagerShell(  831): Transition doesn't have explicit remote, search filters for match for {id=8 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@8123d96} m=TO_FRONT f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xadafeca sb=Rect
+12-04 01:02:56.931 V/WindowManagerShell(  831):  Checking filter Pair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLaunch
+12-04 01:02:56.931 D/RemoteTransitionHandler(  831): Found filterPair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLaunch
+12-04 01:02:56.931 V/WindowManagerShell(  831):  Delegate animation for #8 to RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@e60be62, appThread = android.app.IApplicationThread$Stub$Proxy@aff1bf3, debugName = QuickstepLaunchHome }
+12-04 01:02:56.933 V/WindowManager(  516): Sent Transition #8 createdAt=12-04 01:02:55.971 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] 
+12-04 01:02:56.933 V/WindowManager(  516):     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-04 01:02:56.933 V/WindowManager(  516):     info={id=8 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{a6d0b86 Task{50ca0f4 #1 type=home}}} m=TO_FRONT f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xa35f47d sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{ee392
+12-04 01:02:56.936 V/WindowManagerShell(  831):  animated by com.android.wm.shell.transition.RemoteTransitionHandler@e5d2804
+12-04 01:02:56.969 I/ImeTracker(  516): com.android.launcher3:af49ec1a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-04 01:02:56.969 I/ImeTracker(  516): com.android.launcher3:af49ec1a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 01:02:57.056 D/EGL_emulation(  831): app_time_stats: avg=546.83ms min=6.16ms max=1087.49ms count=2

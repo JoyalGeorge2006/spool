@@ -1,0 +1,1 @@
+/sdcard/Android/data/app.spool.music.dev/files/./: 3 files pulled, 0 skipped. 3.8 MB/s (839123 bytes in 0.209s)
