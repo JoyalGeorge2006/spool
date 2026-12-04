@@ -1,0 +1,41 @@
+-- dmesg
+[   10.076342] ppdev: user-space parallel port driver
+[   10.079556] piix4_smbus 0000:00:01.3: SMBus base address uninitialized - upgrade BIOS or use force_addr=0xaddr
+[   10.212156] EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   10.228110] EXT4-fs (nvme0n1p13): mounted filesystem 41d4ec56-730a-4d37-ba35-802b830292bd r/w with ordered data mode. Quota mode: none.
+[   10.249170] loop0: detected capacity change from 0 to 151632
+[   10.254725] loop1: detected capacity change from 0 to 66584
+[   10.268581] intel_powerclamp: No package C-state available
+[   10.648733] audit: type=1400 audit(1796358401.579:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=823 comm="apparmor_parser"
+[   10.648742] audit: type=1400 audit(1796358401.579:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=825 comm="apparmor_parser"
+[   10.648743] audit: type=1400 audit(1796358401.579:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=826 comm="apparmor_parser"
+[   10.648744] audit: type=1400 audit(1796358401.579:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=824 comm="apparmor_parser"
+[   10.684130] audit: type=1400 audit(1796358401.615:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=831 comm="apparmor_parser"
+[   10.684674] audit: type=1400 audit(1796358401.615:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=830 comm="apparmor_parser"
+[   10.684795] audit: type=1400 audit(1796358401.615:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=829 comm="apparmor_parser"
+[   10.686071] audit: type=1400 audit(1796358401.616:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg" pid=828 comm="apparmor_parser"
+[   10.686076] audit: type=1400 audit(1796358401.616:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg_wrap" pid=828 comm="apparmor_parser"
+[   10.686077] audit: type=1400 audit(1796358401.617:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=832 comm="apparmor_parser"
+[   12.599873] 8021q: 802.1Q VLAN Support v1.8
+[   12.637296] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   12.637634] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[   12.637769] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[   12.638291] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[   12.638297] cfg80211: failed to load regulatory.db
+[   13.732268] systemd-fstab-generator[1064]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   14.009248] EXT4-fs (dm-0): resizing filesystem from 19370235 to 39031035 blocks
+[   14.144107] EXT4-fs (dm-0): resized filesystem to 39031035
+[   14.153519] ephemeral0: Can't lookup blockdev
+[   14.200972] systemd-fstab-generator[1149]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   14.658963] ephemeral0: Can't lookup blockdev
+[   14.947884] loop2: detected capacity change from 0 to 8
+[   15.252779] nvme nvme0: using unchecked data buffer
+[   15.664027] NET: Registered PF_QIPCRTR protocol family
+[   16.403793] zram: Added device: zram0
+[   24.552306] systemd-fstab-generator[1825]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   24.740410] systemd-fstab-generator[1899]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   24.999953] kauditd_printk_skb: 180 callbacks suppressed
+[   24.999957] audit: type=1400 audit(1796358416.306:192): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1944 comm="apparmor_parser"
+[   25.349703] Initializing XFRM netlink socket
+[   25.392335] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[  106.808871] /proc/cgroups lists only v1 controllers, use cgroup.controllers of root cgroup for v2 info

@@ -1,0 +1,30 @@
+12-04 04:34:41.190 I/Zygote  (  979): Process 2656 exited due to signal 9 (Killed)
+12-04 04:34:41.191 D/DisplayManagerService(  517): Drop pending events for gone uid 99000
+12-04 04:34:41.204 I/binder  (    0): 545:517 cannot find target node
+12-04 04:34:41.209 I/binder  (    0): 517:545 transaction async to 0:0 failed 125998/29189/-22, size 88-0 line 3210
+12-04 04:34:41.215 D/StatusBarIconController(  828): ignoring old pipeline callback because the new wifi icon is enabled
+12-04 04:34:41.262 I/ImeTracker(  517): app.spool.music.dev:c151048d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-04 04:34:41.263 I/ImeTracker(  517): app.spool.music.dev:c151048d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-04 04:34:41.268 V/ActivityManager(  517): Got obituary of 2446:app.spool.music.dev
+12-04 04:34:41.268 D/ConnectivityService(  517): releasing NetworkRequest [ REQUEST id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:34:41.270 D/ConnectivityService(  517): releasing NetworkRequest [ REQUEST id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:34:41.270 D/ConnectivityService(  517): releasing NetworkRequest [ REQUEST id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-04 04:34:41.288 W/ServiceManagerCppClient(  517): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-04 04:34:41.288 D/PermissionCache(  517): checking android.permission.ROTATE_SURFACE_FLINGER for uid=10142 => denied (105 us)
+12-04 04:34:41.288 W/ServiceManagerCppClient(  517): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10142 pid=0
+12-04 04:34:41.288 D/PermissionCache(  517): checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10142 => denied (26 us)
+12-04 04:34:41.288 W/ServiceManagerCppClient(  517): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-04 04:34:41.288 D/PermissionCache(  517): checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (24 us)
+12-04 04:34:41.271 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-04 04:34:41.274 I/binder  (    0): undelivered transaction 125938, process died.
+12-04 04:34:41.276 I/binder  (    0): undelivered transaction 125963, process died.
+12-04 04:34:41.278 I/binder  (    0): undelivered transaction 125975, process died.
+12-04 04:34:41.280 I/binder  (    0): undelivered transaction 125951, process died.
+12-04 04:34:41.322 I/Zygote  (  338): Process 2446 exited due to signal 9 (Killed)
+12-04 04:34:41.322 W/ActivityManager(  517): setHasOverlayUi called on unknown pid: 2446
+12-04 04:34:41.394 W/JavaBinder(  517): BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.am.ActivityManagerService$14
+12-04 04:34:41.394 I/BpBinder(  517): onLastStrongRef automatically unlinking death recipients: 
+12-04 04:34:41.400 I/DropBoxManagerService(  517): add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-04 04:34:41.400 I/DropBoxManagerService(  517): add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-04 04:34:41.407 W/OpenGLRenderer( 1093): Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-04 04:34:41.408 W/OpenGLRenderer( 1093): Failed to initialize 101010-2 format, error = EGL_SUCCESS
