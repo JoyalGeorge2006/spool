@@ -1237,6 +1237,11 @@
     <string name="onboarding_connect_body">നിങ്ങളുടെ ലൈബ്രറി, പ്ലേലിസ്റ്റുകൾ, മിക്സുകൾ എന്നിവ കൊണ്ടുവരിക, സുഹൃത്തുക്കളുമായി ഒരു Listen Together പാർട്ടി തുടങ്ങുക.\n\nനിങ്ങളുടെ ക്രെഡൻഷ്യലുകൾ Google-ന്റെ സൈൻ-ഇൻ പേജിൽ മാത്രം നൽകുക.</string>
     <string name="onboarding_sign_in_google">Google ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക</string>
     <string name="onboarding_skip_sign_in">സൈൻ ഇൻ ഒഴിവാക്കുക</string>
+    <string name="onboarding_languages_title">നിങ്ങൾ എന്താണ് കേൾക്കുന്നത്?</string>
+    <string name="onboarding_languages_body">നിങ്ങളുടെ ഭാഷകൾ തിരഞ്ഞെടുക്കൂ. ഹോമും ക്യൂകളും അവയിൽ തന്നെ നിൽക്കും. ക്രമീകരണങ്ങളിൽ എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.</string>
+    <string name="onboarding_artists_title">ഇഷ്ടമുള്ള കലാകാരന്മാരെ തിരഞ്ഞെടുക്കൂ</string>
+    <string name="onboarding_artists_body">3 അല്ലെങ്കിൽ അതിലധികം തിരഞ്ഞെടുക്കൂ. അവ നിങ്ങളുടെ ആദ്യ ഹോം രൂപപ്പെടുത്തും.</string>
+    <string name="onboarding_skip">ഒഴിവാക്കുക</string>
     <string name="onboarding_back">തിരികെ</string>
     <string name="song_info">പാട്ടിന്റെ വിവരം</string>
     <string name="song_info_album">ആൽബം</string>
