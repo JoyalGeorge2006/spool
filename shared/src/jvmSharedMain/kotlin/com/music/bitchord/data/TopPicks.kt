@@ -95,8 +95,9 @@ object TopPicks {
      * without inherited mood provenance are unchanged. No small-batch fallback.
      */
     fun moodAutoplayDislikedIds(seed: Song, inParty: Boolean): Set<String> {
-        if (inParty || seed.playbackSourceType != com.music.bitchord.data.model.PlaybackSourceType.HOME ||
-            TopPickMood.entries.none { it.name == seed.playbackSourceId }) return emptySet()
+        // A disliked track never comes back through any AutoPlay, not only a
+        // mood's. Parties keep their shared policy.
+        if (inParty) return emptySet()
         val bound = boundTaste
         if (bound != null && bound.generation != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return emptySet()
         return moodDislikedIds(bound?.snapshot)
@@ -171,6 +172,7 @@ object TopPicks {
 
     private fun moodDislikedIds(snapshot: Taste.Snapshot?): Set<String> {
         val excluded = snapshot?.dislikedIds.orEmpty().toMutableSet()
+        excluded += LikeState.disliked.value
         LikeState.overrides.value.forEach { (id, rating) ->
             if (rating == com.music.bitchord.data.model.LikeStatus.DISLIKE) excluded += id
             else excluded -= id

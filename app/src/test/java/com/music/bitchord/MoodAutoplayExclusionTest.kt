@@ -37,9 +37,9 @@ class MoodAutoplayExclusionTest {
     @Test fun allTwentyEightMoodProvenancesExcludeExactDislikedTrack() {
         for (mood in TopPickMood.entries) assertEquals(setOf("blocked"), TopPicks.moodAutoplayDislikedIds(seed.copy(playbackSourceId = mood.name), false))
     }
-    @Test fun otherHomeAndExplicitRadioAndPartyAreUnchanged() {
-        assertTrue(TopPicks.moodAutoplayDislikedIds(seed.copy(playbackSourceId = "supermix"), false).isEmpty())
-        assertTrue(TopPicks.moodAutoplayDislikedIds(seed.copy(playbackSourceType = PlaybackSourceType.SHARED_LINK), false).isEmpty())
+    @Test fun everyAutoplayExcludesDislikedTrackButPartyIsUnchanged() {
+        assertEquals(setOf("blocked"), TopPicks.moodAutoplayDislikedIds(seed.copy(playbackSourceId = "supermix"), false))
+        assertEquals(setOf("blocked"), TopPicks.moodAutoplayDislikedIds(seed.copy(playbackSourceType = PlaybackSourceType.SHARED_LINK), false))
         assertTrue(TopPicks.moodAutoplayDislikedIds(seed, true).isEmpty())
         // Android Auto's explicit initial station keeps its source metadata;
         // only a subsequent automatic tail inherits the mood exclusion policy.
