@@ -199,6 +199,15 @@ val Figtree = FontFamily(
     Font(R.font.figtree_extrabold, FontWeight.W800),
 )
 
+/** Geist (Vercel), drawn at straight weights like [Figtree]. */
+val Geist = FontFamily(
+    Font(R.font.geist_regular, FontWeight.W400),
+    Font(R.font.geist_medium, FontWeight.W500),
+    Font(R.font.geist_semibold, FontWeight.W600),
+    Font(R.font.geist_bold, FontWeight.W700),
+    Font(R.font.geist_extrabold, FontWeight.W800),
+)
+
 /*
  * Letter spacing measured off Apple Music's own screens: the spacing the
  * bundled Display cut needs, at the weight it draws, to set a line to the
@@ -219,6 +228,9 @@ private val SpoolTypography = Typography(
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
 ).withFamily(Figtree)
+
+// Geist keeps the default scale; only the family changes.
+private val GeistTypography = SpoolTypography.withFamily(Geist)
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
@@ -342,6 +354,7 @@ fun BitChordTheme(
             typography = when (font) {
                 AppFont.DEFAULT -> SpoolTypography
                 AppFont.LEGACY -> LegacyTypography
+                AppFont.GEIST -> GeistTypography
             },
             content = content,
         )

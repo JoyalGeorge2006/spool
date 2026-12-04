@@ -343,6 +343,7 @@
     <string name="font_subtitle">ആപ്പിലുടനീളം ഉപയോഗിക്കുന്ന അക്ഷരരൂപം</string>
     <string name="font_default">സ്ഥിരം</string>
     <string name="font_legacy">പഴയത്</string>
+    <string name="font_geist">Geist</string>
     <string name="colours">നിറങ്ങൾ</string>
     <string name="palette_astryx">Astryx neutral</string>
     <string name="palette_astryx_subtitle">spool-ന്റെ യഥാർത്ഥ രൂപം</string>
@@ -357,6 +358,7 @@
     <string name="blur_effects_subtitle">മിനി പ്ലേയറും നാവിഗേഷൻ ബാറും മഞ്ഞുപോലെ മസൂരിപ്പിക്കുക. പിന്തുണയില്ലാത്തിടത്ത് കട്ടിയുള്ള ബദൽ.</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · യഥാർത്ഥ കട്ടിയുള്ള വെയ്റ്റുകൾ</string>
+    <string name="font_geist_subtitle">Geist · Vercel</string>
     <string name="font_footer">പഴയത് ആപ്പ് മുമ്പ് ഉപയോഗിച്ചിരുന്ന കട്ടിയുള്ള, ഇടുങ്ങിയ അക്ഷരരൂപം തിരിച്ചുകൊണ്ടുവരുന്നു.</string>
     <string name="reduce_animation">ചലനം കുറയ്ക്കുക</string>
     <string name="reduce_animation_subtitle">ആപ്പിലുടനീളം ആനിമേഷനും ചലനവും പരിമിതപ്പെടുത്തുന്നു</string>

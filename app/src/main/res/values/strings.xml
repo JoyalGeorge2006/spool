@@ -372,6 +372,7 @@
     <string name="font_subtitle">Typeface used across the app</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
+    <string name="font_geist">Geist</string>
     <string name="colours">Colours</string>
     <string name="palette_astryx">Astryx neutral</string>
     <string name="palette_astryx_subtitle">The original spool look</string>
@@ -386,6 +387,7 @@
     <string name="blur_effects_subtitle">Frost the mini player and navigation bar. Solid fallback where unsupported.</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · Original heavy weights</string>
+    <string name="font_geist_subtitle">Geist · by Vercel</string>
     <string name="font_footer">Legacy brings back the heavier, tighter type the app used before.</string>
     <string name="reduce_animation">Reduce motion</string>
     <string name="reduce_animation_subtitle">Limits animation and movement across the app</string>
