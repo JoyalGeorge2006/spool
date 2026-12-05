@@ -1,0 +1,2 @@
+adb: error: failed to stat remote object '/data/local/tmp/onb/.': No such file or directory
+/sdcard/Android/data/app.spool.music.dev/files/./: 6 files pulled, 0 skipped. 2.8 MB/s (347616 bytes in 0.119s)

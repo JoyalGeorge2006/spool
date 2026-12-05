@@ -1,0 +1,120 @@
+DEBUG   | ColorBuffer 242, 720x1280, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3686400, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 243, 720x1280, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3686400, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 244, 720x1280, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3686400, type: 0, props: 15 / 1]
+DEBUG   | Waiting for exit signal RenderThread @0x5ee426282000
+[   88.774674] binder: 519:896 ioctl 400c620e 74cc7a057930 returned -11
+[   88.776025] binder: 519:896 ioctl 400c620e 74cc7a057930 returned -11
+DEBUG   | Waiting for exit signal RenderThread @0x5ee426282f00
+DEBUG   | Waiting for exit signal RenderThread @0x5ee418797680
+DEBUG   | Waiting for exit signal RenderThread @0x5ee41e094d20
+DEBUG   | Waiting for exit signal RenderThread @0x5ee41ae50d20
+DEBUG   | Waiting for exit signal RenderThread @0x5ee41e0943c0
+[   88.870685] binder: undelivered TRANSACTION_COMPLETE
+[   88.871554] binder: undelivered transaction 137290, process died.
+DEBUG   | ColorBuffer 245, 720x1280, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3686400, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 246, 32x32, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 4096, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 247, 1080x68, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 295936, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 250, 1080x128, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 557056, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 252, 32x32, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 4096, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 253, 42x42, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 8448, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 255, 1080x68, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 295936, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 256, 42x42, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 8448, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 257, 1080x128, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 557056, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 258, 922x1024, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3801088, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 260, 922x1024, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3801088, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 261, 922x1024, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 3801088, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 262, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 264, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 265, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 266, 42x42, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 8448, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 268, 1080x128, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 557056, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 269, 42x42, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 8448, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 270, 1080x128, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 557056, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 272, 1080x48, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 208896, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 274, 1080x48, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 208896, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 275, 1080x63, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 278528, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 277, 1080x128, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 557056, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 278, 1080x63, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 278528, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 279, 63x63, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 16384, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 280, 63x63, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 16384, type: 0, props: 15 / 1]
+[   92.235582] servicemanager: Since 'artd' could not be found, trying to start it as a lazy AIDL service. (if it's not configured to be a lazy service, it may be stuck starting or still starting).
+[   92.238387] init: starting service 'artd'...
+[   92.254479] init: ... started service 'artd' has pid 3198
+[   92.255526] init: Control message: Processed ctl.interface_start for 'aidl/artd' from pid: 141 (/system/bin/servicemanager)
+[   92.266211] BpBinder: onLastStrongRef automatically unlinking death recipients: 
+[   92.267907] servicemanager: Notifying artd they do (previously: don't) have clients when service is guaranteed to be in use
+[   94.455006] type=1400 audit(1796464714.424:28): avc:  denied  { read } for  comm="main" name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+[   94.458966] type=1400 audit(1796464714.424:29): avc:  denied  { read } for  comm="main" name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+[   94.462090] type=1400 audit(1796464714.424:30): avc:  denied  { read } for  comm="main" name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+DEBUG   | ColorBuffer 281, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 283, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 284, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+VERBOSE | Created RenderThread. Active RenderThreads: 27
+DEBUG   | Exited a RenderThread @0x5ee426282000
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 26
+DEBUG   | Exited a RenderThread @0x5ee41e094d20
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 25
+DEBUG   | Exited a RenderThread @0x5ee418797680
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 24
+DEBUG   | Exited a RenderThread @0x5ee426282f00
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 23
+DEBUG   | Exited a RenderThread @0x5ee41ae50d20
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 22
+DEBUG   | Exited a RenderThread @0x5ee41e0943c0
+VERBOSE | Destroyed RenderThread. Active RenderThreads: 21
+DEBUG   | Started new RenderThread (total 21) @0x5ee4262832c0
+DEBUG   | ColorBuffer 287, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+[   98.342325] servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+VERBOSE | Created RenderThread. Active RenderThreads: 22
+DEBUG   | Started new RenderThread (total 22) @0x5ee41e0943c0
+DEBUG   | ColorBuffer 288, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 290, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 291, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+[  103.151273] SELinux: avc:  denied  { find } for pid=3384 uid=99001 name=content_capture scontext=u:r:isolated_app:s0:c512,c768 tcontext=u:object_r:content_capture_service:s0 tclass=service_manager permissive=0
+VERBOSE | Created RenderThread. Active RenderThreads: 23
+DEBUG   | Started new RenderThread (total 23) @0x5ee41e094f00
+DEBUG   | ColorBuffer 293, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 296, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 299, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+[  105.151408] servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+VERBOSE | Created RenderThread. Active RenderThreads: 24
+DEBUG   | Started new RenderThread (total 24) @0x5ee42c572000
+VERBOSE | Created RenderThread. Active RenderThreads: 25
+DEBUG   | Started new RenderThread (total 25) @0x5ee418797680
+DEBUG   | ColorBuffer 302, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 303, 1080x2272, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 9887744, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 305, 1080x2272, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 9887744, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 306, 1080x2272, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 9887744, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 307, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+ERROR        | Failed to find ColorBuffer: 305
+ERROR        | Failed to bind to texture: invalid color buffer.
+DEBUG   | ColorBuffer 308, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 309, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 310, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 311, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 313, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 314, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 315, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+VERBOSE | Created RenderThread. Active RenderThreads: 26
+DEBUG   | Started new RenderThread (total 26) @0x5ee42c573860
+DEBUG   | ColorBuffer 318, 1x1, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 256, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 319, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 321, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 322, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 323, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 325, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 326, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | ColorBuffer 327, 1080x2400, VK_FORMAT_R8G8B8A8_UNORM, Memory [size: 10444800, type: 0, props: 15 / 1]
+DEBUG   | Waiting for exit signal RenderThread @0x5ee42c573860
+[  120.995898] binder: 519:904 ioctl 400c620e 74cc7c51c930 returned -11
+[  120.997182] binder: 519:904 ioctl 400c620e 74cc7c51c930 returned -11
+[  121.023282] binder: undelivered transaction 146435, process died.
+[  121.024658] binder: undelivered transaction 146436, process died.
+[  121.038156] binder: undelivered transaction 146440, process died.
+DEBUG   | Waiting for exit signal RenderThread @0x5ee42c572000
+DEBUG   | Waiting for exit signal RenderThread @0x5ee418797680
+DEBUG   | Waiting for exit signal RenderThread @0x5ee41e094f00
+DEBUG   | Waiting for exit signal RenderThread @0x5ee41e0943c0
+DEBUG   | Waiting for exit signal RenderThread @0x5ee4262832c0
+[  121.128670] binder: undelivered TRANSACTION_COMPLETE
+[  121.130934] binder: undelivered transaction 146463, process died.

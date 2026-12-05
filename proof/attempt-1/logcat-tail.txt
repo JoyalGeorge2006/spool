@@ -1,0 +1,30 @@
+12-05 09:59:00.980 I/binder  (    0): 519:904 ioctl 400c620e 74cc7c51c930 returned -11
+12-05 09:59:00.982 I/binder  (    0): 519:904 ioctl 400c620e 74cc7c51c930 returned -11
+12-05 09:59:00.974 E/ActivityManager(  519): Unable to freeze binder for 3225: -11
+12-05 09:59:00.975 I/ActivityManager(  519): Killing 3225:app.spool.music.dev/u0a141 (adj 0): stop app.spool.music.dev due to finished inst
+12-05 09:59:00.976 D/DisplayManagerService(  519): Drop pending events for gone uid 10141
+12-05 09:59:00.978 I/system_server(  519): NativeAlloc concurrent copying GC freed 234347(9741KB) AllocSpace objects, 14(408KB) LOS objects, 49% free, 17MB/34MB, paused 57us,43us total 176.815ms
+12-05 09:59:00.981 I/ActivityManager(  519): Killing 3384:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a141i1 (adj 0): isolated not needed
+12-05 09:59:00.981 W/JavaBinder(  519): BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.am.ActivityManagerService$14
+12-05 09:59:00.981 I/BpBinder(  519): onLastStrongRef automatically unlinking death recipients: 
+12-05 09:59:00.985 W/JavaBinder(  519): BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-05 09:59:00.985 I/BpBinder(  519): onLastStrongRef automatically unlinking death recipients: 
+12-05 09:59:00.986 W/JavaBinder(  519): BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-05 09:59:00.986 I/BpBinder(  519): onLastStrongRef automatically unlinking death recipients: 
+12-05 09:59:00.992 I/libprocessgroup(  519): Successfully killed process cgroup uid 99001 pid 3384 in 0ms
+12-05 09:59:00.996 I/app_process( 3211): System.exit called, status: 0
+12-05 09:59:00.996 I/AndroidRuntime( 3211): VM exiting with result code 0.
+12-05 09:59:01.008 I/binder  (    0): undelivered transaction 146435, process died.
+12-05 09:59:01.009 I/binder  (    0): undelivered transaction 146436, process died.
+12-05 09:59:01.001 I/Zygote  (  982): Process 3384 exited due to signal 9 (Killed)
+12-05 09:59:01.023 I/binder  (    0): undelivered transaction 146440, process died.
+12-05 09:59:01.020 D/DisplayManagerService(  519): Drop pending events for gone uid 99001
+12-05 09:59:01.027 W/KernelCpuProcStringReader(  519): File not found. It's normal if not implemented: /proc/uid_concurrent_policy_time
+12-05 09:59:01.104 V/ActivityManager(  519): Got obituary of 3225:app.spool.music.dev
+12-05 09:59:01.113 I/binder  (    0): undelivered TRANSACTION_COMPLETE
+12-05 09:59:01.115 I/binder  (    0): undelivered transaction 146463, process died.
+12-05 09:59:01.105 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=67, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 09:59:01.105 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=69, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 09:59:01.107 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=71, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 09:59:01.110 I/Zygote  (  339): Process 3225 exited due to signal 9 (Killed)
+12-05 09:59:01.110 W/ActivityManager(  519): setHasOverlayUi called on unknown pid: 3225

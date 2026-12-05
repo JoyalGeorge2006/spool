@@ -1,0 +1,6 @@
+screen 1080x2272 density=420 fontScale=1.0
+Next: top=2032 bottom=2179 height=147 screenH=2272
+Skip: top=2211 bottom=2358 height=147 screenH=2272
+Next: top=2032 bottom=2179 height=147 screenH=2272
+Skip: top=2211 bottom=2358 height=147 screenH=2272
+TEST-FAILURE java.lang.AssertionError: Skip visible and not cut off
