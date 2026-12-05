@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -74,7 +76,10 @@ internal fun ColumnScope.LanguagePage(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(24.dp))
+    // The chips scroll in the space left over, so Next and Skip below keep
+    // their full height instead of being squeezed off the bottom.
     FlowRow(
+        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -99,7 +104,7 @@ internal fun ColumnScope.LanguagePage(
             }
         }
     }
-    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(12.dp))
     PillButton(label = stringResource(R.string.onboarding_next), onClick = onNext, primary = true)
     Spacer(Modifier.height(12.dp))
     PillButton(label = stringResource(R.string.onboarding_skip), onClick = onSkip, primary = false)
