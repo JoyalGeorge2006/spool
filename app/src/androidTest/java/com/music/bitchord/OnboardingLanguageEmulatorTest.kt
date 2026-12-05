@@ -107,7 +107,9 @@ class OnboardingLanguageEmulatorTest {
         report("Next", h)
         report("Skip", h)
         val skip = bounds("Skip")
-        assertTrue("Skip visible and not cut off", skip != null && skip.bottom <= h && skip.height >= 40f)
+        val rootH = compose.onRoot().fetchSemanticsNode().boundsInWindow.bottom
+        say("rootBottom=${rootH.toInt()}")
+        assertTrue("Skip visible and not cut off", skip != null && skip.bottom <= rootH && skip.height >= 40f)
         // Skip works: tap it and land on the artist page.
         tap(((skip!!.left + skip.right) / 2f).toInt(), ((skip.top + skip.bottom) / 2f).toInt())
         val moved = waitFor("Pick artists you like")
