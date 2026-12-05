@@ -2,7 +2,7 @@ name: Onboarding language page emulator proof (no APK release)
 on:
   workflow_dispatch:
   push:
-    branches: [spool-onboard-skip]
+    branches: [spool-onboard-skip, spool-onboard-2110]
     paths: [".github/workflows/mood-region-emulator.yml", "app/src/androidTest/java/com/music/bitchord/OnboardingLanguageEmulatorTest.kt"]
 permissions:
   contents: write
