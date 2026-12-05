@@ -1,0 +1,30 @@
+12-05 09:44:28.524 V/WindowManagerShell(  831): Playing animation for (#16)android.os.BinderProxy@61233c1@0
+12-05 09:44:28.524 V/WindowManager(  519):     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.transition.DefaultMixedHandler@6813ced
+12-05 09:44:28.524 V/WindowManager(  519):     info={id=16 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{bd82645 Task{bad3123 #1 type=home}}} m=TO_FRONT f=SHOW_WALLPAPER|MOVE_TO_TOP leash=Surface(name=Task=1)/@0x4e8cd65 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{null m=T
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.keyguard.KeyguardTransitionHandler@1e55722
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.activityembedding.ActivityEmbeddingController@57ea5b3
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.recents.RecentsTransitionHandler@8db4770
+12-05 09:44:28.524 V/ShellRecents(  831): RecentsTransitionHandler.startAnimation: no controller found
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.pip.PipTransition@5c1bae9
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.splitscreen.StageCoordinator@3a5c36e
+12-05 09:44:28.524 V/WindowManagerShell(  831):  try handler com.android.wm.shell.transition.RemoteTransitionHandler@433ea0f
+12-05 09:44:28.524 V/WindowManagerShell(  831): Transition doesn't have explicit remote, search filters for match for {id=16 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@6460a43} m=TO_FRONT f=SHOW_WALLPAPER|MOVE_TO_TOP leash=Surface(name=Task=1)/@0x52
+12-05 09:44:28.524 V/WindowManagerShell(  831):  Checking filter Pair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLaunch
+12-05 09:44:28.524 V/WindowManagerShell(  831):  Delegate animation for #16 to null
+12-05 09:44:28.525 V/WindowManagerShell(  831):  try handler com.android.wm.shell.transition.DefaultTransitionHandler@2056a9c
+12-05 09:44:28.528 V/WindowManagerShell(  831): start default transition animation, info = {id=16 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@6460a43} m=TO_FRONT f=SHOW_WALLPAPER|MOVE_TO_TOP leash=Surface(name=Task=1)/@0x5217b54 sb=Rect(0, 0 - 1080, 
+12-05 09:44:28.532 V/WindowManagerShell(  831): loadAnimation: anim=android.view.animation.AnimationSet@d2899f9 animAttr=0x10 type=CLOSE isEntrance=true
+12-05 09:44:28.532 V/WindowManagerShell(  831):  animated by com.android.wm.shell.transition.DefaultTransitionHandler@2056a9c
+12-05 09:44:28.553 W/ActivityManager(  519): setHasOverlayUi called on unknown pid: 3227
+12-05 09:44:28.553 V/WindowManager(  519): Unknown focus tokens, dropping reportFocusChanged
+12-05 09:44:28.557 E/IPCThreadState(  519): Binder transaction failure: 145582/29189/-22
+12-05 09:44:28.557 W/ActivityManager(  519): Error shutting down UiAutomationConnection
+12-05 09:44:28.572 I/binder  (    0): 548:519 cannot find target node
+12-05 09:44:28.574 I/binder  (    0): 519:548 transaction async to 0:0 failed 145582/29189/-22, size 88-0 line 3210
+12-05 09:44:28.564 V/WindowManagerShell(  831): Transition animation finished (aborted=false), notifying core (#16)android.os.BinderProxy@61233c1@0
+12-05 09:44:28.565 V/WindowManager(  519): Finish Transition #16: created at 12-05 09:44:28.485 collect-started=0.017ms request-sent=0.073ms started=2.725ms ready=2.711ms sent=36.335ms finished=79.713ms
+12-05 09:44:28.565 V/WindowManagerShell(  831): Track 0 became idle
+12-05 09:44:28.565 V/WindowManagerShell(  831): All active transition animations finished
+12-05 09:44:28.566 I/ImeTracker(  519): com.android.launcher3:bbfac7b8: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-05 09:44:28.566 I/ImeTracker(  519): com.android.launcher3:bbfac7b8: onCancelled at PHASE_SERVER_SHOULD_HIDE

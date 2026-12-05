@@ -1,0 +1,400 @@
+12-05 09:44:27.755 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 139.962ms
+12-05 09:44:27.755 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.755 W/spool.music.dev( 3227): Throwing OutOfMemoryError "Failed to allocate a 32 byte allocation with 8 free bytes and 8B until OOM, target footprint 201326592, growth limit 201326592" (VmSize 14321424 kB)
+12-05 09:44:27.755 I/spool.music.dev( 3227): Forcing collection of SoftReferences for 32B allocation
+12-05 09:44:27.755 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.515s
+12-05 09:44:27.755 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.755 I/spool.music.dev( 3227): Forcing collection of SoftReferences for 24B allocation
+12-05 09:44:27.756 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.756 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Forcing collection of SoftReferences for 32B allocation
+12-05 09:44:27.759 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.759 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.760 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.899 I/spool.music.dev( 3227): Clamp target GC heap from 215MB to 192MB
+12-05 09:44:27.899 I/spool.music.dev( 3227): Alloc concurrent copying GC freed 0(0B) AllocSpace objects, 0(0B) LOS objects, 0% free, 191MB/192MB, paused 16us,17us total 139.927ms
+12-05 09:44:27.899 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.375s
+12-05 09:44:27.899 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.899 I/spool.music.dev( 3227): Forcing collection of SoftReferences for 56B allocation
+12-05 09:44:27.899 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:27.899 W/spool.music.dev( 3227): Throwing OutOfMemoryError "Failed to allocate a 32 byte allocation with 8 free bytes and 8B until OOM, target footprint 201326592, growth limit 201326592" (VmSize 14321424 kB, recursive case)
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.900 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:27.901 W/spool.music.dev( 3227): "DefaultDispatcher-worker-6" daemon prio=5 tid=35 Runnable
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | group="main" sCount=0 ucsCount=0 flags=0 obj=0x12c21240 self=0x7b5328a8cdf0
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | sysTid=3289 nice=0 cgrp=top-app sched=0/0 handle=0x7b51dc833cf0
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | state=R schedstat=( 680950118 1305070848 707 ) utm=59 stm=8 core=2 HZ=100
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | stack=0x7b51dc731000-0x7b51dc733000 stackSize=1035KB
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | held mutexes= "mutator lock"(shared held)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.LinkedHashMap.newNode(LinkedHashMap.java:280)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.HashMap.putVal(HashMap.java:627)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.HashMap.put(HashMap.java:608)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:128)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeJsonElement(StreamingJsonDecoder.kt:50)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:50)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:27)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableValue(StreamingJsonDecoder.kt:69)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.AbstractDecoder.decodeSerializableValue(AbstractDecoder.kt:43)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.AbstractDecoder.decodeSerializableElement(AbstractDecoder.kt:70)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableElement(StreamingJsonDecoder.kt:168)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.CompositeDecoder.decodeSerializableElement$default(Decoding.kt:539)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.MapLikeSerializer.readElement(CollectionSerializers.kt:111)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.MapLikeSerializer.readElement(CollectionSerializers.kt:84)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.readElement$default(CollectionSerializers.kt:51)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.merge(CollectionSerializers.kt:36)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.deserialize(CollectionSerializers.kt:43)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonObjectSerializer.deserialize(JsonElementSerializers.kt:167)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonObjectSerializer.deserialize(JsonElementSerializers.kt:151)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableValue(StreamingJsonDecoder.kt:69)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.Json.decodeFromString(Json.kt:149)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.kotlinx.KotlinxSerializationConverter.deserialize(KotlinxSerializationConverter.kt:68)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt$deserialize$$inlined$map$1$2.emit(Emitters.kt:218)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt__BuildersKt$asFlow$$inlined$unsafeFlow$3.collect(SafeCollector.common.kt:114)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt$deserialize$$inlined$map$1.collect(SafeCollector.common.kt:112)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt__ReduceKt.firstOrNull(Reduce.kt:247)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt.firstOrNull(unavailable:1)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt.deserialize(ContentConverter.kt:113)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt.ContentNegotiation$lambda$0$convertResponse(ContentNegotiation.kt:308)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt.access$ContentNegotiation$lambda$0$convertResponse(ContentNegotiation.kt:1)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invokeSuspend(ContentNegotiation.kt:323)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invoke(unavailable:19)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invoke(unavailable:10)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invokeSuspend(KtorCallContexts.kt:113)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invokeSuspend(HttpClient.kt:1406)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invokeSuspend(HttpCallValidator.kt:180)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.execute$ktor_utils(DebugPipelineContext.kt:63)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.Pipeline.execute(Pipeline.kt:92)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.call.HttpClientCall.bodyNullable(HttpClientCall.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:798)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-05 09:44:27.901 W/spool.music.dev( 3227): "DefaultDispatcher-worker-6" daemon prio=5 tid=35 Runnable
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | group="main" sCount=0 ucsCount=0 flags=2 obj=0x12c21240 self=0x7b5328a8cdf0
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | sysTid=3289 nice=0 cgrp=top-app sched=0/0 handle=0x7b51dc833cf0
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | state=R schedstat=( 681152801 1305094804 710 ) utm=59 stm=8 core=2 HZ=100
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | stack=0x7b51dc731000-0x7b51dc733000 stackSize=1035KB
+12-05 09:44:27.901 W/spool.music.dev( 3227):   | held mutexes= "mutator lock"(shared held)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.LinkedHashMap.newNode(LinkedHashMap.java:280)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.HashMap.putVal(HashMap.java:627)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at java.util.HashMap.put(HashMap.java:608)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:128)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readArray(JsonTreeReader.kt:58)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:104)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.readObject(JsonTreeReader.kt:18)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.JsonTreeReader.read(JsonTreeReader.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeJsonElement(StreamingJsonDecoder.kt:50)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:50)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonElementSerializer.deserialize(JsonElementSerializers.kt:27)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableValue(StreamingJsonDecoder.kt:69)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.AbstractDecoder.decodeSerializableValue(AbstractDecoder.kt:43)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.AbstractDecoder.decodeSerializableElement(AbstractDecoder.kt:70)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableElement(StreamingJsonDecoder.kt:168)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.encoding.CompositeDecoder.decodeSerializableElement$default(Decoding.kt:539)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.MapLikeSerializer.readElement(CollectionSerializers.kt:111)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.MapLikeSerializer.readElement(CollectionSerializers.kt:84)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.readElement$default(CollectionSerializers.kt:51)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.merge(CollectionSerializers.kt:36)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.internal.AbstractCollectionSerializer.deserialize(CollectionSerializers.kt:43)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonObjectSerializer.deserialize(JsonElementSerializers.kt:167)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.JsonObjectSerializer.deserialize(JsonElementSerializers.kt:151)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.internal.StreamingJsonDecoder.decodeSerializableValue(StreamingJsonDecoder.kt:69)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.serialization.json.Json.decodeFromString(Json.kt:149)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.kotlinx.KotlinxSerializationConverter.deserialize(KotlinxSerializationConverter.kt:68)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt$deserialize$$inlined$map$1$2.emit(Emitters.kt:218)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt__BuildersKt$asFlow$$inlined$unsafeFlow$3.collect(SafeCollector.common.kt:114)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt$deserialize$$inlined$map$1.collect(SafeCollector.common.kt:112)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt__ReduceKt.firstOrNull(Reduce.kt:247)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.flow.FlowKt.firstOrNull(unavailable:1)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.serialization.ContentConverterKt.deserialize(ContentConverter.kt:113)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt.ContentNegotiation$lambda$0$convertResponse(ContentNegotiation.kt:308)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt.access$ContentNegotiation$lambda$0$convertResponse(ContentNegotiation.kt:1)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invokeSuspend(ContentNegotiation.kt:323)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invoke(unavailable:19)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.contentnegotiation.ContentNegotiationKt$ContentNegotiation$2$2.invoke(unavailable:10)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invokeSuspend(KtorCallContexts.kt:113)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.api.TransformResponseBodyHook$install$1.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invokeSuspend(HttpClient.kt:1406)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.HttpClient$4.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invokeSuspend(HttpCallValidator.kt:180)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invoke(unavailable:11)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.plugins.ReceiveError$install$1.invoke(unavailable:6)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceedLoop(DebugPipelineContext.kt:79)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.proceed(DebugPipelineContext.kt:57)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.DebugPipelineContext.execute$ktor_utils(DebugPipelineContext.kt:63)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.util.pipeline.Pipeline.execute(Pipeline.kt:92)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at io.ktor.client.call.HttpClientCall.bodyNullable(HttpClientCall.kt:99)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:798)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+12-05 09:44:27.901 W/spool.music.dev( 3227):   at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+12-05 09:44:27.903 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.024 I/spool.music.dev( 3227): Clamp target GC heap from 200MB to 192MB
+12-05 09:44:28.024 I/spool.music.dev( 3227): Alloc concurrent copying GC freed 424724(15MB) AllocSpace objects, 0(0B) LOS objects, 8% free, 176MB/192MB, paused 37us,17us total 123.797ms
+12-05 09:44:28.024 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.932s
+12-05 09:44:28.024 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.026 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.502s
+12-05 09:44:28.027 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.027 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.028 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.060 D/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 09:44:28.141 D/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 09:44:28.174 I/spool.music.dev( 3227): Clamp target GC heap from 213MB to 192MB
+12-05 09:44:28.174 I/spool.music.dev( 3227): Alloc concurrent copying GC freed 177(14KB) AllocSpace objects, 0(0B) LOS objects, 1% free, 189MB/192MB, paused 105us,17us total 147.266ms
+12-05 09:44:28.174 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.644s
+12-05 09:44:28.174 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.174 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.175 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.175 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.175 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.175 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.176 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.189 D/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 09:44:28.272 I/spool.music.dev( 3227): Alloc concurrent copying GC freed 796773(29MB) AllocSpace objects, 6(19MB) LOS objects, 14% free, 141MB/165MB, paused 155us,18us total 97.946ms
+12-05 09:44:28.272 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.885s
+12-05 09:44:28.272 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.272 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.747s
+12-05 09:44:28.272 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.272 I/spool.music.dev( 3227): Forcing collection of SoftReferences for 1483KB allocation
+12-05 09:44:28.272 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.273 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.274 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.274 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.274 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.274 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.324 D/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 09:44:28.337 D/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 09:44:28.393 I/spool.music.dev( 3227): Alloc concurrent copying GC freed 185213(7079KB) AllocSpace objects, 3(4572KB) LOS objects, 14% free, 141MB/165MB, paused 56us,16us total 120.412ms
+12-05 09:44:28.393 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.336s
+12-05 09:44:28.393 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.394 E/AndroidRuntime( 3227): Process: app.spool.music.dev, PID: 3227
+12-05 09:44:28.399 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.869s
+12-05 09:44:28.399 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.400 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.668s
+12-05 09:44:28.400 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.400 W/BitChord( 3227): mood-genre:FEmusic_moods_and_genres_category failed: Illegal input: Failed to allocate a 80 byte allocation with 1528 free bytes and 1528B until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC.
+12-05 09:44:28.401 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 2.013s
+12-05 09:44:28.401 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.068s
+12-05 09:44:28.404 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): WaitForGcToComplete blocked Alloc on Alloc for 1.672s
+12-05 09:44:28.404 I/spool.music.dev( 3227): Starting a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.404 I/spool.music.dev( 3227): Waiting for a blocking GC Alloc
+12-05 09:44:28.408 W/BitChord( 3227): search:SONGS failed: Failed to allocate a 48 byte allocation with 8 free bytes and 8B until OOM, target footprint 201326592, growth limit 201326592
+12-05 09:44:28.423 E/THREAD_STATE( 3227):   Thread[ExoPlayer:Playback,5,main]
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.OnboardingLanguageEmulatorTest.settle(OnboardingLanguageEmulatorTest.kt:49)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.OnboardingLanguageEmulatorTest.run(OnboardingLanguageEmulatorTest.kt:88)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.OnboardingLanguageEmulatorTest.languagePage(OnboardingLanguageEmulatorTest.kt:80)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):   Thread[ExoPlayer:BackgroundExecutor,5,main]
+12-05 09:44:28.423 E/THREAD_STATE( 3227):   Thread[ExoPlayer:Playback,5,main]
+12-05 09:44:28.423 E/THREAD_STATE( 3227):   Thread[OkHttp bitchord-listen-together.onrender.com,5,main]
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.metrolist.innertubex.extraction.YtConfigParserImpl.extractPlayerUrl$com_github_MetrolistGroup_innertubex(YtConfigParserImpl.kt:155)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.metrolist.innertubex.extraction.YtConfigParserImpl.fetchConfigPage(YtConfigParserImpl.kt:97)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.metrolist.innertubex.extraction.YtConfigParserImpl.access$fetchConfigPage(YtConfigParserImpl.kt:20)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.metrolist.innertubex.extraction.YtConfigParserImpl$fetchConfigPage$1.invokeSuspend(Unknown Source:19)
+12-05 09:44:28.423 E/THREAD_STATE( 3227):     com.music.bitchord.data.YtMusicRepository$call$2.invokeSuspend(YtMusicRepository.kt:1217)
+12-05 09:44:28.480 I/ActivityManager(  519): Process app.spool.music.dev (pid 3227) has died: fg  TOP 
+12-05 09:44:28.481 I/ImeTracker(  519): app.spool.music.dev:87f6e850: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-05 09:44:28.481 I/ImeTracker(  519): app.spool.music.dev:87f6e850: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-05 09:44:28.481 I/WindowManager(  519): WIN DEATH: Window{947a5e8 u0 app.spool.music.dev/com.music.bitchord.MainActivity}
+12-05 09:44:28.481 W/InputManager-JNI(  519): Input channel object '947a5e8 app.spool.music.dev/com.music.bitchord.MainActivity (client)' was disposed without first being removed with the input manager!
+12-05 09:44:28.481 I/MediaSessionStack(  519): removeSession | record: app.spool.music.dev/androidx.media3.session.id.BitChordPlayback (userId=0)
+12-05 09:44:28.482 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=72, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 09:44:28.482 D/ConnectivityService(  519): releasing NetworkRequest [ REQUEST id=70, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 09:44:28.485 W/ActivityTaskManager(  519): Force removing ActivityRecord{e731eb8 u0 app.spool.music.dev/com.music.bitchord.MainActivity t12}: app died, no saved state
+12-05 09:44:28.486 W/ActivityManager(  519): Crash of app app.spool.music.dev running instrumentation ComponentInfo{app.spool.music.dev.test/androidx.test.runner.AndroidJUnitRunner}
+12-05 09:44:28.487 I/ActivityManager(  519): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-05 09:44:28.487 V/WindowManagerShell(  831): Transition requested: android.os.BinderProxy@61233c1 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=app
+12-05 09:44:28.519 E/BpTransactionCompletedListener(  403): Failed to transact (-32)
+12-05 09:44:28.519 I/BpBinder(  403): onLastStrongRef automatically unlinking death recipients: 
+12-05 09:44:28.522 V/WindowManager(  519): Sent Transition #16 createdAt=12-05 09:44:28.485 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=

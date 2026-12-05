@@ -1,0 +1,68 @@
+INSTRUMENTATION_STATUS: class=com.music.bitchord.OnboardingLanguageEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.music.bitchord.OnboardingLanguageEmulatorTest:
+INSTRUMENTATION_STATUS: test=languagePage
+INSTRUMENTATION_STATUS_CODE: 1
+s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+INSTRUMENTATION_STATUS: class=com.music.bitchord.OnboardingLanguageEmulatorTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Failed to inject touch input.
+Can't retrieve node at index '0' of '(Text + InputText + EditableText contains 'Next' (ignoreCase: false)) && (OnClick is defined)'
+There are no existing nodes for that selector.
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:175)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:402)
+	at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+	at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.run(OnboardingLanguageEmulatorTest.kt:95)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.languagePage(OnboardingLanguageEmulatorTest.kt:80)
+
+INSTRUMENTATION_STATUS: stream=
+Error in languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest):
+java.lang.AssertionError: Failed to inject touch input.
+Can't retrieve node at index '0' of '(Text + InputText + EditableText contains 'Next' (ignoreCase: false)) && (OnClick is defined)'
+There are no existing nodes for that selector.
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:175)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:402)
+	at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+	at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.run(OnboardingLanguageEmulatorTest.kt:95)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.languagePage(OnboardingLanguageEmulatorTest.kt:80)
+
+INSTRUMENTATION_STATUS: test=languagePage
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 11.915
+There was 1 failure:
+1) languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+java.lang.AssertionError: Failed to inject touch input.
+Can't retrieve node at index '0' of '(Text + InputText + EditableText contains 'Next' (ignoreCase: false)) && (OnClick is defined)'
+There are no existing nodes for that selector.
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:175)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:402)
+	at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+	at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.run(OnboardingLanguageEmulatorTest.kt:95)
+	at com.music.bitchord.OnboardingLanguageEmulatorTest.languagePage(OnboardingLanguageEmulatorTest.kt:80)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
