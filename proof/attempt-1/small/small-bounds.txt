@@ -1,0 +1,7 @@
+screen 720x1280 density=320 fontScale=1.0
+Next: top=1000 bottom=1112 height=112 screenH=1280
+Skip: top=1136 bottom=1248 height=112 screenH=1280
+Next: top=1000 bottom=1112 height=112 screenH=1280
+Skip: top=1136 bottom=1248 height=112 screenH=1280
+rootBottom=1280
+skip-moves-to-artists=true

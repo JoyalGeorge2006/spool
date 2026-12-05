@@ -1,0 +1,2 @@
+adb: error: failed to stat remote object '/data/local/tmp/onb/.': No such file or directory
+adb: error: failed to stat remote object '/sdcard/Android/data/app.spool.music.dev/files/.': No such file or directory

@@ -1,0 +1,31 @@
+12-05 10:12:14.671 I/lowmemorykiller(  140): Using psi monitors for memory pressure detection
+12-05 10:12:14.673 I/lowmemorykiller(  140): Process polling is supported
+12-05 10:12:14.673 I/lowmemorykiller(  140): Process reaper initialized with 2 threads in the pool
+12-05 10:12:22.098 I/lowmemorykiller(  140): lmkd data connection established
+12-05 10:12:25.310 I/ActivityManager(  518): Process WebViewLoader-x86_64 (pid 960) has died: psvc PER 
+12-05 10:12:38.742 I/TestRunner( 2504): run started: 1 tests
+12-05 10:12:38.743 I/TestRunner( 2504): started: languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+12-05 10:12:44.004 I/System.out( 2504): ONB-PROOF small screen 720x1280 density=320 fontScale=1.0
+12-05 10:12:50.755 I/System.out( 2504): ONB-PROOF small Next: top=1000 bottom=1112 height=112 screenH=1280
+12-05 10:12:50.787 I/System.out( 2504): ONB-PROOF small Skip: top=1136 bottom=1248 height=112 screenH=1280
+12-05 10:12:55.764 I/System.out( 2504): ONB-PROOF small Next: top=1000 bottom=1112 height=112 screenH=1280
+12-05 10:12:55.780 I/System.out( 2504): ONB-PROOF small Skip: top=1136 bottom=1248 height=112 screenH=1280
+12-05 10:12:55.810 I/System.out( 2504): ONB-PROOF small rootBottom=1280
+12-05 10:12:57.261 I/System.out( 2504): ONB-PROOF small skip-moves-to-artists=true
+12-05 10:12:59.608 I/TestRunner( 2504): finished: languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+12-05 10:12:59.640 I/TestRunner( 2504): run finished: 1 tests, 0 failed, 0 ignored
+12-05 10:13:07.185 I/TestRunner( 2864): run started: 1 tests
+12-05 10:13:07.186 I/TestRunner( 2864): started: languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+12-05 10:13:12.178 I/System.out( 2864): ONB-PROOF smallbigtext screen 720x1212 density=320 fontScale=1.3
+12-05 10:13:19.300 I/System.out( 2864): ONB-PROOF smallbigtext Next: top=1000 bottom=1112 height=112 screenH=1212
+12-05 10:13:19.316 I/System.out( 2864): ONB-PROOF smallbigtext Skip: top=1136 bottom=1248 height=112 screenH=1212
+12-05 10:13:24.165 I/System.out( 2864): ONB-PROOF smallbigtext Next: top=1000 bottom=1112 height=112 screenH=1212
+12-05 10:13:24.181 I/System.out( 2864): ONB-PROOF smallbigtext Skip: top=1136 bottom=1248 height=112 screenH=1212
+12-05 10:13:24.210 I/System.out( 2864): ONB-PROOF smallbigtext rootBottom=1280
+12-05 10:13:26.297 I/System.out( 2864): ONB-PROOF smallbigtext skip-moves-to-artists=true
+12-05 10:13:28.085 I/TestRunner( 2864): finished: languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+12-05 10:13:28.090 I/TestRunner( 2864): run finished: 1 tests, 0 failed, 0 ignored
+12-05 10:13:35.948 I/TestRunner( 3250): run started: 1 tests
+12-05 10:13:35.949 I/TestRunner( 3250): started: languagePage(com.music.bitchord.OnboardingLanguageEmulatorTest)
+12-05 10:13:41.101 E/AndroidRuntime( 3250): FATAL EXCEPTION: main
+12-05 10:13:41.583 I/ActivityManager(  518): Process app.spool.music.dev (pid 3250) has died: fg  TOP 

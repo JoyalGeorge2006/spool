@@ -1,0 +1,400 @@
+12-05 10:13:40.329 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 159.047ms
+12-05 10:13:40.329 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.329 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.329 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.330 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.330 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.333 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.334 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.334 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.334 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.473 I/spool.music.dev( 3250): Clamp target GC heap from 215MB to 192MB
+12-05 10:13:40.473 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 110(22KB) AllocSpace objects, 0(0B) LOS objects, 0% free, 191MB/192MB, paused 141us,21us total 143.132ms
+12-05 10:13:40.473 W/spool.music.dev( 3250): Throwing OutOfMemoryError "Failed to allocate a 32 byte allocation with 23104 free bytes and 22KB until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC." (VmSize 14293724 kB)
+12-05 10:13:40.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 302.613ms
+12-05 10:13:40.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 302.921ms
+12-05 10:13:40.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.473 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.474 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.475 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.475 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.475 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.475 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.476 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.607 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.615 I/spool.music.dev( 3250): Clamp target GC heap from 215MB to 192MB
+12-05 10:13:40.615 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 121(6240B) AllocSpace objects, 0(0B) LOS objects, 0% free, 191MB/192MB, paused 51us,20us total 141.266ms
+12-05 10:13:40.615 W/spool.music.dev( 3250): Throwing OutOfMemoryError "Failed to allocate a 40 byte allocation with 6240 free bytes and 6240B until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC." (VmSize 14293724 kB)
+12-05 10:13:40.615 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 444.523ms
+12-05 10:13:40.615 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.615 I/spool.music.dev( 3250): Forcing collection of SoftReferences for 56B allocation
+12-05 10:13:40.615 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 444.698ms
+12-05 10:13:40.615 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.615 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.616 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.746 I/spool.music.dev( 3250): Clamp target GC heap from 208MB to 192MB
+12-05 10:13:40.746 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 134685(5161KB) AllocSpace objects, 1(2208KB) LOS objects, 3% free, 184MB/192MB, paused 23us,20us total 130.706ms
+12-05 10:13:40.746 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 572.872ms
+12-05 10:13:40.746 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.749 I/spool.music.dev( 3250): WaitForGcToComplete blocked Background on Alloc for 416.258ms
+12-05 10:13:40.749 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 579.583ms
+12-05 10:13:40.749 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.749 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 579.324ms
+12-05 10:13:40.749 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.750 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 579.829ms
+12-05 10:13:40.750 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.750 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 416.092ms
+12-05 10:13:40.750 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.765 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 431.331ms
+12-05 10:13:40.765 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.765 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 431.555ms
+12-05 10:13:40.765 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.769 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 434.887ms
+12-05 10:13:40.769 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.769 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 294.434ms
+12-05 10:13:40.769 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.773 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 297.500ms
+12-05 10:13:40.773 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.773 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 165.623ms
+12-05 10:13:40.773 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.773 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 157.066ms
+12-05 10:13:40.773 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.779 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.779 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.780 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.780 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.780 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.780 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.780 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.781 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.781 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.781 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.781 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.782 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.782 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.782 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.913 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.929 I/spool.music.dev( 3250): Clamp target GC heap from 215MB to 192MB
+12-05 10:13:40.929 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 657(178KB) AllocSpace objects, 0(0B) LOS objects, 0% free, 191MB/192MB, paused 251us,20us total 156.134ms
+12-05 10:13:40.930 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 150.567ms
+12-05 10:13:40.930 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Forcing collection of SoftReferences for 292KB allocation
+12-05 10:13:40.930 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:40.930 W/spool.music.dev( 3250): Throwing OutOfMemoryError "Failed to allocate a 56 byte allocation with 183048 free bytes and 178KB until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC." (VmSize 14291516 kB)
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.930 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.932 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.932 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.932 W/BitChord( 3250): mood-genre:FEmusic_moods_and_genres_category failed: Illegal input: Failed to allocate a 56 byte allocation with 183048 free bytes and 178KB until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC.
+12-05 10:13:40.932 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:40.932 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.070 I/spool.music.dev( 3250): Clamp target GC heap from 210MB to 192MB
+12-05 10:13:41.070 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 92543(3546KB) AllocSpace objects, 1(2284KB) LOS objects, 3% free, 186MB/192MB, paused 210us,20us total 140.253ms
+12-05 10:13:41.070 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 893.110ms
+12-05 10:13:41.070 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.071 I/spool.music.dev( 3250): WaitForGcToComplete blocked Background on Alloc for 292.192ms
+12-05 10:13:41.071 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 291.245ms
+12-05 10:13:41.071 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.071 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 291.330ms
+12-05 10:13:41.071 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.071 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 291.330ms
+12-05 10:13:41.072 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.072 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 291.198ms
+12-05 10:13:41.072 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.072 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 290.754ms
+12-05 10:13:41.072 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.072 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 455.446ms
+12-05 10:13:41.072 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.073 W/BitChord( 3250): mood-genre:FEmusic_moods_and_genres_category failed: Illegal input: Failed to allocate a 40 byte allocation with 6240 free bytes and 6240B until OOM, target footprint 201326592, growth limit 201326592; giving up on allocation because <1% of heap free after GC.
+12-05 10:13:41.073 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 291.845ms
+12-05 10:13:41.073 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 293.228ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 293.332ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 293.361ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 162.020ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 294.618ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.075 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 600.284ms
+12-05 10:13:41.075 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.083 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.083 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.083 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.083 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.084 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.092 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.094 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.095 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 11.595ms
+12-05 10:13:41.095 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.097 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 13.884ms
+12-05 10:13:41.097 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.101 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 17.270ms
+12-05 10:13:41.101 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.101 E/AndroidRuntime( 3250): Process: app.spool.music.dev, PID: 3250
+12-05 10:13:41.103 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 19.266ms
+12-05 10:13:41.103 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.103 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 19.590ms
+12-05 10:13:41.103 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.103 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 19.562ms
+12-05 10:13:41.103 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.105 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 21.293ms
+12-05 10:13:41.105 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.105 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 21.485ms
+12-05 10:13:41.105 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.105 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 21.298ms
+12-05 10:13:41.105 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.106 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 21.395ms
+12-05 10:13:41.109 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.111 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 26.274ms
+12-05 10:13:41.111 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.111 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 19.073ms
+12-05 10:13:41.111 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.111 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.111 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.111 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.112 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.112 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.112 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.112 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.112 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.113 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.113 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.113 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.113 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.121 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.182 I/spool.music.dev( 3250): Clamp target GC heap from 205MB to 192MB
+12-05 10:13:41.182 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 524(69KB) AllocSpace objects, 6(10MB) LOS objects, 5% free, 181MB/192MB, paused 23us,18us total 71.252ms
+12-05 10:13:41.182 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 71.050ms
+12-05 10:13:41.182 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.182 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 71.055ms
+12-05 10:13:41.182 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.183 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 71.249ms
+12-05 10:13:41.183 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.186 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 73.877ms
+12-05 10:13:41.186 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.189 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 77.222ms
+12-05 10:13:41.190 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.198 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 86.511ms
+12-05 10:13:41.198 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.200 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 87.630ms
+12-05 10:13:41.200 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.201 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 88.187ms
+12-05 10:13:41.201 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.201 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 88.172ms
+12-05 10:13:41.201 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.206 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 92.597ms
+12-05 10:13:41.206 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.206 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 92.558ms
+12-05 10:13:41.206 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.209 I/spool.music.dev( 3250): WaitForGcToComplete blocked Background on Alloc for 88.014ms
+12-05 10:13:41.209 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 114.867ms
+12-05 10:13:41.209 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.223 D/BitChord( 3250): ITX YtConfigParser: fetchConfig parsed page=watch htmlSize=1500319 hasSts=true hasVisitorData=true hasEncryptedHostFlags=false
+12-05 10:13:41.245 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.245 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.245 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.246 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.247 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.247 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.247 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.270 I/spool.music.dev( 3250): Alloc young concurrent copying GC freed 5128(340KB) AllocSpace objects, 0(0B) LOS objects, 0% free, 191MB/192MB, paused 182us,14us total 25.151ms
+12-05 10:13:41.270 I/spool.music.dev( 3250): Forcing collection of SoftReferences for 56B allocation
+12-05 10:13:41.270 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.271 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.272 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.272 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.431 I/spool.music.dev( 3250): Clamp target GC heap from 210MB to 192MB
+12-05 10:13:41.431 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 912(47KB) AllocSpace objects, 1(4916KB) LOS objects, 2% free, 186MB/192MB, paused 21us,21us total 160.554ms
+12-05 10:13:41.431 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 185.825ms
+12-05 10:13:41.431 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Background on Alloc for 186.137ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 186.044ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 186.218ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 186.189ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 186.465ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.432 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 186.465ms
+12-05 10:13:41.432 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.437 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 191.202ms
+12-05 10:13:41.437 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.440 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 194.156ms
+12-05 10:13:41.440 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.440 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 193.918ms
+12-05 10:13:41.440 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.440 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 193.915ms
+12-05 10:13:41.440 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.441 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 194.610ms
+12-05 10:13:41.441 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.441 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 193.434ms
+12-05 10:13:41.441 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.456 D/BitChord( 3250): mood-genre:FEmusic_moods_and_genres_category ok
+12-05 10:13:41.458 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.458 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.458 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.458 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.458 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.459 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.459 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.459 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.460 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.460 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.460 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.463 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.471 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 13.068ms
+12-05 10:13:41.471 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.471 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 13.060ms
+12-05 10:13:41.471 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.923ms
+12-05 10:13:41.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.978ms
+12-05 10:13:41.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.918ms
+12-05 10:13:41.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.473 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.276ms
+12-05 10:13:41.473 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.474 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.437ms
+12-05 10:13:41.474 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.474 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.411ms
+12-05 10:13:41.474 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.474 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.464ms
+12-05 10:13:41.474 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.474 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.479ms
+12-05 10:13:41.474 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.474 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Background for 14.510ms
+12-05 10:13:41.474 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.476 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.477 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.478 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.478 I/spool.music.dev( 3250): Waiting for a blocking GC Alloc
+12-05 10:13:41.541 I/spool.music.dev( 3250): Clamp target GC heap from 196MB to 192MB
+12-05 10:13:41.541 I/spool.music.dev( 3250): Alloc concurrent copying GC freed 394266(14MB) AllocSpace objects, 2(4920KB) LOS objects, 10% free, 172MB/192MB, paused 25us,18us total 63.955ms
+12-05 10:13:41.541 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 64.485ms
+12-05 10:13:41.541 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.542 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 64.631ms
+12-05 10:13:41.542 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.542 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 79.461ms
+12-05 10:13:41.543 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.543 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 66.126ms
+12-05 10:13:41.543 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.543 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 65.987ms
+12-05 10:13:41.543 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.549 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 72.093ms
+12-05 10:13:41.549 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.549 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 72.104ms
+12-05 10:13:41.549 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.549 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 72.065ms
+12-05 10:13:41.549 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.552 I/spool.music.dev( 3250): WaitForGcToComplete blocked Alloc on Alloc for 74.003ms
+12-05 10:13:41.552 I/spool.music.dev( 3250): Starting a blocking GC Alloc
+12-05 10:13:41.552 E/THREAD_STATE( 3250):   Thread[ExoPlayer:Playback,5,main]
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):   Thread[ExoPlayer:Playback,5,main]
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.OnboardingLanguageEmulatorTest.settle(OnboardingLanguageEmulatorTest.kt:49)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.OnboardingLanguageEmulatorTest.run(OnboardingLanguageEmulatorTest.kt:88)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.OnboardingLanguageEmulatorTest.languagePage(OnboardingLanguageEmulatorTest.kt:80)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.metrolist.innertubex.extraction.YtConfigParserImpl.extractVisitorData(YtConfigParserImpl.kt:194)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.metrolist.innertubex.extraction.YtConfigParserImpl.fetchConfigPage(YtConfigParserImpl.kt:104)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.metrolist.innertubex.extraction.YtConfigParserImpl.access$fetchConfigPage(YtConfigParserImpl.kt:20)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.metrolist.innertubex.extraction.YtConfigParserImpl$fetchConfigPage$1.invokeSuspend(Unknown Source:19)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.InnertubeParserKt.runs(InnertubeParser.kt:1806)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.InnertubeParserKt.access$runs(InnertubeParser.kt:1)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.InnertubeParser.parseTwoRowItem(InnertubeParser.kt:1650)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.InnertubeParser.carouselShelf(InnertubeParser.kt:289)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.InnertubeParser.parseHome(InnertubeParser.kt:206)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.YtMusicRepository$moodGenreShelves$3.invokeSuspend(YtMusicRepository.kt:299)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusicAnonymous$2.invokeSuspend(Innertube.kt:1449)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.552 E/THREAD_STATE( 3250):   Thread[OkHttp bitchord-listen-together.onrender.com,5,main]
+12-05 10:13:41.552 E/THREAD_STATE( 3250):   Thread[ExoPlayer:BackgroundExecutor,5,main]
+12-05 10:13:41.553 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.553 E/THREAD_STATE( 3250):     com.music.bitchord.data.innertube.Innertube$postMusic$response$1.invokeSuspend(Innertube.kt:1451)
+12-05 10:13:41.583 I/ActivityManager(  518): Process app.spool.music.dev (pid 3250) has died: fg  TOP 
+12-05 10:13:41.583 I/ImeTracker(  518): app.spool.music.dev:f8704c3a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-05 10:13:41.584 I/WindowManager(  518): WIN DEATH: Window{b7730de u0 app.spool.music.dev/com.music.bitchord.MainActivity}
+12-05 10:13:41.584 I/ImeTracker(  518): app.spool.music.dev:f8704c3a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-05 10:13:41.584 W/InputManager-JNI(  518): Input channel object 'b7730de app.spool.music.dev/com.music.bitchord.MainActivity (client)' was disposed without first being removed with the input manager!
+12-05 10:13:41.584 I/MediaSessionStack(  518): removeSession | record: app.spool.music.dev/androidx.media3.session.id.BitChordPlayback (userId=0)
+12-05 10:13:41.584 D/ConnectivityService(  518): releasing NetworkRequest [ REQUEST id=65, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 10:13:41.585 D/ConnectivityService(  518): releasing NetworkRequest [ REQUEST id=67, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 10141 RequestorPkg: app.spool.music.dev UnderlyingNetworks: Null] ] (release request)
+12-05 10:13:41.587 W/ActivityTaskManager(  518): Force removing ActivityRecord{6b1d2a9 u0 app.spool.music.dev/com.music.bitchord.MainActivity t12}: app died, no saved state
+12-05 10:13:41.589 W/ActivityManager(  518): Crash of app app.spool.music.dev running instrumentation ComponentInfo{app.spool.music.dev.test/androidx.test.runner.AndroidJUnitRunner}
+12-05 10:13:41.589 I/ActivityManager(  518): Force stopping app.spool.music.dev appid=10141 user=0: finished inst
+12-05 10:13:41.591 V/WindowManagerShell(  835): Transition requested: android.os.BinderProxy@7401a59 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=app
+12-05 10:13:41.653 V/WindowManager(  518): Sent Transition #15 createdAt=12-05 10:13:41.587 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=
