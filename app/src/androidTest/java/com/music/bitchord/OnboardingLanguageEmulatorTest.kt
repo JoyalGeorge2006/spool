@@ -67,7 +67,7 @@ class OnboardingLanguageEmulatorTest {
     private fun tap(x: Int, y: Int) { shellOut("input tap $x $y"); settle(1200) }
 
     private fun bounds(label: String): androidx.compose.ui.geometry.Rect? =
-        compose.onAllNodes(hasText(label) and hasClickAction(), useUnmergedTree = true)
+        compose.onAllNodes(hasText(label) and hasClickAction())
             .fetchSemanticsNodes().firstOrNull()?.boundsInWindow
 
     private fun report(label: String, screenH: Int) {
@@ -92,7 +92,7 @@ class OnboardingLanguageEmulatorTest {
         shot("01-name-page")
         compose.onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("Joyal")
         settle(800)
-        compose.onAllNodes(hasText("Next") and hasClickAction(), useUnmergedTree = true)[0].performClick()
+        compose.onAllNodes(hasText("Next") and hasClickAction())[0].performClick()
         assertTrue("language page shown", waitFor("What do you listen to?"))
         settle(1200)
         shot("02-language-top")
