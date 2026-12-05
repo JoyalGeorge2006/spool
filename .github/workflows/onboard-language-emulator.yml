@@ -94,7 +94,7 @@ jobs:
             adb shell pm clear app.spool.music.dev > /dev/null 2>&1; adb shell rm -rf /data/local/tmp/onb; sleep 2
             timeout -k 5 300 adb shell am instrument -w -r -e prefix $NAME -e class com.music.bitchord.OnboardingLanguageEmulatorTest "$RUNNER" > $P/instrument-$NAME.txt 2>&1
             echo "$NAME INSTRUMENT_STATUS=$?" >> $P/status.txt
-            mkdir -p $P/$NAME; timeout 60 adb pull /data/local/tmp/onb/. $P/$NAME/ > $P/$NAME/pull.txt 2>&1
+            mkdir -p $P/$NAME; timeout 60 adb pull /data/local/tmp/onb/. $P/$NAME/ > $P/$NAME/pull.txt 2>&1; timeout 60 adb pull /sdcard/Android/data/app.spool.music.dev/files/. $P/$NAME/ >> $P/$NAME/pull.txt 2>&1
           done
           cp $P/instrument-tall.txt $P/instrument.txt 2>/dev/null
           
