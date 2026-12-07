@@ -39,11 +39,22 @@ internal object UpdateDownloads {
         try {
             val size=if(info.deltas.isEmpty() || !c.applicationInfo.splitSourceDirs.isNullOrEmpty())info.sizeBytes else {
                 val base=File(c.applicationInfo.sourceDir)
-                val hash=SpoolDelta.sha256(base) { ensureActive() }
+                val hash=installedBaseHash(base) { ensureActive() }
                 info.deltas.singleOrNull { it.baseSize==base.length() && it.baseSha256.equals(hash,true) }?.size ?: info.sizeBytes
             }
             if(size!=null)_offer.value=info.version to size
         } finally { _offerChecking.value=false }
+    }
+    private class BaseHash(val path: String, val size: Long, val modified: Long, val sha: String)
+    @Volatile private var baseHashCache: BaseHash? = null
+    /** The installed APK's sha256, remembered while the file is unchanged (path, size, mtime), so the ~150 MB read happens once, not at every offer and start. */
+    private fun installedBaseHash(base: File, check: SpoolDelta.Checkpoint): String {
+        val size = base.length(); val modified = base.lastModified()
+        baseHashCache?.takeIf { it.path == base.path && it.size == size && it.modified == modified }?.let { return it.sha }
+        val sha = SpoolDelta.sha256(base, check)
+        // Only remember it if the file did not change while it was being read.
+        if (base.length() == size && base.lastModified() == modified) baseHashCache = BaseHash(base.path, size, modified, sha)
+        return sha
     }
     private fun manager(c: Context)=c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     internal fun snapshot()=current
@@ -142,7 +153,7 @@ internal object UpdateDownloads {
         if(!forceFull && update.deltas.isNotEmpty() && context.applicationInfo.splitSourceDirs.isNullOrEmpty()) {
             AppUpdateChecker.transferState(update,AppUpdateChecker.DownloadState.Preparing("Checking installed version"))
             val base=File(context.applicationInfo.sourceDir)
-            val hash=SpoolDelta.sha256(base) { if(generation!=acceptedGeneration)throw IOException("Update selection stopped") }
+            val hash=installedBaseHash(base) { if(generation!=acceptedGeneration)throw IOException("Update selection stopped") }
             delta=update.deltas.singleOrNull { it.baseSize==base.length() && it.baseSha256.equals(hash,true) }
         }
         val a=lock.withLock {

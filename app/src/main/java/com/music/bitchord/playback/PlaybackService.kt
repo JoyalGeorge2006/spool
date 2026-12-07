@@ -7461,41 +7461,46 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
-        WearBridge.attachStreams(null)
-        WearBridge.releaseSpeaker()
+        runCatching { WearBridge.attachStreams(null) }
+        runCatching { WearBridge.releaseSpeaker() }
         // Let go of the receiver's player but leave its session alone: a
         // service that idles out while casting is not the listener choosing to
         // stop, and the next one picks the session up where it was.
-        CastController.detach(castPlayback)
-        castPlayback.release()
-        closeAudioEffectSession()
-        bluetoothTracker.stop()
-        audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
-        partySync?.stop()
+        runCatching { CastController.detach(castPlayback) }
+        runCatching { castPlayback.release() }
+        runCatching { closeAudioEffectSession() }
+        runCatching { bluetoothTracker.stop() }
+        runCatching { audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback) }
+        runCatching { partySync?.stop() }
         partySync = null
-        player?.let {
-            saveQueueSnapshot(it)
-            savePlaybackState(it)
+        // Whatever else fails above or below, the player, session and scope are still released.
+        runCatching {
+            player?.let {
+                saveQueueSnapshot(it)
+                savePlaybackState(it)
+            }
         }
         // And to leave the widgets showing a play button. Nothing else reports a
         // swipe-away, so a widget left on the home screen would sit there with a
         // pause glyph on a service that no longer exists.
-        publishWidgetState(playing = false)
+        runCatching { publishWidgetState(playing = false) }
         lyricsTickerJob?.cancel()
         lyricsTickerJob = null
         serviceLyricsJob?.cancel()
         serviceLyricsJob = null
         serviceLyrics = null
-        cancelPrefetch()
-        trackAnalyzer.release()
+        runCatching { cancelPrefetch() }
+        runCatching { trackAnalyzer.release() }
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never
         // fires STATE_ENDED, and the tracker's own scope outlives this service,
         // so the ping still goes out after the service scope is cancelled.
-        PlaybackTracker.onPlaybackFinished(
-            player?.currentPosition?.div(1000) ?: lastPositionSeconds,
-        )
+        runCatching {
+            PlaybackTracker.onPlaybackFinished(
+                player?.currentPosition?.div(1000) ?: lastPositionSeconds,
+            )
+        }
         // Also the last chance to close out the track that was playing — a
         // swipe-away or stop never fires STATE_ENDED, so the session would
         // otherwise end with an un-scrobbled song. This must not ride on the
@@ -7517,11 +7522,11 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
-        scrobbleManager?.destroy()
+        runCatching { scrobbleManager?.destroy() }
         scrobbleManager = null
         // Last chance to get the current track's minutes onto disk: the scope is
         // cancelled a few lines down and the sampler goes with it.
-        ListeningRecorder.onStopped()
+        runCatching { ListeningRecorder.onStopped() }
         // Discord, on the same terms as the ListenBrainz submit above: the
         // service scope is cancelled a few lines down, and a presence left up
         // would advertise a track that stopped when the process did — until
@@ -7539,18 +7544,18 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.cancel()
         QueueShuffle.isCrossfadeTransitioning = null
-        crossfade?.release()
+        runCatching { crossfade?.release() }
         crossfade = null
-        mediaSession?.release()
+        runCatching { mediaSession?.release() }
         mediaSession = null
-        player?.removeListener(playbackListener)
-        player?.removeAnalyticsListener(formatListener)
-        player?.release()
+        runCatching { player?.removeListener(playbackListener) }
+        runCatching { player?.removeAnalyticsListener(formatListener) }
+        runCatching { player?.release() }
         player = null
         // Released too, and not conditionally: mid-crossfade it is holding a
         // decoder and an open audio track of its own, and the service going away
         // is not a reason to leave either behind.
-        spare?.release()
+        runCatching { spare?.release() }
         spare = null
         AudioOutputStatus.reset()
         NerdStats.forgetLastSession()
