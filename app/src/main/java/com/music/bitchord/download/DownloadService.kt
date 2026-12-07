@@ -156,6 +156,16 @@ class DownloadService : Service() {
         stopSelf()
     }
 
+    /**
+     * Android 15+ caps a dataSync foreground service at about six hours a day
+     * and then calls this. A service that does not stop within seconds is
+     * killed with a crash, so stop cleanly: the queue is cleared by
+     * [Downloads.onStopped] and the listener can start the rest again.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        shutdown(stopWork = true)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         Downloads.onStopped()
