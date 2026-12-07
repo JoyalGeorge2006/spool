@@ -730,7 +730,18 @@ class PlaybackService : MediaLibraryService() {
      */
     private var discordPresenceUp = false
 
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    /**
+     * With no handler, an exception escaping any of this service's coroutines
+     * goes to the thread's default handler and kills the whole app, music
+     * included. A failed housekeeping coroutine is logged and dropped instead;
+     * the SupervisorJob keeps its siblings and the player running.
+     */
+    private val scope = CoroutineScope(
+        Dispatchers.Main + SupervisorJob() +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, failure ->
+                TrackLog.w("BitChord", "service coroutine failed: ${failure.message}", failure)
+            },
+    )
 
     /** Canonical context owner for the active local bounded album/playlist. */
     private val boundedContextRegistry = ContextRegistry { snapshot ->
@@ -1236,7 +1247,8 @@ class PlaybackService : MediaLibraryService() {
                 // watchtime the 30-second sampler happened to have reported and
                 // is never marked finished — so the one play most likely to be
                 // a full, deliberate listen is the one recorded as abandoned.
-                PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
+                // Bookkeeping only: a failure here must never reach the player callback.
+                runCatching { PlaybackTracker.onPlaybackFinished(lastPositionSeconds) }
                 lastPositionSeconds = 0
                 // The last track finished with nothing after it, so no
                 // transition will ever close it out. Scrobble it now.
@@ -1245,7 +1257,7 @@ class PlaybackService : MediaLibraryService() {
                     val lastStart = listenBrainzStartMs
                     val lastDuration = listenBrainzDurationMs
                         ?: exoPlayer.duration.takeIf { it > 0 }
-                    submitListenBrainzFinished(lastSong, lastStart, lastDuration)
+                    runCatching { submitListenBrainzFinished(lastSong, lastStart, lastDuration) }
                 }
                 listenBrainzSong = null
                 listenBrainzStartMs = 0L
@@ -1310,7 +1322,7 @@ class PlaybackService : MediaLibraryService() {
             activeLoudness().nextMediaId = nextMediaIdOf(exoPlayer)
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 speakers.onLocalQueueChanged()
-                saveQueueSnapshot(exoPlayer)
+                runCatching { saveQueueSnapshot(exoPlayer) }
                 refreshCustomLayouts()
                 // Queue edits can remove AutoPlay's whole tail while leaving
                 // its old seed memoized. Detect that state at its source and
