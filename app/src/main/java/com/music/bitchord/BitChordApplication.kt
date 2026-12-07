@@ -137,7 +137,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // first would restore it into the value about to be wiped.
             restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
+            CoroutineScope(Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
         com.music.bitchord.ui.SpoolMotionPolicy.install(this)

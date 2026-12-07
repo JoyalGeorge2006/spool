@@ -201,7 +201,7 @@ object InnerTubeXResolver {
         logger = logger,
     )
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
 
     /** What each minted URL was, so its fetch can be dressed and its refusal attributed. */
     private val minted = ConcurrentHashMap<String, Extracted>()

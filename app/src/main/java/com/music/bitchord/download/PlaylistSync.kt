@@ -85,7 +85,7 @@ object PlaylistSync {
      * that reason: a switch that defaults to off should cost a launch nothing.
      */
     fun init(app: Application) {
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default + com.music.bitchord.data.LoggedCoroutineFailures).launch {
             var wasOn: Boolean? = null
             AppSettings.syncDownloadedPlaylists
                 .combine(AppSettings.wifiOnlyDownloads) { on, wifiOnly -> on to wifiOnly }

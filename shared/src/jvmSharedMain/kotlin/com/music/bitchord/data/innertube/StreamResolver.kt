@@ -422,7 +422,7 @@ object StreamResolver {
 
     private val inFlight = ConcurrentHashMap<String, Deferred<Stream>>()
 
-    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
 
     private suspend fun resolveUncached(videoId: String): Stream {
         val resolveStart = MonotonicClock.nowMs()

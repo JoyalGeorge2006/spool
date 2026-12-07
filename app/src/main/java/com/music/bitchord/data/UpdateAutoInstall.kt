@@ -10,7 +10,7 @@ import kotlinx.coroutines.*
 
 /** A download tap authorizes one verified install handoff, never a silent install. */
 internal object UpdateAutoInstall : Application.ActivityLifecycleCallbacks {
-    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
     private var application: Application?=null
     @Volatile private var resumed=WeakReference<Activity>(null)
     @Volatile private var permissionToken: String?=null

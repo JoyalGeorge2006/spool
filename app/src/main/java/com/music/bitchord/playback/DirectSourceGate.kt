@@ -183,7 +183,7 @@ object DirectSourceGate {
         }
     }
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + com.music.bitchord.data.LoggedCoroutineFailures)
 
     private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long)
 

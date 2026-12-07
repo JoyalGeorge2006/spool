@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** One durable owner. Long hashing/copying is never inside the state lock. */
 internal object UpdateDownloads {
-    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
     private val lock=Mutex()
     private val processing=Mutex()
     private var monitor: Job?=null

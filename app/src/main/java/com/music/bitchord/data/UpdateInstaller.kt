@@ -28,7 +28,7 @@ internal object UpdateInstaller {
     @Volatile internal var testBackend: TestBackend?=null
     internal val backendForTests get()=if(com.music.bitchord.BuildConfig.DEBUG)testBackend else null
     private val mutex=Mutex()
-    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
     private var foreground=WeakReference<Activity>(null)
     @Volatile private var committedOperation:Pair<String,Long>?=null
     @Volatile private var pendingConfirmation: Pair<String,Intent>?=null

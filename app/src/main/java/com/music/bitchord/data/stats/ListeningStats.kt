@@ -85,7 +85,7 @@ object ListeningStats {
      * them so a flush and a month rollover cannot be halfway into the same file
      * at once.
      */
-    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
     private val writeLock = Mutex()
     @Volatile private var storageGeneration = 0L
     // Snapshots are registered before a coroutine is scheduled, so a restore
