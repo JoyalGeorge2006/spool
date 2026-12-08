@@ -506,7 +506,12 @@ object ListenTogether {
                         metered = runCatching { AppSettings.meteredConnection.value }.getOrNull(),
                     )
                 ) {
-                    refreshServerHealth(showChecking = false)
+                    // A failed probe must not stop the monitor for good.
+                    try {
+                        refreshServerHealth(showChecking = false)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) { }
                 }
             }
         }

@@ -230,8 +230,15 @@ class PartySync(
                 // but no connection, and would sit silently out of step; this is
                 // what puts it back. Idempotent — it returns immediately when a
                 // socket is already up, or when there is no party.
-                if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
-                reconcile()
+                // One failed tick must not end party sync for the rest of the session.
+                try {
+                    if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
+                    reconcile()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.w("PartySync", "sync tick failed: ${failure.message}", failure)
+                }
             }
         }
     }

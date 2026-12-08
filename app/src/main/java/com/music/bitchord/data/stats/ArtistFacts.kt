@@ -114,7 +114,8 @@ object ArtistFacts {
         scope.launch {
             while (true) {
                 delay(SAVE_INTERVAL_MS)
-                save()
+                // A failed write (disk full, file busy) is retried next interval, not the end of saving.
+                runCatching { save() }
             }
         }
     }
