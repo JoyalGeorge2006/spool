@@ -138,6 +138,14 @@ class DownloadStoreTest {
         assertEquals("xyz789.m4a", DownloadStore.fileNameFor(song("", "", "xyz789"), "m4a"))
     }
 
+    @Test
+    fun candidateNamesCoverEverySavedEnding() {
+        val names = DownloadStore.candidateNames(song("Kesariya", "Arijit Singh"))
+        assertEquals(DownloadStore.SAVED_EXTENSIONS.size, names.size)
+        assertTrue("Arijit Singh - Kesariya.mp3" in names)
+        assertTrue("Arijit Singh - Kesariya.m4a" in names)
+    }
+
     // ---- What quality is kept ----------------------------------------------
 
     /**

@@ -98,6 +98,13 @@ object DownloadStore {
         return "${stem.take(MAX_STEM_CHARS).trimEnd()}.$extension"
     }
 
+    /** File endings this app has ever saved a song under, most common first. */
+    val SAVED_EXTENSIONS = listOf("m4a", "mp3", "opus", "webm", "flac", "wav")
+
+    /** Every name a download of [song] could have been saved under. */
+    fun candidateNames(song: Song): List<String> =
+        SAVED_EXTENSIONS.map { fileNameFor(song, it) }
+
     /**
      * Everything a FAT32 volume, the media store or a shell would each object
      * to for its own reasons, plus the whitespace that survives them.

@@ -384,6 +384,43 @@ object Downloads {
         null
     }
 
+    /** What [repairLinks] found, for a one-line message. */
+    data class RepairResult(val relinked: Int, val alreadyLinked: Int, val notFound: Int)
+
+    /**
+     * Re-links downloads the app lost track of.
+     *
+     * A record can be lost (cleared app data, a restored phone) while the file
+     * stays in Music. For each of [songs], if there is no working record, look for
+     * a file under the name a download would have been given and, when one is
+     * there, record it again. Nothing is downloaded, moved or deleted, and a song
+     * whose record still works is left alone. Touches storage: off the main thread.
+     */
+    suspend fun repairLinks(context: Context, songs: List<Song>): RepairResult =
+        withContext(Dispatchers.IO) {
+            var relinked = 0
+            var already = 0
+            var missing = 0
+            for (song in songs.distinctBy { it.videoId }) {
+                val recorded = _saved.value[song.videoId]
+                if (recorded != null && DownloadStore.existsOrUnsure(context, recorded.toUri())) {
+                    already++
+                    continue
+                }
+                val found = DownloadStore.candidateNames(song).firstNotNullOfOrNull { name ->
+                    DownloadStore.existing(context, name)?.takeIf { DownloadStore.exists(context, it) }
+                }
+                if (found == null) {
+                    missing++
+                } else {
+                    synchronized(recordLock) { remember(song, song, found) }
+                    relinked++
+                }
+            }
+            Log.d(TAG, "repair: relinked=$relinked already=$already notFound=$missing")
+            RepairResult(relinked, already, missing)
+        }
+
     /**
      * True when [uriString] names a `file://` path that is not there.
      *
