@@ -392,7 +392,7 @@ object TopPicks {
                 withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
                     ?: pick.copy(images = emptyList())
             }
-        } }.awaitAll()
+        } }.awaitAll().let(::distinctCovers)
     }
 
     /**
@@ -415,9 +415,11 @@ object TopPicks {
     /** The queue a card starts. Never called for [TopPickKind.LATEST_RELEASE], which opens a page. */
     suspend fun queue(pick: TopPick): Result<List<Song>> {
         if (pick.isPreparedStation && pick.preparedSongs.isNotEmpty()) {
-            // Random Daily is reshuffled on every tap, from the songs its cover shows.
+            // Random Daily, the moods, Fresh and Replay Daily start on a different
+            // song every tap: the same songs, reshuffled. Daily keeps its one
+            // set per day and the stations are already endless radio.
             return Result.success(
-                if (pick.kind == TopPickKind.RANDOM_DAILY) pick.preparedSongs.shuffled() else pick.preparedSongs,
+                if (pick.kind.shufflesOnTap) pick.preparedSongs.shuffled() else pick.preparedSongs,
             )
         }
         if (pick.kind == TopPickKind.MOOD) return moodQueue(pick)

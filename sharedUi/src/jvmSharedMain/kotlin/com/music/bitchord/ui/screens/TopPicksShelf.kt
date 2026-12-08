@@ -298,10 +298,10 @@ internal fun cardText(pick: TopPick, listenerName: String?): CardText {
             title = stringResource(Res.string.top_pick_discovery_station),
             subtitle = "",
         )
-        TopPickKind.DAILY -> CardText(eyebrow = "", title = "Daily", subtitle = "Same all day")
-        TopPickKind.RANDOM_DAILY -> CardText(eyebrow = "", title = "Random Daily", subtitle = "Shuffled each tap")
-        TopPickKind.FRESH -> CardText(eyebrow = "", title = "Fresh", subtitle = "Never heard before")
-        TopPickKind.REPLAY_DAILY -> CardText(eyebrow = "", title = "Replay Daily", subtitle = "Your most replayed")
+        TopPickKind.DAILY -> CardText(eyebrow = "", title = "Daily", subtitle = pick.subtitle.ifBlank { "Same all day" })
+        TopPickKind.RANDOM_DAILY -> CardText(eyebrow = "", title = "Random Daily", subtitle = "New mix each tap")
+        TopPickKind.FRESH -> CardText(eyebrow = "", title = "Fresh", subtitle = pick.subtitle.ifBlank { "Never heard before" })
+        TopPickKind.REPLAY_DAILY -> CardText(eyebrow = "", title = "Replay Daily", subtitle = pick.subtitle.ifBlank { "Your most replayed" })
     }
 }
 

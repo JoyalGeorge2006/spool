@@ -64,8 +64,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -251,6 +260,8 @@ fun HomeScreen(
                             onRefresh = onRefresh,
                             onClick = onTopPickClick,
                             onLongPress = onTopPickLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
                         )
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton()
@@ -664,16 +675,22 @@ private fun MadeForTonight(
     onRefresh: () -> Unit,
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
+    currentSong: Song? = null,
+    isPlaying: Boolean = false,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         V6SectionHeader(
             title = stringResource(Res.string.home_made_for_tonight),
             actionLabel = stringResource(Res.string.home_refresh),
             onAction = onRefresh,
+            actionIcon = Icons.Rounded.Refresh,
         )
         // Speed dial: nine tiles in a 3x3 grid, all in view, no paging.
         val pins by com.music.bitchord.data.DialPins.keys.collectAsStateWithLifecycle()
         val dials = picks.take(9)
+        // The mix last started from this grid is the one shown as playing,
+        // for as long as something is playing.
+        val playingKey = if (currentSong != null) LastMixTap.key else null
         Column(
             Modifier.padding(horizontal = PAGE_GUTTER),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -685,7 +702,12 @@ private fun MadeForTonight(
                             pick = pick,
                             listenerName = listenerName,
                             pinned = dialPinKey(pick) in pins,
-                            onClick = onClick,
+                            nowPlaying = dialPinKey(pick) == playingKey,
+                            soundOn = isPlaying,
+                            onClick = { tapped, title ->
+                                LastMixTap.key = dialPinKey(tapped)
+                                onClick(tapped, title)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -696,90 +718,154 @@ private fun MadeForTonight(
     }
 }
 
+/** Which Speed dial tile was tapped last, so Home can mark it as the one playing. */
+private object LastMixTap {
+    var key by mutableStateOf<String?>(null)
+}
+
 private fun dialPinKey(pick: TopPick): String =
     pick.mood?.let { "MOOD:${it.name}" } ?: pick.kind.name
 
-/** One Speed dial tile: square art, the name, one quiet line. Long-press pins it. */
+/**
+ * One Speed dial tile: square cover with the name and one quiet line drawn on
+ * it over a dark fade, a small badge for what kind of mix it is, and, while it
+ * is the mix playing, a white outline and an equalizer mark. Long-press pins it.
+ */
 @Composable
 private fun SpeedDialTile(
     pick: TopPick,
     listenerName: String?,
     pinned: Boolean,
+    nowPlaying: Boolean,
+    soundOn: Boolean,
     onClick: (TopPick, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val text = cardText(pick, listenerName)
     var menuOpen by remember { mutableStateOf(false) }
-    // The whole tile (art + title + subtitle) is the tap and long-press target.
-    Column(
-        modifier.longPressMenuClickable(
-            onClick = { onClick(pick, text.title) },
-            onLongClick = { menuOpen = true },
-        ),
+    val badge = when (pick.kind) {
+        TopPickKind.DAILY -> Icons.Rounded.WbSunny
+        TopPickKind.FRESH, TopPickKind.DISCOVERY_STATION -> Icons.Rounded.AutoAwesome
+        TopPickKind.REPLAY_DAILY -> Icons.Rounded.Replay
+        TopPickKind.RANDOM_DAILY -> Icons.Rounded.Shuffle
+        else -> null
+    }
+    val shape = RoundedCornerShape(14.dp)
+    // The whole tile is the tap and long-press target.
+    Box(
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .longPressMenuClickable(
+                onClick = { onClick(pick, text.title) },
+                onLongClick = { menuOpen = true },
+            ),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            when {
-                pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
-                    pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                    DialCollageArt(pick.images, Modifier.fillMaxSize(), question = pick.kind == TopPickKind.RANDOM_DAILY)
-                pick.mood != null && pick.images.isEmpty() ->
-                    StationQueueArt(emptyList(), Modifier.fillMaxSize())
-                pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
-                    StationQueueArt(pick.images, Modifier.fillMaxSize())
-                pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
-                    ArtistCollageArt(pick.images, Modifier.fillMaxSize())
-                else ->
-                    AsyncImage(
-                        model = pick.images.firstOrNull().artworkAt(CARD_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-            }
-            if (pinned) {
-                Text(
-                    text = "\u2605",
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+        when {
+            pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
+                pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
+                DialCollageArt(pick.images, Modifier.fillMaxSize())
+            pick.mood != null && pick.images.isEmpty() ->
+                StationQueueArt(emptyList(), Modifier.fillMaxSize())
+            pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
+                StationQueueArt(pick.images, Modifier.fillMaxSize())
+            pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
+                ArtistCollageArt(pick.images, Modifier.fillMaxSize())
+            else ->
+                AsyncImage(
+                    model = pick.images.firstOrNull().artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(if (pinned) "Unpin from Speed dial" else "Pin to Speed dial") },
-                    onClick = {
-                        menuOpen = false
-                        com.music.bitchord.data.DialPins.toggle(dialPinKey(pick))
-                    },
+        }
+        // The dark fade the text sits on. Strong at the bottom so white type
+        // stays readable on a bright cover.
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.9f)),
+                    ),
+                )
+                .padding(start = 6.dp, end = 6.dp, top = 28.dp, bottom = 7.dp),
+        ) {
+            Text(
+                text = text.title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (text.subtitle.isNotBlank()) {
+                Text(
+                    text = text.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        Text(
-            text = text.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        Text(
-            text = text.subtitle.ifBlank { " " },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (badge != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = badge, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+            }
+        }
+        if (pinned) {
+            Text(
+                text = "\u2605",
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        if (nowPlaying) {
+            if (soundOn) {
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Box(Modifier.matchParentSize().border(2.dp, Color.White, shape))
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(if (pinned) "Unpin from Speed dial" else "Pin to Speed dial") },
+                onClick = {
+                    menuOpen = false
+                    com.music.bitchord.data.DialPins.toggle(dialPinKey(pick))
+                },
+            )
+        }
     }
 }
 

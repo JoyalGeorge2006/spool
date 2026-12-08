@@ -59,3 +59,64 @@ class StationArtworkTest {
         assertEquals(p.watch, restored.watch)
     }
 }
+
+class SpeedDialCoversTest {
+    private fun song(id: String, artist: String, art: String?) = Song(id, "Song $id", artist, art)
+    private fun dial(kind: TopPickKind, songs: List<Song>, n: Int) =
+        TopPick(kind, images = songs.mapNotNull { it.thumbnailUrl }.take(n), preparedSongs = songs)
+
+    @Test fun eachTileTakesCoversNoEarlierTileHas() {
+        val shared = (1..8).map { song("s$it", "A$it", "https://art/$it") }
+        val a = dial(TopPickKind.DAILY, shared, 4)
+        val b = dial(TopPickKind.FRESH, shared, 4)
+        val out = distinctCovers(listOf(a, b))
+        assertEquals(4, out[0].images.size)
+        assertEquals(4, out[1].images.size)
+        assertTrue(out[0].images.intersect(out[1].images.toSet()).isEmpty())
+    }
+
+    @Test fun aTileWithNothingUnusedLeftKeepsItsCoverCount() {
+        val few = (1..4).map { song("s$it", "A", "https://art/$it") }
+        val out = distinctCovers(listOf(dial(TopPickKind.DAILY, few, 4), dial(TopPickKind.REPLAY_DAILY, few, 4)))
+        assertEquals(4, out[1].images.size)
+    }
+
+    @Test fun picksWithoutPreparedSongsAreUntouched() {
+        val p = TopPick(TopPickKind.FEATURED_ARTIST, images = listOf("https://artist"))
+        assertSame(p, distinctCovers(listOf(p)).single())
+    }
+
+    @Test fun artistLineNamesTwoAndCountsTheRest() {
+        val songs = listOf("A", "B", "C", "D", "A").mapIndexed { i, n -> song("$i", n, null) }
+        assertEquals("A, B +2", artistLine(songs))
+        assertEquals("A", artistLine(listOf(song("1", "A", null), song("2", "A", null))))
+        assertEquals("", artistLine(listOf(song("1", " ", null))))
+    }
+
+    @Test fun onlyDailyFreshAndReplayGetArtistLines() {
+        val songs = (1..6).map { song("s$it", "Artist $it", "https://art/$it") }
+        val out = distinctCovers(
+            listOf(
+                dial(TopPickKind.DAILY, songs, 4),
+                dial(TopPickKind.RANDOM_DAILY, songs, 4),
+            ),
+        )
+        assertTrue(out[0].subtitle.startsWith("Artist 1"))
+        assertEquals("", out[1].subtitle)
+    }
+
+    @Test fun moodsFreshAndReplayShuffleOnTapButDailyAndStationsDoNot() = kotlinx.coroutines.runBlocking {
+        val songs = (1..40).map { song("s$it", "A", "https://art/$it") }
+        for (kind in listOf(TopPickKind.MOOD, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY)) {
+            val p = TopPick(kind, preparedSongs = songs, images = listOf("https://art/1"))
+            val q = TopPicks.queue(p).getOrThrow()
+            assertEquals(songs.map { it.videoId }.toSet(), q.map { it.videoId }.toSet())
+            assertTrue(kind.shufflesOnTap)
+        }
+        for (kind in listOf(TopPickKind.DAILY, TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION)) {
+            assertFalse(kind.shufflesOnTap)
+        }
+        val daily = TopPick(TopPickKind.DAILY, preparedSongs = songs, images = listOf("https://art/1"))
+        assertEquals(songs, TopPicks.queue(daily).getOrThrow())
+    }
+}

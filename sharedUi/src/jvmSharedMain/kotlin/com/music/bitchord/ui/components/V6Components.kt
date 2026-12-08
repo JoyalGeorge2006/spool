@@ -74,6 +74,8 @@ fun V6SectionHeader(
     subtitle: String = "",
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** When set, the action is drawn as a small flat chip with this icon instead of plain text. */
+    actionIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     Row(
         modifier = modifier
@@ -100,7 +102,30 @@ fun V6SectionHeader(
                 )
             }
         }
-        if (actionLabel != null && onAction != null) {
+        if (actionLabel != null && onAction != null && actionIcon != null) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = actionIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        } else if (actionLabel != null && onAction != null) {
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.bodyLarge,
