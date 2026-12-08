@@ -770,7 +770,16 @@ class CrossfadeController(
         tickerJob?.cancel()
         tickerJob = scope.launch {
             while (isActive) {
-                tick()
+                // One bad tick must not end the loop: the ticker is what drives
+                // every blend, gapless hold and sleep fade, and nothing restarts it.
+                try {
+                    tick()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w(TAG, "crossfade tick failed in $phase: ${failure.message}", failure)
+                    try { bail() } catch (_: Exception) { }
+                }
                 delay(
                     when (phase) {
                         Phase.IDLE -> IDLE_STEP_MS
