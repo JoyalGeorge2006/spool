@@ -255,7 +255,12 @@ object WatchInstaller {
         }
         stopPairing()
         _pairing.value = WatchPairingState.Searching
-        val manager = app.getSystemService(NsdManager::class.java) ?: return
+        val manager = app.getSystemService(NsdManager::class.java)
+        if (manager == null) {
+            // Left on "Searching" this would spin forever with nothing looking.
+            _pairing.value = WatchPairingState.Failed("no network discovery on this phone")
+            return
+        }
         nsd = manager
         discover(manager, PAIRING_SERVICE) { host, port ->
             pairingHost = host
@@ -350,21 +355,42 @@ object WatchInstaller {
         return text.toString()
     }
 
+    /**
+     * The pairing and connect lookups run side by side, and NsdManager (before
+     * Android 14) refuses a second resolve while one is in flight with
+     * FAILURE_ALREADY_ACTIVE. Dropped silently, that left the watch never
+     * found, so it is asked again a moment later.
+     */
+    private fun resolveWithRetry(
+        manager: NsdManager,
+        info: NsdServiceInfo,
+        onFound: (String, Int) -> Unit,
+        attemptsLeft: Int,
+    ) {
+        val listener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) {
+                if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && attemptsLeft > 0) {
+                    scope.launch {
+                        delay(400)
+                        if (nsd === manager) resolveWithRetry(manager, info, onFound, attemptsLeft - 1)
+                    }
+                }
+            }
+
+            override fun onServiceResolved(resolved: NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                val host = resolved.host?.hostAddress ?: return
+                onFound(host, resolved.port)
+            }
+        }
+        @Suppress("DEPRECATION")
+        runCatching { manager.resolveService(info, listener) }
+    }
+
     private fun discover(manager: NsdManager, type: String, onFound: (String, Int) -> Unit) {
         val listener = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
-                @Suppress("DEPRECATION")
-                manager.resolveService(
-                    info,
-                    object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            @Suppress("DEPRECATION")
-                            val host = info.host?.hostAddress ?: return
-                            onFound(host, info.port)
-                        }
-                    },
-                )
+                resolveWithRetry(manager, info, onFound, attemptsLeft = 5)
             }
 
             override fun onServiceLost(info: NsdServiceInfo) = Unit
