@@ -89,6 +89,29 @@ object LocalPlaylistStore {
         persist(updated)
     }
 
+    /** The saved playlists as one JSON text, for a backup. Null when there are none. */
+    fun exportJson(): String? {
+        if (!this::prefs.isInitialized) return null
+        return prefs.getString(KEY_PLAYLISTS, null)?.takeIf { it.isNotBlank() && it != "[]" }
+    }
+
+    /** True when [raw] is a playlists text this store can read back. */
+    fun isReadable(raw: String): Boolean = runCatching {
+        val array = JSONArray(raw)
+        for (i in 0 until array.length()) {
+            val obj = array.getJSONObject(i)
+            obj.getString("id"); obj.getString("title"); obj.getJSONArray("songs")
+        }
+        true
+    }.getOrDefault(false)
+
+    /** Replaces the saved playlists with [raw] from a backup. Check [isReadable] first. */
+    fun importJson(raw: String) {
+        if (!this::prefs.isInitialized) return
+        prefs.edit().putString(KEY_PLAYLISTS, raw).commit()
+        load()
+    }
+
     fun getPlaylist(id: String): LocalPlaylist? {
         val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
         return _playlists.value.firstOrNull { it.id == cleanId || it.id == id || it.browseId == id }

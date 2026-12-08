@@ -5,6 +5,7 @@ import android.net.Uri
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -75,6 +76,7 @@ object Backup {
                     PrefValue.of(value)?.let { key to it }
                 }.toMap(),
                 listening = buckets,
+                playlists = LocalPlaylistStore.exportJson(),
             )
             val text = json.encodeToString(BackupFile.serializer(), file)
             context.contentResolver.openOutputStream(target, "wt")
@@ -102,6 +104,7 @@ object Backup {
             require(file.app == APP_TAG) { "That backup is from another app" }
             require(file.version in 1..SCHEMA_VERSION) { "Unsupported backup version" }
             validateListening(file.listening)
+            file.playlists?.let { require(LocalPlaylistStore.isReadable(it)) { "The playlists in that backup can't be read" } }
             val incoming = AppSettings.checkedImportPrefs(file.settings.mapValues { (key, value) ->
                 requireNotNull(value.decoded()) { "Invalid value for setting $key" }
             })
@@ -113,6 +116,8 @@ object Backup {
             // Shares AppSettings' preference file, so it has already been
             // overwritten by the line above — it just doesn't know yet.
             SearchHistory.reload()
+            // An older backup has no playlists: leave the ones on this phone alone.
+            file.playlists?.let { LocalPlaylistStore.importJson(it) }
             Summary(
                 months = file.listening.size,
                 settings = incoming.size,
@@ -185,6 +190,8 @@ object Backup {
         val exportedAt: String = "",
         val settings: Map<String, PrefValue>,
         val listening: List<StoredBucket>,
+        /** Saved (imported) playlists as the store's own JSON text. Absent in older backups. */
+        val playlists: String? = null,
     )
 
     /** One preference, with the type it has to be restored as. */
