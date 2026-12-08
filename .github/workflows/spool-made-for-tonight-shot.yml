@@ -45,15 +45,19 @@ jobs:
         cat > /tmp/run-shot.sh <<'RUNSHOT'
         #!/bin/bash
         mkdir -p emulator-screens emulator-diagnostics
-        adb shell settings put global window_animation_scale 0
-        adb shell settings put global transition_animation_scale 0
-        adb shell settings put global animator_duration_scale 0
-        ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
+        T="timeout -k 5 60"
+        $T adb shell settings put global window_animation_scale 0
+        $T adb shell settings put global transition_animation_scale 0
+        $T adb shell settings put global animator_duration_scale 0
+        ( adb logcat -v time > emulator-diagnostics/logcat-full.txt 2>&1 & )
+        timeout -k 20 1800 ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
           -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MadeForTonightShotTest \
           -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --console=plain
         echo "$?" > emulator-diagnostics/test-exit.txt
-        adb pull /sdcard/Android/data/app.spool.music.dev/files/. emulator-screens/ > emulator-diagnostics/pull.txt 2>&1
-        adb logcat -d | grep -E "SHOT-SAVED|MFT-|FATAL EXCEPTION|AndroidRuntime" | tail -100 > emulator-diagnostics/logcat-hits.txt
+        $T adb devices -l > emulator-diagnostics/devices.txt 2>&1
+        $T adb pull /sdcard/Android/data/app.spool.music.dev/files/. emulator-screens/ > emulator-diagnostics/pull.txt 2>&1
+        grep -E "SHOT-SAVED|MFT-|FATAL EXCEPTION|AndroidRuntime|Process: |am_crash|am_anr|ANR in|lowmemorykiller|has died" emulator-diagnostics/logcat-full.txt | cut -c1-300 | tail -150 > emulator-diagnostics/logcat-hits.txt
+        pkill -f "adb logcat" || true
         exit 0
         RUNSHOT
         chmod +x /tmp/run-shot.sh
@@ -63,6 +67,10 @@ jobs:
         api-level: 34
         arch: x86_64
         profile: pixel_6
+        ram-size: 4096M
+        heap-size: 576M
+        cores: 3
+        disable-animations: true
         script: bash /tmp/run-shot.sh
     - name: Upload screenshots
       if: always()
