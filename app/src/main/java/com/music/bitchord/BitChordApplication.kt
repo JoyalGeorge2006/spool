@@ -57,6 +57,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // First, so a crash anywhere below is written down and counted.
+        com.music.bitchord.diagnostics.CrashLog.init(this)
         com.music.bitchord.data.UpdateDownloads.initialize(this)
         // Old icon aliases still launch after upgrade and already carry spool's
         // single logo. Normalize them only after enabling the default entry.

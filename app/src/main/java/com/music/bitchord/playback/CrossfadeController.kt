@@ -871,7 +871,8 @@ class CrossfadeController(
         if (easing != null && phase == Phase.IDLE) driveEase()
 
         when (phase) {
-            Phase.IDLE -> considerAutoTransition()
+            // Safe mode (three crashes in a row) starts no new blends.
+            Phase.IDLE -> if (!com.music.bitchord.diagnostics.CrashLog.isSafeMode) considerAutoTransition()
             Phase.ARMING -> driveArming()
             Phase.FADING -> driveFade()
             Phase.SLEEP_FADE -> driveSleepFade()

@@ -34,6 +34,14 @@ object AndroidStreamHooks {
                     else -> Log.e(tag, message, error)
                 }
             }
+        } else {
+            // A release build keeps warnings and errors in a small file as well,
+            // so a crash or a stop that cannot be reproduced leaves something to read.
+            TrackLog.echo = { level, tag, message, error ->
+                if (level == 'W' || level == 'E') {
+                    com.music.bitchord.diagnostics.CrashLog.note(level, tag, message, error)
+                }
+            }
         }
         TrackLog.sourcesLine = {
             "sources: substitution=${SourceResolver.canSubstituteForYouTube()} " +
