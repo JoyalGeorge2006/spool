@@ -204,6 +204,27 @@ object DownloadStore {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
     }.getOrDefault(false)
 
+    /**
+     * Like [exists], but only says no when the file is really gone.
+     *
+     * [exists] reads any failure as "missing", which is right for a menu but
+     * wrong for pruning: a provider that is briefly busy, a permission that
+     * flickers or a storage volume that is slow to mount throws, and the
+     * listing then forgot downloads whose files were fine. For those the
+     * answer is "unsure", and a record is kept until the file is seen missing.
+     */
+    fun existsOrUnsure(context: Context, uri: Uri): Boolean {
+        if (uri.scheme == "file") return exists(context, uri)
+        return try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
+        } catch (e: java.io.FileNotFoundException) {
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "could not check $uri, keeping it: ${e.message}")
+            true
+        }
+    }
+
     fun delete(context: Context, uri: Uri): Boolean = runCatching {
         if (uri.scheme == "file") {
             uri.path?.let { path ->
