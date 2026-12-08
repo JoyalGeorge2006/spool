@@ -6270,7 +6270,14 @@ class PlaybackService : MediaLibraryService() {
     private fun watchDirectWindow() {
         scope.launch {
             while (isActive) {
-                driveDirectWindow()
+                // One failed tick must not end the loop: nothing restarts it.
+                try {
+                    driveDirectWindow()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    TrackLog.w("BitChord", "direct window tick failed: ${failure.message}", failure)
+                }
                 delay(DIRECT_WINDOW_STEP_MS)
             }
         }
@@ -6340,7 +6347,8 @@ class PlaybackService : MediaLibraryService() {
                 // that happened to be first would go on reporting a player that
                 // has been silent since the last crossfade.
                 val player = this@PlaybackService.player
-                if (player != null && player.isPlaying) {
+                // runCatching: a failed sample must not end the sampler, which nothing restarts.
+                if (player != null && player.isPlaying) runCatching {
                     lastPositionSeconds = player.currentPosition / 1000
                     player.currentMediaItem?.mediaId?.let {
                         PlaybackTracker.onProgress(it, lastPositionSeconds)
