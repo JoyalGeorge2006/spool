@@ -67,13 +67,6 @@ class MadeForTonightShotTest {
             }.onFailure { println("MFT-NOTE scroll failed: ${it.message}") }
             settle(6000)
             shot("mft-02-made-for-tonight")
-            runCatching {
-                val id = compose.onAllNodes(hasScrollToNodeAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.size.height }!!.id
-                compose.onNode(SemanticsMatcher("largest scrollable") { it.id == id }, useUnmergedTree = true)
-                    .performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.7f), androidx.compose.ui.geometry.Offset(centerX, height * 0.4f), 300) }
-            }
-            settle(3000)
-            shot("mft-03-below-shelf")
         }
         check(found) { "Made for tonight shelf did not appear" }
     }

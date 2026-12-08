@@ -50,6 +50,8 @@ jobs:
         $T adb shell settings put global transition_animation_scale 0
         $T adb shell settings put global animator_duration_scale 0
         ( adb logcat -v time > emulator-diagnostics/logcat-full.txt 2>&1 & )
+        # the emulator has died mid-test before: copy each screenshot off the device as soon as it exists
+        ( while true; do timeout -k 2 20 adb pull /sdcard/Android/data/app.spool.music.dev/files/. emulator-screens/ > /dev/null 2>&1; sleep 3; done ) &
         timeout -k 20 1800 ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
           -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MadeForTonightShotTest \
           -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --console=plain
@@ -58,6 +60,7 @@ jobs:
         $T adb pull /sdcard/Android/data/app.spool.music.dev/files/. emulator-screens/ > emulator-diagnostics/pull.txt 2>&1
         grep -E "SHOT-SAVED|MFT-|FATAL EXCEPTION|AndroidRuntime|Process: |am_crash|am_anr|ANR in|lowmemorykiller|has died" emulator-diagnostics/logcat-full.txt | cut -c1-300 | tail -150 > emulator-diagnostics/logcat-hits.txt
         pkill -f "adb logcat" || true
+        kill %2 2>/dev/null || true
         exit 0
         RUNSHOT
         chmod +x /tmp/run-shot.sh
@@ -71,6 +74,7 @@ jobs:
         heap-size: 576M
         cores: 3
         disable-animations: true
+        emulator-options: -no-window -gpu guest -noaudio -no-boot-anim -no-snapshot
         script: bash /tmp/run-shot.sh
     - name: Upload screenshots
       if: always()
