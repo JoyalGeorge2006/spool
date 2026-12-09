@@ -283,6 +283,8 @@
     <string name="hide_home_videos_subtitle">വീഡിയോകൾ മാത്രമുള്ള ഷെൽഫുകളും പോകും. തിരയൽ, ആർട്ടിസ്റ്റുകൾ, പ്ലേലിസ്റ്റുകൾ എന്നിവ അവ കാണിക്കും</string>
     <string name="hide_top_picks">Top Picks for You മറയ്ക്കുക</string>
     <string name="hide_home_moods">Find Your Mood മറയ്ക്കുക</string>
+    <string name="show_music_videos">മ്യൂസിക് വീഡിയോകൾ കാണിക്കുക</string>
+    <string name="show_music_videos_subtitle">Home-ലെ മ്യൂസിക് വീഡിയോകളുടെ വരി</string>
     <string name="square_video_thumbnails">ചതുര വീഡിയോ ലഘുചിത്രങ്ങൾ</string>
     <string name="square_video_thumbnails_subtitle">പ്ലേയർ ഉൾപ്പെടെ എല്ലായിടത്തും മ്യൂസിക് വീഡിയോകൾ ചതുരങ്ങളായി കാണിക്കുക</string>
     <string name="prefer_music_only">മ്യൂസിക് മാത്രമുള്ള പതിപ്പിന് മുൻഗണന</string>
