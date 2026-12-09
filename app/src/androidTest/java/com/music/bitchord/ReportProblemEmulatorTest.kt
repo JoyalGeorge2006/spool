@@ -88,13 +88,18 @@ class ReportProblemEmulatorTest {
      * searching. Open the row the way a person would: type its name.
      */
     private fun openReportProblem() {
-        compose.waitUntil(15_000) { textShown("Search settings") }
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        // The query survives leaving the page, so on re-entry the row is
+        // already rendered and the placeholder ("Search settings") is gone.
+        val row: SemanticsMatcher = hasClickAction() and
+            hasAnyDescendant(hasText("Report a problem", substring = true))
+        if (compose.onAllNodes(row, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[0]
+                .performTextReplacement("Report a problem")
+            settle(1500)
         }
-        compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[0]
-            .performTextReplacement("Report a problem")
-        settle(1500)
         clickRowWithText("Report a problem")
     }
 
