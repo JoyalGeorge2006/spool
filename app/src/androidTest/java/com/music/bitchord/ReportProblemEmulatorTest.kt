@@ -120,6 +120,7 @@ class ReportProblemEmulatorTest {
         // The landing is one long inline verticalScroll list (no category
         // pages): scroll until the Report a problem row is visible.
         scrollAndClickRowWithText("Report a problem")
+        println("STEP report-problem-open")
         compose.waitUntil(10_000) { textShown("Safe mode") && textShown("Copy report") }
         assertTrue("safe mode must read Off in the normal state", textShown("Off"))
         shot("batchA-1-report-problem-normal")
@@ -135,6 +136,7 @@ class ReportProblemEmulatorTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle(1500)
         scrollAndClickRowWithText("Report a problem")
+        println("STEP report-problem-safe")
         compose.waitUntil(10_000) { textShown("Leave safe mode") }
         assertTrue("safe mode must read On", textShown("On"))
         shot("batchA-2-report-problem-safe-mode")
@@ -157,6 +159,7 @@ class ReportProblemEmulatorTest {
         clickButtonWithDescription("Listen")
         settle(1000)
         clickButtonWithDescription("Downloads · finished")
+        println("STEP downloads-open")
         compose.waitUntil(10_000) { textShown("Repair downloads") }
         shot("batchA-3-downloads-repair-row")
 
