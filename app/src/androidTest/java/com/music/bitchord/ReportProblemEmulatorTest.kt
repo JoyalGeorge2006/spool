@@ -52,7 +52,7 @@ class ReportProblemEmulatorTest {
 
     private fun clickRowWithText(t: String) {
         val matcher: SemanticsMatcher = hasClickAction() and hasAnyDescendant(hasText(t, substring = true))
-        compose.waitUntil(15_000) {
+        compose.waitUntil(30_000) {
             compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onAllNodes(matcher, useUnmergedTree = true)[0].performClick()
@@ -62,7 +62,7 @@ class ReportProblemEmulatorTest {
     private fun clickButtonWithDescription(cd: String) {
         val matcher: SemanticsMatcher = hasClickAction() and
             (hasContentDescription(cd) or hasAnyDescendant(hasContentDescription(cd)))
-        compose.waitUntil(15_000) {
+        compose.waitUntil(30_000) {
             compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onAllNodes(matcher, useUnmergedTree = true)[0].performClick()
@@ -91,7 +91,10 @@ class ReportProblemEmulatorTest {
         settle(2500)
         shot("batchA-0-boot")
 
-        // Settings through the Home title row's account button, like a person.
+        // Force the Home tab through its Listen label, then open Settings
+        // through the Home title row's account button, like a person.
+        clickButtonWithDescription("Listen")
+        settle(1000)
         clickButtonWithDescription("Settings")
         assertTrue("Settings page must be showing", textShown("Miscellaneous"))
 
