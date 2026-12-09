@@ -42,3 +42,5 @@ jobs:
           **/build/test-results/
           **/build/reports/tests/
         if-no-files-found: warn
+
+# rerun trigger: locale parity fix

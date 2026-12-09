@@ -136,3 +136,5 @@ jobs:
       run: rm -f spool-debug.keystore keystore.properties
 
 # redesign card build 7ca47cc
+
+# rerun trigger: locale parity fix (APK content changed)
