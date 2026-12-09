@@ -1,15 +1,12 @@
 name: Repro public 2.1.12 APK install failure (no build, no release)
-# Joyal's Pixel 7 refuses the public Spool-2.1.12-arm64-v8a.apk on a FRESH
-# install (no existing spool): "Can't install app - There's a problem with
-# this app's installation file". Static checks all pass: sha256 matches
-# SHA256SUMS, apksigner v2 OK, zipalign OK, all 14 .so uncompressed +
-# 16KB-offset-aligned with 16KB ELF LOAD alignment, minSdk 26, no testOnly,
-# same signer as 2.1.11. The first repro attempt failed with
-# NO_MATCHING_ABIS (x86_64 emulator, arm64-only APK) - test artifact, not
-# the bug. This version runs: lane 1 = universal spool.apk on x86_64
-# API 34/36 (validates packaging on a real PackageManager), lane 2 = the
-# exact arm64 APK on arm64-v8a API 36 and API 34 images (slow TCG boot,
-# but the true repro). Lanes run sequentially: one emulator at a time.
+# v3: Lane 1 (universal APK on x86_64 API 34/36) PASSED in run 48334646310 -
+# the 2.1.12 packaging/signature installs fine on a real PackageManager.
+# Lane 2 with the action's managed boot timed out: ARM guest on x86 runner
+# boots under TCG (no KVM) and needs much longer than the action allows.
+# This lane boots the arm64-v8a API 36 image manually with a 45-minute boot
+# budget, then installs the EXACT public Spool-2.1.12-arm64-v8a.apk his
+# Pixel 7 rejected on a fresh install. Static checks all passed (hash,
+# apksigner v2, zipalign, 16KB offsets + ELF aligns, minSdk 26).
 on:
   push:
     branches: [spool-22-nowplaying-exact]
@@ -23,72 +20,39 @@ permissions:
 jobs:
   install-repro:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 75
     steps:
-    - name: Download the exact public APKs and verify hashes
+    - name: Download the exact public arm64 APK and verify its hash
       shell: bash
       run: |
         set -euo pipefail
         cd "$RUNNER_TEMP"
         curl -sL -o Spool-2.1.12-arm64-v8a.apk https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.12/Spool-2.1.12-arm64-v8a.apk
         curl -sL -o SUMS12.txt https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.12/SHA256SUMS.txt
-        curl -sL -o spool-universal.apk https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.12/spool.apk
         grep arm64-v8a SUMS12.txt | sha256sum -c -
-        grep ' spool.apk$' SUMS12.txt | sed 's@ spool.apk$@ spool-universal.apk@' | sha256sum -c -
-    - name: Enable KVM
+    - name: Boot arm64 API 36 emulator manually (TCG) and install the exact APK
+      shell: bash
       run: |
-        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-        sudo udevadm control --reload-rules
-        sudo udevadm trigger --name-match=kvm
-    - name: Lane 1a - universal APK on x86_64 API 34
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 34
-        arch: x86_64
-        profile: pixel_6
-        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
-        script: |
-          adb wait-for-device
-          adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-          echo '== universal 2.1.12 on x86_64 API 34 =='
-          adb install "$RUNNER_TEMP/spool-universal.apk"; echo "univ-api34 rc=$?"
-          adb shell dumpsys package app.spool.music | grep -E 'versionCode|versionName' | head -2
-    - name: Lane 1b - universal APK on x86_64 API 36
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 36
-        arch: x86_64
-        profile: pixel_6
-        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
-        script: |
-          adb wait-for-device
-          adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-          echo '== universal 2.1.12 on x86_64 API 36 =='
-          adb install "$RUNNER_TEMP/spool-universal.apk"; echo "univ-api36 rc=$?"
-          adb shell dumpsys package app.spool.music | grep -E 'versionCode|versionName' | head -2
-    - name: Lane 2a - exact arm64 APK on arm64 API 36 (true repro)
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 36
-        arch: arm64-v8a
-        profile: pixel_6
-        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
-        script: |
-          adb wait-for-device
-          adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 3; done'
-          echo '== arm64-v8a 2.1.12 on arm64 API 36 (the file his Pixel 7 rejected) =='
-          adb install "$RUNNER_TEMP/Spool-2.1.12-arm64-v8a.apk"; echo "arm64-api36 rc=$?"
-          adb shell dumpsys package app.spool.music | grep -E 'versionCode|versionName' | head -2
-    - name: Lane 2b - exact arm64 APK on arm64 API 34 (true repro)
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 34
-        arch: arm64-v8a
-        profile: pixel_6
-        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
-        script: |
-          adb wait-for-device
-          adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 3; done'
-          echo '== arm64-v8a 2.1.12 on arm64 API 34 (the file his Pixel 7 rejected) =='
-          adb install "$RUNNER_TEMP/Spool-2.1.12-arm64-v8a.apk"; echo "arm64-api34 rc=$?"
-          adb shell dumpsys package app.spool.music | grep -E 'versionCode|versionName' | head -2
+        set -euo pipefail
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+        EM="$ANDROID_HOME/emulator/emulator"
+        [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+        [ -x "$AVDM" ] || AVDM="$(command -v avdmanager)"
+        [ -x "$EM" ] || EM="$ANDROID_HOME/emulator/emulator"
+        "$SM" 'system-images;android-36;google_apis;arm64-v8a'
+        echo no | "$AVDM" create avd -n repro -k 'system-images;android-36;google_apis;arm64-v8a' --device pixel_6 --force
+        "$EM" -avd repro -no-window -noaudio -no-boot-anim -no-snapshot -gpu guest -accel off -memory 3072 -cores 4 &
+        EMU_PID=$!
+        adb wait-for-device
+        B=''
+        for i in $(seq 1 270); do
+          B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+          [ "$B" = "1" ] && break
+          sleep 10
+        done
+        if [ "$B" != "1" ]; then echo 'BOOT TIMEOUT after 45 min'; kill "$EMU_PID" || true; exit 1; fi
+        echo '== arm64-v8a 2.1.12 on arm64 API 36 (the file his Pixel 7 rejected) =='
+        adb install "$RUNNER_TEMP/Spool-2.1.12-arm64-v8a.apk"; echo "arm64-api36 rc=$?"
+        adb shell dumpsys package app.spool.music | grep -E 'versionCode|versionName' | head -2
+        kill "$EMU_PID" || true
