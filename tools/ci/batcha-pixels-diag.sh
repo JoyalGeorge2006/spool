@@ -14,5 +14,5 @@ echo '=== final screencap ==='
 adb -s emulator-5554 exec-out screencap -p > emulator-screens/suite-final-screen.png 2>/dev/null || true
 ls -l emulator-screens/suite-final-screen.png 2>/dev/null || true
 echo '=== logcat tail ==='
-adb -s emulator-5554 logcat -d -t 3000 2>/dev/null | grep -E 'ReportProblem|AndroidRuntime|FATAL|SHOT-|bitchord' | tail -80 || true
+adb -s emulator-5554 logcat -d -t 3000 2>/dev/null | grep -E 'ReportProblem|AndroidRuntime|FATAL|SHOT-|BOOTMEM|bitchord|System.out' | tail -80 || true
 exit 0

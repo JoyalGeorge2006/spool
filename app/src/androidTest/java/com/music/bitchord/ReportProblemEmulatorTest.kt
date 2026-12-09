@@ -37,11 +37,17 @@ class ReportProblemEmulatorTest {
     private fun shot(name: String) {
         compose.waitForIdle()
         Thread.sleep(800)
+        // The instrumentation runs in the app's process, so this bitmap counts
+        // against the app's own 192MB heap: gc first, recycle immediately.
+        System.gc()
+        Thread.sleep(200)
         val bmp: Bitmap? = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         if (bmp == null) { println("SHOT-SKIP $name (no screenshot)"); return }
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
         val out = File(dir, "$name.png")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        System.gc()
         println("SHOT-SAVED ${out.absolutePath} bytes=${out.length()}")
     }
 

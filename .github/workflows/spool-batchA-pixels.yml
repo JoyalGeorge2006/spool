@@ -51,9 +51,10 @@ jobs:
         arch: x86_64
         profile: pixel_6
         script: |
+          ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.BootIdleEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon ; echo $? > .batcha-boot-rc
           ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.ReportProblemEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon ; echo $? > .batcha-rc
           bash tools/ci/batcha-pixels-diag.sh
-          exit $(cat .batcha-rc)
+          r1=$(cat .batcha-boot-rc); r2=$(cat .batcha-rc); if [ "$r1" != "0" ]; then exit $r1; else exit $r2; fi
     - name: Upload screenshots
       if: always()
       uses: actions/upload-artifact@v4
