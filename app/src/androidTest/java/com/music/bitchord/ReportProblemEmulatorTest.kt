@@ -10,10 +10,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.data.CrashPolicy
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.diagnostics.CrashLog
+import com.music.bitchord.download.DownloadSession
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertTrue
@@ -75,6 +78,16 @@ class ReportProblemEmulatorTest {
         settle(1500)
     }
 
+    /** The Settings landing is one long verticalScroll list; scroll [t] into view, then click its row. */
+    private fun scrollAndClickRowWithText(t: String) {
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasText(t, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasText(t, substring = true), useUnmergedTree = true)[0].performScrollTo()
+        settle(800)
+        clickRowWithText(t)
+    }
+
     @Test
     fun reportProblemAndRepairDownloadsScreens() {
         try {
@@ -94,7 +107,7 @@ class ReportProblemEmulatorTest {
         CrashLog.leaveSafeMode()
         AppSettings.setOnboardingComplete()
         AppSettings.setDiwaliGreetingShown()
-        settle(2500)
+        settle(8000)
         shot("batchA-0-boot")
 
         // Force the Home tab through its Listen label, then open Settings
@@ -102,11 +115,11 @@ class ReportProblemEmulatorTest {
         clickButtonWithDescription("Listen")
         settle(1000)
         clickButtonWithDescription("Settings")
-        assertTrue("Settings page must be showing", textShown("Miscellaneous"))
+        assertTrue("Settings page must be showing", textShown("Search settings"))
 
-        // Settings landing -> Miscellaneous section -> Report a problem.
-        clickRowWithText("Miscellaneous")
-        clickRowWithText("Report a problem")
+        // The landing is one long inline verticalScroll list (no category
+        // pages): scroll until the Report a problem row is visible.
+        scrollAndClickRowWithText("Report a problem")
         compose.waitUntil(10_000) { textShown("Safe mode") && textShown("Copy report") }
         assertTrue("safe mode must read Off in the normal state", textShown("Off"))
         shot("batchA-1-report-problem-normal")
@@ -121,7 +134,7 @@ class ReportProblemEmulatorTest {
         // Leave and re-enter so the page rebuilds its report text too.
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle(1500)
-        clickRowWithText("Report a problem")
+        scrollAndClickRowWithText("Report a problem")
         compose.waitUntil(10_000) { textShown("Leave safe mode") }
         assertTrue("safe mode must read On", textShown("On"))
         shot("batchA-2-report-problem-safe-mode")
@@ -130,7 +143,19 @@ class ReportProblemEmulatorTest {
         CrashLog.leaveSafeMode()
         prefs.edit().remove("crash_times").commit()
 
-        // Downloads page through the top-bar download button.
+        // Back to the Settings landing (the bottom bar is visible there).
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle(1500)
+
+        // The top-bar download button only exists while there is a download
+        // batch to report on, so seed one finished track first (public session
+        // API, no network), then go Home and open the page like a person.
+        compose.runOnUiThread {
+            DownloadSession.queued(Song("batchaseed0", "Afterglow", "Fading Lights", null))
+            DownloadSession.done("batchaseed0")
+        }
+        clickButtonWithDescription("Listen")
+        settle(1000)
         clickButtonWithDescription("Downloads · finished")
         compose.waitUntil(10_000) { textShown("Repair downloads") }
         shot("batchA-3-downloads-repair-row")
@@ -142,5 +167,6 @@ class ReportProblemEmulatorTest {
         shot("batchA-4-repair-result")
 
         assertTrue("the repair result line must be showing", textShown("Re-linked") || textShown("Could not check"))
+        DownloadSession.clear()
     }
 }
