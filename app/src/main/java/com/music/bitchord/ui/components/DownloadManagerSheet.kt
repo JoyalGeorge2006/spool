@@ -339,7 +339,7 @@ fun DownloadManagerPage(
                     }
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
-                Text("Repair downloads", style = MaterialTheme.typography.bodyLarge)
+                Text("Repair downloads", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
                 Text(
                     text = if (repairing) "Checking..." else "Find songs in Music/spool the app lost track of",
                     style = MaterialTheme.typography.bodyMedium,
