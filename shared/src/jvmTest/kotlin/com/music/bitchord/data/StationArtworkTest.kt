@@ -135,4 +135,18 @@ class SpeedDialCoversTest {
         val out = TopPicks.fillCovers(tiles, pool)
         assertEquals(3, out.map { it.images.first() }.distinct().size)
     }
+
+    @Test fun theTileTheSongCameFromIsMarkedAndNothingElseIs() {
+        val fromDaily = Song("a", "Song", "Artist", null, radioName = "Daily")
+        assertTrue(isPlayingMix(playingMixLabel(fromDaily), "Daily"))
+        assertFalse(isPlayingMix(playingMixLabel(fromDaily), "Fresh"))
+    }
+
+    @Test fun aSongFromSearchMarksNoTile() {
+        val searched = Song("b", "Song", "Artist", null)
+        assertNull(playingMixLabel(searched))
+        assertNull(playingMixLabel(null))
+        assertFalse(isPlayingMix(playingMixLabel(searched), "Daily"))
+        assertFalse(isPlayingMix(playingMixLabel(Song("c", "S", "A", null, radioName = "  ")), "Daily"))
+    }
 }

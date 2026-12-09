@@ -82,6 +82,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.isPlayingMix
+import com.music.bitchord.data.playingMixLabel
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -688,9 +690,11 @@ private fun MadeForTonight(
         // Speed dial: nine tiles in a 3x3 grid, all in view, no paging.
         val pins by com.music.bitchord.data.DialPins.keys.collectAsStateWithLifecycle()
         val dials = picks.take(9)
-        // The mix last started from this grid is the one shown as playing,
-        // for as long as something is playing.
-        val playingKey = if (currentSong != null) LastMixTap.key else null
+        // The tile whose mix the current song came from is the one shown as
+        // playing. A song carries its mix's name, and radio songs added later
+        // carry it on, so the mark follows the radio and goes as soon as
+        // anything else is played.
+        val playingMix = playingMixLabel(currentSong)
         Column(
             Modifier.padding(horizontal = PAGE_GUTTER),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -702,12 +706,9 @@ private fun MadeForTonight(
                             pick = pick,
                             listenerName = listenerName,
                             pinned = dialPinKey(pick) in pins,
-                            nowPlaying = dialPinKey(pick) == playingKey,
+                            playingMix = playingMix,
                             soundOn = isPlaying,
-                            onClick = { tapped, title ->
-                                LastMixTap.key = dialPinKey(tapped)
-                                onClick(tapped, title)
-                            },
+                            onClick = onClick,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -716,11 +717,6 @@ private fun MadeForTonight(
             }
         }
     }
-}
-
-/** Which Speed dial tile was tapped last, so Home can mark it as the one playing. */
-private object LastMixTap {
-    var key by mutableStateOf<String?>(null)
 }
 
 private fun dialPinKey(pick: TopPick): String =
@@ -736,12 +732,13 @@ private fun SpeedDialTile(
     pick: TopPick,
     listenerName: String?,
     pinned: Boolean,
-    nowPlaying: Boolean,
+    playingMix: String?,
     soundOn: Boolean,
     onClick: (TopPick, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val text = cardText(pick, listenerName)
+    val nowPlaying = isPlayingMix(playingMix, text.title)
     var menuOpen by remember { mutableStateOf(false) }
     val badge = when (pick.kind) {
         TopPickKind.DAILY -> Icons.Rounded.WbSunny

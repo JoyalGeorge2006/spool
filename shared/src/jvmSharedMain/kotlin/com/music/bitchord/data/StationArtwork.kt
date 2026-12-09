@@ -72,3 +72,10 @@ fun distinctCovers(picks: List<TopPick>): List<TopPick> {
         pick.copy(images = chosen, subtitle = artists.ifBlank { pick.subtitle })
     }
 }
+
+/** The mix a song was started from (the tile name it was queued under), or null when it came from anywhere else. */
+fun playingMixLabel(song: Song?): String? = song?.radioName?.trim()?.takeIf { it.isNotEmpty() }
+
+/** True when the song playing came from the tile titled [tileTitle]. */
+fun isPlayingMix(playingMix: String?, tileTitle: String): Boolean =
+    playingMix != null && playingMix.equals(tileTitle.trim(), ignoreCase = true)
