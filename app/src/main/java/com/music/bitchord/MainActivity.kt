@@ -191,6 +191,7 @@ import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.navigation.keepsSettingsChrome
 import com.music.bitchord.ui.screens.EqualizerPresetPage
 import com.music.bitchord.ui.screens.AppUpdatesPage
+import com.music.bitchord.ui.screens.ReportProblemPage
 import com.music.bitchord.ui.screens.AboutDeveloperPage
 import com.music.bitchord.ui.screens.CreditsLicensesPage
 import com.music.bitchord.ui.screens.LicenseNoticePage
@@ -3110,6 +3111,8 @@ private fun BitChordApp(
                                 onCleared = { navigator.pop() },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.ReportProblem) {
+                            ReportProblemPage(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.ListenTogether) {
@@ -3188,6 +3191,7 @@ private fun BitChordApp(
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 onAppUpdates = { navigator.push(AppRoute.AppUpdates) },
+                                onReportProblem = { navigator.push(AppRoute.ReportProblem) },
                                 onAboutDeveloper = { navigator.push(AppRoute.AboutDeveloper) },
                                 onCreditsLicenses = { navigator.push(AppRoute.CreditsLicenses) },
                                 windowWidth = windowWidth,
@@ -3920,6 +3924,7 @@ private fun BitChordApp(
                         AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
                         AppRoute.AppUpdates -> "App updates"
+                        AppRoute.ReportProblem -> "Report a problem"
                         AppRoute.AboutDeveloper -> "About the developer"
                         AppRoute.CreditsLicenses -> "Credits and licenses"
                         is AppRoute.LicenseNotice -> "License notice"

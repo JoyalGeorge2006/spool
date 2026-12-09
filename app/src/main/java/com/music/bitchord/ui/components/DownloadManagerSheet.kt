@@ -43,6 +43,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.music.bitchord.data.stats.ListeningStats
+import com.music.bitchord.data.stats.ReplayPeriod
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -211,6 +217,9 @@ fun DownloadManagerPage(
     DisposableEffect(Unit) {
         onDispose { DownloadSession.markSeen() }
     }
+    val scope = rememberCoroutineScope()
+    var repairing by remember { mutableStateOf(false) }
+    var repairLine by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -312,6 +321,39 @@ fun DownloadManagerPage(
                 onCancel = { Downloads.cancel(item.videoId) },
                 onRetry = { Downloads.enqueue(context, item.song, item.from) },
             )
+        }
+        item(key = "repair") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !repairing) {
+                        repairing = true
+                        scope.launch {
+                            repairLine = runCatching {
+                                val songs = ListeningStats.summary(ReplayPeriod.ALL_TIME).songs.map { it.song }
+                                val r = Downloads.repairLinks(context, songs)
+                                "Re-linked ${r.relinked} songs. ${r.alreadyLinked} were already fine. ${r.notFound} not found."
+                            }.getOrDefault("Could not check right now.")
+                            repairing = false
+                        }
+                    }
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                Text("Repair downloads", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = if (repairing) "Checking..." else "Find songs in Music/spool the app lost track of",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                repairLine?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
         }
     }
 }

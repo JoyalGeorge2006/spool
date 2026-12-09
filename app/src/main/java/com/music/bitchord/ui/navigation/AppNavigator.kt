@@ -17,6 +17,7 @@ import com.music.bitchord.ui.screens.SettingsChoiceKind
  */
 sealed interface AppRoute {
     data object AppUpdates : AppRoute
+    data object ReportProblem : AppRoute
     data object AboutDeveloper : AppRoute
     data object CreditsLicenses : AppRoute
     data class LicenseNotice(val fileName: String) : AppRoute
@@ -64,7 +65,7 @@ internal fun AppRoute.keepsSettingsChrome(): Boolean = when (this) {
     AppRoute.Profile, AppRoute.SwitchProfile, AppRoute.ManageAccounts,
     AppRoute.AccountScrobbling, AppRoute.Sources, AppRoute.ListenTogether,
     AppRoute.WearOs, AppRoute.Equalizer, AppRoute.EqualizerPresets,
-    AppRoute.AppUpdates, AppRoute.AboutDeveloper, AppRoute.CreditsLicenses,
+    AppRoute.AppUpdates, AppRoute.ReportProblem, AppRoute.AboutDeveloper, AppRoute.CreditsLicenses,
     is AppRoute.LicenseNotice, AppRoute.Discord, AppRoute.Spotify -> true
     // Replay is also a Library page; its Settings-origin stack preserves Settings chrome.
     AppRoute.Replay, AppRoute.History, AppRoute.Downloads,

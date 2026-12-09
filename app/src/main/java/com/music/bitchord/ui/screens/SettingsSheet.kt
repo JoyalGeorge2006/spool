@@ -247,6 +247,7 @@ fun SettingsScreen(
     onSwitchProfile: () -> Unit = {},
     onManageAccounts: () -> Unit = {},
     onAppUpdates: () -> Unit = {},
+    onReportProblem: () -> Unit = {},
     onAboutDeveloper: () -> Unit = {},
     onCreditsLicenses: () -> Unit = {},
     onOpenSection: (SettingsCategory) -> Unit = {},
@@ -1458,6 +1459,14 @@ fun SettingsScreen(
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+            row("Report a problem", "crash", "log", "safe mode", "bug") {
+                SettingsRow(
+                    icon = Icons.Rounded.Refresh,
+                    title = "Report a problem",
+                    subtitle = "Saved crash log and safe mode",
+                    onClick = onReportProblem,
+                )
+            }
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(
