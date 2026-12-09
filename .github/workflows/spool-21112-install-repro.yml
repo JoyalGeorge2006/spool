@@ -7,6 +7,10 @@ name: Repro public 2.1.12 APK install failure (no build, no release)
 # (a) clean install and (b) upgrade over public 2.1.11, capturing the real
 # PackageManager failure string if any. Downloads only; builds nothing.
 on:
+  push:
+    branches: [spool-22-nowplaying-exact]
+    paths:
+      - '.github/workflows/spool-21112-install-repro.yml'
   workflow_dispatch:
 
 permissions:
