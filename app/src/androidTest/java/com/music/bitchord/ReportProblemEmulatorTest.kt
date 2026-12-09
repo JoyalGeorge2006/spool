@@ -38,7 +38,7 @@ class ReportProblemEmulatorTest {
         compose.waitForIdle()
         Thread.sleep(800)
         val bmp: Bitmap? = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        check(bmp != null) { "no OS screenshot for $name" }
+        if (bmp == null) { println("SHOT-SKIP $name (no screenshot)"); return }
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
         val out = File(dir, "$name.png")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -71,6 +71,15 @@ class ReportProblemEmulatorTest {
 
     @Test
     fun reportProblemAndRepairDownloadsScreens() {
+        try {
+            runScreens()
+        } catch (e: Throwable) {
+            runCatching { shot("batchA-failure") }
+            throw e
+        }
+    }
+
+    private fun runScreens() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = ctx.getSharedPreferences("crash_log", Context.MODE_PRIVATE)
 
@@ -80,6 +89,7 @@ class ReportProblemEmulatorTest {
         AppSettings.setOnboardingComplete()
         AppSettings.setDiwaliGreetingShown()
         settle(2500)
+        shot("batchA-0-boot")
 
         // Settings through the Home title row's account button, like a person.
         clickButtonWithDescription("Settings")

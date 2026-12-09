@@ -52,11 +52,21 @@ jobs:
         profile: pixel_6
         script: |
           set -uo pipefail
-          ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.ReportProblemEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
-          rc=$?
+          rc=0
+          ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.ReportProblemEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon || rc=$?
           mkdir -p emulator-screens
           adb pull /sdcard/Android/data/app.spool.music.dev/files emulator-screens/files || true
           ls -l emulator-screens/files || true
+          if [ "$rc" != "0" ]; then
+            echo '=== failing test XML ==='
+            for f in $(find app/build/outputs/androidTest-results -name 'TEST-*.xml' 2>/dev/null); do
+              if grep -q '<failure\|<error' "$f"; then echo "--- $f"; head -c 12000 "$f"; fi
+            done
+            echo '=== failure screencap ==='
+            adb exec-out screencap -p > emulator-screens/suite-failure-screen.png || true
+            echo '=== logcat tail ==='
+            adb logcat -d -t 1500 2>/dev/null | grep -E 'ReportProblem|AndroidRuntime|FATAL|SHOT-' || true
+          fi
           exit $rc
     - name: Upload screenshots
       if: always()
