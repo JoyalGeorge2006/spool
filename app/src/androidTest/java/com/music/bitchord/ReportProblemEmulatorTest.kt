@@ -6,11 +6,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.music.bitchord.data.CrashPolicy
 import com.music.bitchord.data.model.Song
@@ -27,7 +28,7 @@ import org.junit.runners.JUnit4
 
 /**
  * Real app on a real emulator, for the Batch A UI review:
- *  1. Settings > Miscellaneous > Report a problem, normal state
+ *  1. Settings > search "Report a problem" > the page, normal state
  *  2. The same page with safe mode forced on (three crash times in the window)
  *  3. The Downloads page showing the Repair downloads row
  *  4. The result line after tapping Repair downloads
@@ -38,20 +39,22 @@ class ReportProblemEmulatorTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
-        compose.waitForIdle()
-        Thread.sleep(800)
-        // The instrumentation runs in the app's process, so this bitmap counts
-        // against the app's own 192MB heap: gc first, recycle immediately.
-        System.gc()
-        Thread.sleep(200)
-        val bmp: Bitmap? = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        if (bmp == null) { println("SHOT-SKIP $name (no screenshot)"); return }
-        val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
-        val out = File(dir, "$name.png")
-        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bmp.recycle()
-        System.gc()
-        println("SHOT-SAVED ${out.absolutePath} bytes=${out.length()}")
+        runCatching {
+            compose.waitForIdle()
+            Thread.sleep(800)
+            // The instrumentation runs in the app's process, so this bitmap counts
+            // against the app's own 192MB heap: gc first, recycle immediately.
+            System.gc()
+            Thread.sleep(200)
+            val bmp: Bitmap? = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            if (bmp == null) { println("SHOT-SKIP $name (no screenshot)"); return }
+            val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
+            val out = File(dir, "$name.png")
+            FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bmp.recycle()
+            System.gc()
+            println("SHOT-SAVED ${out.absolutePath} bytes=${out.length()}")
+        }.onFailure { println("SHOT-SKIP $name (${it.javaClass.simpleName}: ${it.message})") }
     }
 
     private fun settle(ms: Long = 1200) { compose.waitForIdle(); Thread.sleep(ms); compose.waitForIdle() }
@@ -78,14 +81,21 @@ class ReportProblemEmulatorTest {
         settle(1500)
     }
 
-    /** The Settings landing is one long verticalScroll list; scroll [t] into view, then click its row. */
-    private fun scrollAndClickRowWithText(t: String) {
-        compose.waitUntil(15_000) {
-            compose.onAllNodes(hasText(t, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * The Settings landing shows only its featured groups until the search
+     * field has a query (shows() = section == category || searching), so the
+     * Miscellaneous group and its Report a problem row exist only while
+     * searching. Open the row the way a person would: type its name.
+     */
+    private fun openReportProblem() {
+        compose.waitUntil(15_000) { textShown("Search settings") }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodes(hasText(t, substring = true), useUnmergedTree = true)[0].performScrollTo()
-        settle(800)
-        clickRowWithText(t)
+        compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[0]
+            .performTextReplacement("Report a problem")
+        settle(1500)
+        clickRowWithText("Report a problem")
     }
 
     @Test
@@ -107,7 +117,11 @@ class ReportProblemEmulatorTest {
         CrashLog.leaveSafeMode()
         AppSettings.setOnboardingComplete()
         AppSettings.setDiwaliGreetingShown()
-        settle(8000)
+        // Cold boot spikes the heap to ~190/192MB at t=5s and settles to ~37MB
+        // by t=20s (BootIdle witness, run 48241172880). Screenshots allocate
+        // ~10MB in-process, so no shot before the spike passes.
+        settle(22000)
+        println("STEP boot-settled")
         shot("batchA-0-boot")
 
         // Force the Home tab through its Listen label, then open Settings
@@ -115,11 +129,10 @@ class ReportProblemEmulatorTest {
         clickButtonWithDescription("Listen")
         settle(1000)
         clickButtonWithDescription("Settings")
+        println("STEP settings-open")
         assertTrue("Settings page must be showing", textShown("Search settings"))
 
-        // The landing is one long inline verticalScroll list (no category
-        // pages): scroll until the Report a problem row is visible.
-        scrollAndClickRowWithText("Report a problem")
+        openReportProblem()
         println("STEP report-problem-open")
         compose.waitUntil(10_000) { textShown("Safe mode") && textShown("Copy report") }
         assertTrue("safe mode must read Off in the normal state", textShown("Off"))
@@ -135,7 +148,7 @@ class ReportProblemEmulatorTest {
         // Leave and re-enter so the page rebuilds its report text too.
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle(1500)
-        scrollAndClickRowWithText("Report a problem")
+        openReportProblem()
         println("STEP report-problem-safe")
         compose.waitUntil(10_000) { textShown("Leave safe mode") }
         assertTrue("safe mode must read On", textShown("On"))
