@@ -119,4 +119,20 @@ class SpeedDialCoversTest {
         val daily = TopPick(TopPickKind.DAILY, preparedSongs = songs, images = listOf("https://art/1"))
         assertEquals(songs, TopPicks.queue(daily).getOrThrow())
     }
+
+    @Test fun aSingleLoadedCoverIsNotCopiedOntoEveryTile() {
+        val own = TopPick(TopPickKind.DAILY, images = listOf("https://art/1"))
+        val others = listOf(TopPickKind.FRESH, TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY).map { TopPick(it) } +
+            listOf(TopPickMood.FEEL_GOOD, TopPickMood.CHILL).map { TopPick(TopPickKind.MOOD, mood = it) }
+        val out = TopPicks.fillCovers(listOf(own) + others, listOf("https://art/1"))
+        assertEquals(listOf("https://art/1"), out[0].images)
+        assertTrue(out.drop(1).all { it.images.isEmpty() })
+    }
+
+    @Test fun borrowedCoversStayDistinctWhileThePoolHasMore() {
+        val pool = (1..6).map { "https://art/$it" }
+        val tiles = listOf(TopPickKind.MOOD, TopPickKind.MOOD, TopPickKind.MOOD).map { TopPick(it, mood = TopPickMood.CHILL) }
+        val out = TopPicks.fillCovers(tiles, pool)
+        assertEquals(3, out.map { it.images.first() }.distinct().size)
+    }
 }

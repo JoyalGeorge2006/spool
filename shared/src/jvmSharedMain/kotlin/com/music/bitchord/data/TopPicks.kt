@@ -301,17 +301,28 @@ object TopPicks {
                 pick.copy(images = (own + extra).distinct().take(need))
             }
         }
-        // Two single-cover tiles (say Chill and Relax) never show the same cover
-        // while the pool still has an unused one.
+        // No cover is lent to more than one tile. Two single-cover tiles (say
+        // Chill and Relax) never show the same cover while the pool still has an
+        // unused one, and a tile that only has a cover because it borrowed one
+        // gives it up, back to the plain dark tile, when every real cover is
+        // already on another tile. That is what a slow or signed-out load looks
+        // like: one source arrives and the pool is a single cover, which used to
+        // be copied onto every tile.
         val used = HashSet<String>()
-        return filled.map { pick ->
-            if (pick.kind.isSpeedDialQueue || pick.images.isEmpty()) return@map pick
+        return filled.mapIndexed { index, pick ->
+            if (pick.images.isEmpty()) return@mapIndexed pick
+            val borrowed = picks[index].images.size < pick.images.size
             val lead = pick.images.first()
-            if (used.add(lead)) pick else {
-                val unused = pool.firstOrNull { it !in used }
-                if (unused == null) pick else {
-                    used += unused
-                    pick.copy(images = listOf(unused))
+            when {
+                used.add(lead) -> pick
+                pick.kind.isSpeedDialQueue -> if (borrowed) pick.copy(images = emptyList()) else pick
+                else -> {
+                    val unused = pool.firstOrNull { it !in used }
+                    when {
+                        unused != null -> { used += unused; pick.copy(images = listOf(unused)) }
+                        borrowed -> pick.copy(images = emptyList())
+                        else -> pick
+                    }
                 }
             }
         }
