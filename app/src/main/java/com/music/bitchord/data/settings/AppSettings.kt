@@ -531,6 +531,9 @@ object AppSettings {
     /** Home's Find Your Mood shelf. Explore's moods are a page the listener opened, so they stay. */
     val hideHomeMoods = MutableStateFlow(false)
 
+    /** Whether Home shows YouTube's Music videos row. On until the user turns it off. */
+    val showMusicVideos = MutableStateFlow(true)
+
     /**
      * The listener's music country and languages (see [com.music.bitchord.data.MusicRegion]).
      * The flow is for the UI; the same value is mirrored into MusicRegion.state
@@ -1136,6 +1139,7 @@ object AppSettings {
         hideHomeVideos.value = false // Tracks remain available as audio.
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
+        showMusicVideos.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEOS, true)
         publishMusicRegion(
             com.music.bitchord.data.MusicRegion.State(
                 auto = prefs.getBoolean(KEY_MUSIC_REGION_AUTO, true),
@@ -1684,6 +1688,11 @@ object AppSettings {
             setMusicCountry(target)
         }
         toggleMusicLanguage(id)
+    }
+
+    fun setShowMusicVideos(value: Boolean) {
+        showMusicVideos.value = value
+        prefs.edit().putBoolean(KEY_SHOW_MUSIC_VIDEOS, value).apply()
     }
 
     fun setHideHomeMoods(value: Boolean) {
@@ -2508,6 +2517,7 @@ object AppSettings {
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
     private const val KEY_HIDE_HOME_MOODS = "hide_home_moods"
+    private const val KEY_SHOW_MUSIC_VIDEOS = "show_music_videos"
     private const val KEY_MUSIC_REGION_AUTO = "music_region_auto"
     private const val KEY_MUSIC_COUNTRY = "music_country"
     private const val KEY_MUSIC_LANGUAGES = "music_languages"

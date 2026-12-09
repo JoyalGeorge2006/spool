@@ -63,6 +63,7 @@ internal object BackupPreferenceTypes {
         "hide_status_bar_in_player" to "Boolean",
         "hide_top_picks" to "Boolean",
         "hide_volume_bar" to "Boolean",
+        "show_music_videos" to "Boolean",
         "high_performance_mode" to "Boolean",
         "last_player_screen" to "String",
         "last_version_code" to "Int",

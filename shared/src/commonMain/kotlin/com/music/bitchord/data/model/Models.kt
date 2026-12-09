@@ -471,6 +471,9 @@ data class HomeShelf(
     val layout: ShelfLayout = ShelfLayout.CARDS,
 )
 
+/** These shelves without the ones laid out as music videos (YouTube's "Music videos" row). Other shelves are untouched. */
+fun List<HomeShelf>.withoutVideoShelves(): List<HomeShelf> = filterNot { it.layout == ShelfLayout.VIDEO }
+
 /** These shelves without their music videos, and without any shelf that leaves empty. */
 fun List<HomeShelf>.withoutVideos(): List<HomeShelf> = mapNotNull { shelf ->
     if (shelf.layout == ShelfLayout.VIDEO) return@mapNotNull null

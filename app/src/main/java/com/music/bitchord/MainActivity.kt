@@ -161,6 +161,7 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.SearchFilter
+import com.music.bitchord.data.model.withoutVideoShelves
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
@@ -915,11 +916,16 @@ private fun BitChordApp(
     val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     val exportedMp3Ids by AppSettings.mp3ExportedIds.collectAsStateWithLifecycle()
     // Only what Home draws: Top Picks reads the unfiltered feed from the view model.
-    val visibleHomeState = remember(homeState, hideRecents) {
+    val showMusicVideos by AppSettings.showMusicVideos.collectAsStateWithLifecycle()
+    val homeSignedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    // The switch is only offered when signed in, so it is only honoured then.
+    val hideVideoShelves = homeSignedIn && !showMusicVideos
+    val visibleHomeState = remember(homeState, hideRecents, hideVideoShelves) {
         val loaded = homeState as? UiState.Success
-        if (loaded != null && hideRecents) {
+        if (loaded != null && (hideRecents || hideVideoShelves)) {
             var shelves = loaded.data
             if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
+            if (hideVideoShelves) shelves = shelves.withoutVideoShelves()
             UiState.Success(shelves)
         } else {
             homeState

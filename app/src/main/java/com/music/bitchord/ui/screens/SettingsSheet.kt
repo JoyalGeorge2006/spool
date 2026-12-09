@@ -320,6 +320,7 @@ fun SettingsScreen(
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
     val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
+    val showMusicVideos by AppSettings.showMusicVideos.collectAsStateWithLifecycle()
     val musicRegion by AppSettings.musicRegion.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
@@ -1065,6 +1066,23 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setHideTopPicks(!hideTopPicks) },
                 )
+            }
+            if (signedIn) {
+                val showMusicVideosTitle = stringResource(R.string.show_music_videos)
+                row(showMusicVideosTitle, "music videos", "videos", "feed", "home") {
+                    SettingsRow(
+                        icon = SfIcons.Video,
+                        title = showMusicVideosTitle,
+                        subtitle = stringResource(R.string.show_music_videos_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = showMusicVideos,
+                                onCheckedChange = AppSettings::setShowMusicVideos,
+                            )
+                        },
+                        onClick = { AppSettings.setShowMusicVideos(!showMusicVideos) },
+                    )
+                }
             }
             val musicRegionTitle = stringResource(R.string.music_region)
             row(musicRegionTitle, "region", "country", "language", "moods", "malayalam", "tamil", "hindi") {
