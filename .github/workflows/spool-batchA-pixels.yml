@@ -50,6 +50,11 @@ jobs:
         api-level: 34
         arch: x86_64
         profile: pixel_6
+        # Pure software GL in the guest: with the default swiftshader_indirect
+        # the emulator process died mid-test (device gone, instrumentation
+        # "Expected 1 tests, received 0") in 3 consecutive runs at the moment
+        # the Settings page rendered. Slower, but stable for screenshot work.
+        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
         script: |
           ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.BootIdleEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon ; echo $? > .batcha-boot-rc
           ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.ReportProblemEmulatorTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon ; echo $? > .batcha-rc
