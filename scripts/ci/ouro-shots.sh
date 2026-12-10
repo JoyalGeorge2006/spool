@@ -86,9 +86,18 @@ audit_tree() {
   echo "--- end control bounds $1 ---"
 }
 
+# Is the app the thing on screen? A wrong tap can leave the launcher or another app in front, and a screenshot of that is worse
+# than a missing shot because it looks like evidence.
+in_app() {
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -q "$PKG"
+}
+
 shot() {
   local f="$OUT/$1.png"
   clear_anr
+  if ! in_app; then
+    bad "shot $1: the app is not in front ($(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -s ' '))"
+  fi
   if adb exec-out screencap -p > "$f" 2>/dev/null && [ -s "$f" ]; then
     log "shot $1: $(dims "$f") $(stat -c%s "$f") bytes"
   else
@@ -391,6 +400,9 @@ if [ -n "${MS:-}" ]; then
   log "more settings tap: $MS"
   adb shell input tap $MS
   sleep 5
+  if ! ui_dump || ! grep -q 'Photo settings' /tmp/ui.xml; then
+    bad "audit: the settings screen did not open, skipping its shots"
+  fi
   shot 11-settings-top
   adb shell input swipe 540 1800 540 900 300
   sleep 3
