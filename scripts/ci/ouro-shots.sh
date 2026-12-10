@@ -112,7 +112,13 @@ shot() {
   local f="$OUT/$1.png"
   clear_anr
   if ! in_app; then
-    bad "shot $1: the app is not in front ($(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -s ' '))"
+    bad "shot $1: the app is not in front ($(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -s ' ')), bringing it back"
+    adb shell am start -n "$ACT" >/dev/null 2>&1
+    sleep 6
+    clear_anr
+    if ! in_app; then
+      bad "shot $1: still not in front, the shot is void"
+    fi
   fi
   if adb exec-out screencap -p > "$f" 2>/dev/null && [ -s "$f" ]; then
     log "shot $1: $(dims "$f") $(stat -c%s "$f") bytes"
@@ -280,6 +286,11 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
 done
 
+# the emulator image ships Calendar, which puts a full-screen "what's new" activity over the app the first time anything touches
+# it, and a shot of that is worthless. It is not the app under test, so take it out of the picture for the whole run.
+adb shell pm disable-user --user 0 com.google.android.calendar >/dev/null 2>&1 || true
+adb shell am force-stop com.google.android.calendar >/dev/null 2>&1 || true
+
 # ---- portrait ------------------------------------------------------------
 ensure_orientation portrait || true
 start_app
@@ -444,6 +455,31 @@ adb shell input tap $HDR
 sleep 4
 shot 14-toprow-hdr-on
 
+back_to_camera() {
+  local i
+  for i in 1 2 3 4; do
+    if ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml; then return 0; fi
+    log "audit: not on the camera screen, pressing BACK"
+    adb shell input keyevent BACK
+    sleep 3
+  done
+  log "audit: bringing the activity to the front"
+  adb shell am start -n "$ACT" >/dev/null 2>&1
+  sleep 7
+  ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml
+}
+
+chip_point() {
+  case "$1" in
+    Photo) echo "124 2011";;
+    Video) echo "308 2011";;
+    Night) echo "483 2011";;
+    Pano)  echo "658 2011";;
+    Pro)   echo "816 2011";;
+    More)  echo "977 2011";;
+  esac
+}
+
 # ---- portrait audit: every mode that has never had a shot ----
 # These run first, straight off the camera screen the top row shots left us on, so nothing above can leave the app on the wrong
 # screen before them. The settings screens run last for the same reason.
@@ -527,32 +563,7 @@ adb shell input keyevent BACK; sleep 3
 
 # The mode chips only exist on the camera screen, and the settings screens above are several BACKs deep. Get back to the
 # camera by checking for the mode bar rather than counting presses, and fall back to bringing the activity forward.
-back_to_camera() {
-  local i
-  for i in 1 2 3 4; do
-    if ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml; then return 0; fi
-    log "audit: not on the camera screen, pressing BACK"
-    adb shell input keyevent BACK
-    sleep 3
-  done
-  log "audit: bringing the activity to the front"
-  adb shell am start -n "$ACT" >/dev/null 2>&1
-  sleep 7
-  ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml
-}
-
 # the mode row's chip centres in portrait, measured off a cold-portrait shot at y=2011, for when the dump is unavailable
-chip_point() {
-  case "$1" in
-    Photo) echo "124 2011";;
-    Video) echo "308 2011";;
-    Night) echo "483 2011";;
-    Pano)  echo "658 2011";;
-    Pro)   echo "816 2011";;
-    More)  echo "977 2011";;
-  esac
-}
-
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
