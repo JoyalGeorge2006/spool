@@ -22,6 +22,10 @@ on:
         description: Short label for the artifact name
         required: false
         default: ouro
+      target:
+        description: AVD system image target (default, google_apis, google_apis_playstore)
+        required: false
+        default: default
 
 permissions:
   contents: read
@@ -50,6 +54,7 @@ jobs:
       with:
         api-level: 34
         arch: x86_64
+        target: ${{ inputs.target }}
         profile: pixel_6
         # software GL in the guest: the default swiftshader_indirect killed the
         # emulator process mid-run in three consecutive runs on this account
