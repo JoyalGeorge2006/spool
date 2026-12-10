@@ -369,6 +369,48 @@ log "portrait tune tap: ${PT:-not found}"
 if [ -n "${PT:-}" ]; then adb shell input tap $PT; sleep 4; fi
 shot 8-portrait-quick-settings
 
+# ---- portrait audit: the settings screens and the top row in its other states ----
+# More settings has never had a shot at portrait width, and the top row has only ever been seen with flash off and HDR off.
+ensure_orientation portrait || true
+clear_anr
+T=$(tap_id top_tune || true)
+if [ -n "${T:-}" ]; then adb shell input tap $T; sleep 4; else bad "audit: no tune control for the settings shots"; fi
+MS=$(tap_text "More settings" || true)
+if [ -n "${MS:-}" ]; then
+  log "more settings tap: $MS"
+  adb shell input tap $MS
+  sleep 5
+  shot 11-settings-top
+  adb shell input swipe 540 1800 540 900 300
+  sleep 3
+  shot 12-settings-scrolled
+  adb shell input keyevent BACK
+  sleep 3
+  adb shell input keyevent BACK
+  sleep 3
+else
+  bad "audit: no More settings button in the view tree"
+fi
+FL=$(tap_desc "Flash off" || true)
+[ -z "${FL:-}" ] && FL=$(tap_desc "Flash auto" || true)
+if [ -n "${FL:-}" ]; then
+  log "flash tap: $FL"
+  adb shell input tap $FL
+  sleep 3
+  shot 13-toprow-flash
+else
+  bad "audit: no flash control in the top row"
+fi
+HDR=$(tap_desc "HDR" || true)
+if [ -n "${HDR:-}" ]; then
+  log "hdr tap: $HDR"
+  adb shell input tap $HDR
+  sleep 4
+  shot 14-toprow-hdr-on
+else
+  bad "audit: no HDR pill in the top row"
+fi
+
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
@@ -378,7 +420,8 @@ echo "=== summary ==="
 missing=0
 for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
          4-portrait-selfie 5-portrait-selfie-face 6-portrait-after-live-rotation \
-         6b-portrait-after-live-rotation-settled 7-landscape-after-live-rotation 8-portrait-quick-settings; do
+         6b-portrait-after-live-rotation-settled 7-landscape-after-live-rotation 8-portrait-quick-settings \
+         9-portrait-pro 10-portrait-more 11-settings-top 12-settings-scrolled 13-toprow-flash 14-toprow-hdr-on; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then
     echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
