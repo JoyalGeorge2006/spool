@@ -386,6 +386,7 @@ T=$(tap_id top_tune || true)
 [ -z "${T:-}" ] && { log "audit: tune not in the view tree, tapping its verified portrait point 975 340"; T="975 340"; }
 adb shell input tap $T; sleep 4
 MS=$(tap_text "More settings" || true)
+[ -z "${MS:-}" ] && { log "audit: More settings not in the view tree, tapping its verified portrait point 540 2141"; MS="540 2141"; }
 if [ -n "${MS:-}" ]; then
   log "more settings tap: $MS"
   adb shell input tap $MS
