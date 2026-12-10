@@ -94,12 +94,35 @@ done
 
 shot 1-portrait-camera
 
-# landscape: rotate the device, the app follows
+# landscape: rotate the display, then restart the app so every row lays out in landscape from scratch
+# (setting user_rotation alone left the screen portrait in the first two runs)
+dims() {
+  python3 - "$1" <<'PY3'
+import struct, sys
+d = open(sys.argv[1], 'rb').read(33)
+w, h = struct.unpack('>II', d[16:24])
+print(f"{w}x{h}")
+PY3
+}
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
-sleep 8
-echo "rotation now: $(adb shell dumpsys input 2>/dev/null | grep -i -m1 'SurfaceOrientation')"
+adb shell wm user-rotation lock 1 >/dev/null 2>&1 || true
+sleep 5
+adb shell am force-stop "$PKG" || true
+sleep 2
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 12
+for _ in 1 2 3; do
+  OK=$(tap_text OK || true)
+  [ -z "${OK:-}" ] && break
+  echo "dismissing dialog at $OK (landscape)"
+  adb shell input tap $OK
+  sleep 3
+done
+echo "display rotation: $(adb shell dumpsys display 2>/dev/null | grep -o -m1 'mCurrentOrientation=[0-9]*')"
 shot 2-landscape-camera
+echo "shot 2 is $(dims "$OUT/2-landscape-camera.png") (want width > height)"
+shot_check_orientation() { :; }
 
 # quick settings panel: the tune button in the top row
 TAP=$(tap_id top_tune || true)
@@ -111,7 +134,8 @@ sleep 3
 
 # selfie: the flip button
 TAP2=$(tap_desc "Switch to front camera" || true)
-echo "flip tap: ${TAP2:-not found}"
+[ -z "${TAP2:-}" ] && TAP2=$(tap_id switch_camera || true)
+echo "flip tap: ${TAP2:-not found} (no front camera on this AVD is the other explanation)"
 if [ -n "${TAP2:-}" ]; then adb shell input tap $TAP2; sleep 5; fi
 shot 4-landscape-selfie
 

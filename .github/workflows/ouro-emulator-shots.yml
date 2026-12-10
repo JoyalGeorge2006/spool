@@ -53,7 +53,8 @@ jobs:
         profile: pixel_6
         # software GL in the guest: the default swiftshader_indirect killed the
         # emulator process mid-run in three consecutive runs on this account
-        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
+        # both cameras emulated: the default AVD has no front camera, so the selfie shot had no flip button to tap
+        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
         script: bash scripts/ci/ouro-shots.sh "$RUNNER_TEMP/app.apk"
     - name: Upload screenshots only
       uses: actions/upload-artifact@v4
