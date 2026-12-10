@@ -22,10 +22,14 @@ on:
         description: Short label for the artifact name
         required: false
         default: ouro
+      # google_apis, not default: the AOSP "default" image has no ARM translation
+      # and rejects an arm64-only APK with INSTALL_FAILED_NO_MATCHING_ABIS, which
+      # is how every Ouro build is packaged. Both google_apis and
+      # google_apis_playstore install and run it.
       target:
-        description: AVD system image target (default, google_apis, google_apis_playstore)
+        description: AVD system image target (google_apis, google_apis_playstore, default)
         required: false
-        default: default
+        default: google_apis
 
 permissions:
   contents: read
