@@ -248,7 +248,9 @@ audit_tree() {
 # ouro-coverage: the audit states that have never had a shot.
 #   1. the selfie camera's other focus modes: Eye, then Object (Face is already shot)
 #   2. Video / Night / Pano / Pro in landscape, and the More sheet in landscape
-#   3. the review screen after a capture
+#   3. the state right after a capture (there is no review screen in this build)
+#   4. the review path a user has: open the captured photo from the thumbnail, then come back
+#   5. capture in landscape: does the thumbnail land, does the photo open upright
 #   $1 = APK (0.2.6)
 # ============================================================================
 set -uo pipefail
@@ -398,6 +400,66 @@ adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | hea
 echo "--- review markers in the view tree ---"
 grep -o 'package="[^"]*"' /tmp/ui.xml | sort -u
 shot cov-review
+fi
+
+# ---- 4: the review path a user actually has: open the captured photo from the thumbnail, then come back ----
+if want 4; then
+log "===== 4: gallery open and return, portrait ====="
+ensure_orientation portrait || true
+start_app
+pick_photo
+S=$(tap_id take_photo || true)
+[ -z "${S:-}" ] && S="540 2205"
+log "shutter tap: $S"
+tap_xy $S; sleep 8
+shot cov-thumb-portrait
+G=$(tap_id gallery || true)
+[ -z "${G:-}" ] && G="163 2205"
+log "gallery tap: $G"
+tap_xy $G; sleep 9
+echo "--- activity after the gallery tap ---"
+adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -3
+shot cov-gallery-open
+adb shell input keyevent BACK; sleep 6
+if ! in_app; then
+  log "audit: the app is not in front after BACK from the viewer, starting it"
+  adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 8
+fi
+shot cov-gallery-back
+echo "--- mode row after returning ---"
+ui_dump && python3 - /tmp/ui.xml <<'PY3' || true
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for n in root.iter('node'):
+    if (n.get('text') or '') in ('Photo','Video','Night','Pano','Pro','More'):
+        print(f"  {n.get('text')}: selected={n.get('selected')}")
+PY3
+fi
+
+# ---- 5: capture in landscape: does the thumbnail land, and does the photo open upright ----
+if want 5; then
+log "===== 5: landscape capture, thumbnail and upright ====="
+ensure_orientation landscape || true
+start_app
+audit_tree landscape-before-capture
+S=$(tap_id take_photo || true)
+[ -z "${S:-}" ] && S="320 843"
+log "landscape shutter tap: $S"
+tap_xy $S; sleep 9
+audit_tree landscape-after-capture
+shot cov-landscape-thumb
+G=$(tap_id gallery || true)
+[ -z "${G:-}" ] && G="536 844"
+log "landscape gallery tap: $G"
+tap_xy $G; sleep 9
+echo "--- activity after the landscape gallery tap ---"
+adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -3
+shot cov-landscape-gallery-open
+adb shell input keyevent BACK; sleep 6
+shot cov-landscape-gallery-back
 fi
 
 echo "=== process ==="; adb shell pidof "$PKG" || bad "app is NOT running"
