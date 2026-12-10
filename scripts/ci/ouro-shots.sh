@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
-# Renders the installed Ouro build and captures the screenshots the design lane
-# needs. Run inside an emulator on the CI runner; takes the APK path as $1.
-# Kept in a file because the emulator action runs each script line as its own
-# shell command, so loops and heredocs cannot live inline.
-set -euo pipefail
+# Renders the installed Ouro build and captures the screenshots the design lane needs.
+# Run inside a booted emulator on the CI runner; takes the APK path as $1.
+#
+# Five shots, one PNG each, full screen, no crops:
+#   1-landscape-camera.png          preview fill, shutter/flip/gallery separated
+#   2-landscape-quick-settings.png  quick settings sheet on its landscape branch
+#   3-portrait-camera.png           focus row cells + short mode tile labels
+#   4-portrait-selfie.png           front camera, Auto/Face/Eye/Object row visible
+#   5-portrait-selfie-face.png      same, with Face selected
+#
+# Lane rules learned the hard way:
+#   * rotate with `adb emu rotate` only. `settings put system user_rotation` and
+#     `wm size` / `wm user-rotation lock` never produced a real landscape window.
+#   * restart the app after rotating, or it keeps the orientation it started in.
+#   * dismiss the first-run hint before any shot, or it sits over the UI.
+#   * a failing step must not kill the run. Every shot is attempted, the summary
+#     and the crash log are always printed, and the workflow uploads with
+#     if: always(). Exit status is non-zero only at the very end, and only when a
+#     required shot is missing.
+set -uo pipefail
 
 APK="${1:?path to the debug APK}"
 PKG=com.oreocamera.ouro
@@ -11,79 +26,8 @@ ACT=$PKG/net.sourceforge.opencamera.MainActivity
 OUT="${RUNNER_TEMP:-/tmp}/shots"
 mkdir -p "$OUT"
 
-adb wait-for-device
-for _ in $(seq 1 120); do
-  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-  sleep 2
-done
-
-adb install -r "$APK"
-for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
-         android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION \
-         android.permission.READ_MEDIA_IMAGES android.permission.WRITE_EXTERNAL_STORAGE; do
-  adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
-done
-
-# leave the app in a known state, then start it
-adb shell am force-stop "$PKG" || true
-adb shell am start -W -n "$ACT" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-sleep 12
-
-# centre of the view with this resource id, from the live view tree
-tap_id() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-  python3 - /tmp/ui.xml "$1" <<'PY'
-import re, sys
-try:
-    s = open(sys.argv[1]).read()
-except Exception:
-    sys.exit(0)
-m = re.search(r'resource-id="[^"]*%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % sys.argv[2], s)
-if m:
-    x1, y1, x2, y2 = map(int, m.groups())
-    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-PY
-}
-
-# centre of the view with this content description
-tap_desc() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-  python3 - /tmp/ui.xml "$1" <<'PY'
-import re, sys
-try:
-    s = open(sys.argv[1]).read()
-except Exception:
-    sys.exit(0)
-m = re.search(r'content-desc="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), s)
-if m:
-    x1, y1, x2, y2 = map(int, m.groups())
-    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-PY
-}
-
-# centre of the view with this text
-tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-  python3 - /tmp/ui.xml "$1" <<'PY'
-import re, sys
-try:
-    s = open(sys.argv[1]).read()
-except Exception:
-    sys.exit(0)
-m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), s)
-if m:
-    x1, y1, x2, y2 = map(int, m.groups())
-    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-PY
-}
-
-shot() {
-  adb exec-out screencap -p > "$OUT/$1.png"
-  echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
-}
+log() { echo "[ouro-shots] $*"; }
+bad() { echo "[ouro-shots] !! $*"; }
 
 dims() {
   python3 - "$1" <<'PY'
@@ -97,84 +41,224 @@ print(f"{w}x{h}")
 PY
 }
 
+shot() {
+  local f="$OUT/$1.png"
+  if adb exec-out screencap -p > "$f" 2>/dev/null && [ -s "$f" ]; then
+    log "shot $1: $(dims "$f") $(stat -c%s "$f") bytes"
+  else
+    bad "screencap failed for $1"
+    rm -f "$f"
+  fi
+}
+
+ui_dump() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
+  [ -s /tmp/ui.xml ]
+}
+
+# tap_any <text|desc|id> <value>: tap the centre of the matching node, or of its
+# nearest clickable ancestor. Prints "x y" on success, prints nothing on a miss.
+tap_any() {
+  ui_dump || return 1
+  local xy
+  xy=$(python3 - /tmp/ui.xml "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+path, kind, val = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    sys.exit(0)
+parent = {c: p for p in root.iter() for c in p}
+def centre(n):
+    m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', n.get('bounds') or '')
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return ((x1 + x2) // 2, (y1 + y2) // 2)
+def hit(n):
+    if kind == 'text':
+        return (n.get('text') or '') == val
+    if kind == 'desc':
+        return (n.get('content-desc') or '') == val
+    return (n.get('resource-id') or '').endswith(val)
+for n in root.iter('node'):
+    if not hit(n):
+        continue
+    target, cur = n, n
+    for _ in range(6):
+        p = parent.get(cur)
+        if p is None:
+            break
+        if p.get('clickable') == 'true':
+            target = p
+            break
+        cur = p
+    c = centre(target) or centre(n)
+    if c:
+        print(c[0], c[1])
+        break
+PY
+)
+  [ -n "$xy" ] && echo "$xy"
+}
+
+tap_id()   { tap_any id   "$1"; }
+tap_desc() { tap_any desc "$1"; }
+tap_text() { tap_any text "$1"; }
+
+# dismiss the first-run hint (and any permission / diagnostic dialog) before shots
 dismiss_hints() {
-  for _ in 1 2 3; do
-    local ok
-    ok=$(tap_text OK || true)
-    [ -z "${ok:-}" ] && break
-    echo "dismissing dialog at $ok"
-    adb shell input tap $ok
+  local hit
+  for _ in 1 2 3 4; do
+    hit=""
+    for label in OK Ok Got\ it GOT\ IT Continue CONTINUE Allow Dismiss Dismiss\ hints \
+                 Skip SKIP Not\ now While\ using\ the\ app "While using the app"; do
+      hit=$(tap_text "$label" || true)
+      [ -n "$hit" ] && { log "dismissing dialog ($label) at $hit"; break; }
+    done
+    [ -z "$hit" ] && return 0
+    adb shell input tap $hit
     sleep 3
   done
 }
 
-dismiss_hints
+# portrait|landscape|unknown, read off a real screenshot so the emulator's own
+# rotation state is what counts, not a setting value
+orientation() {
+  adb exec-out screencap -p > /tmp/probe.png 2>/dev/null || { echo unknown; return; }
+  python3 - /tmp/probe.png <<'PY'
+import struct, sys
+try:
+    d = open(sys.argv[1], 'rb').read(33)
+    w, h = struct.unpack('>II', d[16:24])
+except Exception:
+    w = h = 0
+print('landscape' if w > h else 'portrait' if h > w else 'unknown')
+PY
+}
 
-# ---- portrait ----
-shot 1-portrait-camera
-
-# quick settings in portrait: this is where the tile labels were truncating
-TAP=$(tap_id top_tune || true)
-echo "portrait tune tap: ${TAP:-not found}"
-if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
-shot 2-portrait-quick-settings
-adb shell input keyevent BACK
-sleep 3
-
-# selfie in portrait: tap the flip control, then confirm the app says "Switch to back camera"
-flip_selfie() {
-  local t
-  t=$(tap_desc "Switch to front camera" || true)
-  [ -z "${t:-}" ] && t=$(tap_id switch_camera || true)
-  if [ -z "${t:-}" ]; then echo "flip: no control found"; return 1; fi
-  echo "flip tap: $t"
-  adb shell input tap $t
-  sleep 5
-  local back
-  back=$(tap_desc "Switch to back camera" || true)
-  if [ -n "${back:-}" ]; then echo "flip: front camera is live"; return 0; fi
-  echo "flip: still on the back camera"
+# ensure_orientation <portrait|landscape>: `adb emu rotate` only, re-checked after
+# every rotation so a no-op rotate cannot pass silently
+ensure_orientation() {
+  local want="$1" i cur
+  for i in 1 2 3 4; do
+    cur=$(orientation)
+    if [ "$cur" = "$want" ]; then
+      log "orientation is $want"
+      return 0
+    fi
+    log "rotating (is $cur, want $want): adb emu rotate"
+    adb emu rotate 2>&1 | sed 's/^/[emu] /'
+    sleep 5
+  done
+  cur=$(orientation)
+  [ "$cur" = "$want" ] && { log "orientation is $want"; return 0; }
+  bad "could not reach $want orientation (stuck at $cur)"
   return 1
 }
-if ! flip_selfie; then
-  adb shell input keyevent BACK
-  sleep 2
-  flip_selfie || true
-fi
-shot 3-portrait-selfie
-BACK_TAP=$(tap_desc "Switch to back camera" || true)
-if [ -n "${BACK_TAP:-}" ]; then adb shell input tap $BACK_TAP; sleep 4; fi
 
-# ---- landscape: adb emu rotate is the only thing that moves this AVD's display ----
-adb shell settings put system accelerometer_rotation 0 || true
-adb shell settings put system user_rotation 1 || true
-adb shell wm user-rotation lock 1 >/dev/null 2>&1 || true
-sleep 4
-adb emu rotate 2>&1 | sed 's/^/emu: /' || true
-sleep 6
-adb shell am force-stop "$PKG" || true
-sleep 2
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-sleep 12
-dismiss_hints
-echo "display rotation: $(adb shell dumpsys display 2>/dev/null | grep -o -m1 'mCurrentOrientation=[0-9]*')"
-# the temporary diagnostic patch 8 leaves in OuroLandscape.layout: the cached orientation, the
-# window configuration and size, and the computed stack width. Read it back through the run log.
-echo "--- OuroLandscape log ---"
-adb logcat -d -s OuroLandscape | tail -20 || true
-echo "--- end OuroLandscape log ---"
-shot 4-landscape-camera
-echo "landscape shot is $(dims "$OUT/4-landscape-camera.png") (want width > height)"
+# restart so the activity picks up the current orientation
+start_app() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+  sleep 2
+  adb shell am start -W -n "$ACT" 2>&1 | sed 's/^/[start] /'
+  sleep 12
+  dismiss_hints
+  sleep 2
+}
+
+# ---- boot + install -------------------------------------------------------
+adb wait-for-device
+for _ in $(seq 1 120); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+log "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+
+log "installing $APK"
+INSTALL=$(adb install -r "$APK" 2>&1)
+echo "$INSTALL" | sed 's/^/[install] /'
+case "$INSTALL" in
+  *Success*) : ;;
+  *) bad "install did not report Success - nothing can be rendered"
+     echo "=== summary ==="; ls -la "$OUT"; exit 1 ;;
+esac
+
+for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
+         android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION \
+         android.permission.READ_MEDIA_IMAGES android.permission.POST_NOTIFICATIONS \
+         android.permission.WRITE_EXTERNAL_STORAGE; do
+  adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
+done
+
+# ---- portrait ------------------------------------------------------------
+ensure_orientation portrait || true
+start_app
+shot 3-portrait-camera
+
+# selfie: flip, then confirm the app says "Switch to back camera"
+flip_selfie() {
+  local t back
+  t=$(tap_desc "Switch to front camera" || true)
+  [ -z "$t" ] && t=$(tap_id switch_camera || true)
+  if [ -z "$t" ]; then bad "flip: no flip control in the view tree"; return 1; fi
+  log "flip tap: $t"
+  adb shell input tap $t
+  sleep 6
+  back=$(tap_desc "Switch to back camera" || true)
+  if [ -n "$back" ]; then log "flip: front camera is live"; return 0; fi
+  bad "flip: still on the back camera"
+  return 1
+}
+flip_selfie || { adb shell input keyevent BACK; sleep 2; flip_selfie || true; }
+shot 4-portrait-selfie
+
+# Face selected, so the focus mode actually changes
+FACE=$(tap_text Face || true)
+if [ -n "$FACE" ]; then
+  log "focus row: tapping Face at $FACE"
+  adb shell input tap $FACE
+  sleep 4
+  ui_dump || true
+  echo "--- focus row nodes ---"
+  grep -o '<node[^>]*text="\(Auto\|Face\|Eye\|Object\)"[^>]*>' /tmp/ui.xml 2>/dev/null | cut -c1-220
+  echo "--- end focus row nodes ---"
+else
+  bad "focus row: no Face tile in the view tree"
+fi
+shot 5-portrait-selfie-face
+
+# ---- landscape: adb emu rotate is the only thing that moves this AVD's display
+ensure_orientation landscape || true
+start_app
+log "display rotation: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+log "window size: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'cur=[0-9]*x[0-9]*')"
+shot 1-landscape-camera
 
 TAP=$(tap_id top_tune || true)
-echo "landscape tune tap: ${TAP:-not found}"
+log "landscape tune tap: ${TAP:-not found}"
 if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
-shot 5-landscape-quick-settings
-adb shell input keyevent BACK
-sleep 3
+shot 2-landscape-quick-settings
 
-# crash evidence, so a dead app is obvious in the log rather than in a blank shot
-echo "--- process ---"
-adb shell pidof "$PKG" || echo "NOT RUNNING"
-echo "--- crashes ---"
-adb logcat -d -b crash | tail -40 || true
+# ---- evidence, so a dead app or a missing shot is obvious in the log ------
+echo "=== process ==="
+adb shell pidof "$PKG" || bad "app is NOT running"
+echo "=== crashes ==="
+adb logcat -d -b crash 2>/dev/null | tail -40
+echo "=== summary ==="
+missing=0
+for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
+         4-portrait-selfie 5-portrait-selfie-face; do
+  f="$OUT/$n.png"
+  if [ -s "$f" ]; then
+    echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
+  else
+    echo "$n.png MISSING"
+    missing=$((missing + 1))
+  fi
+done
+[ "$missing" -eq 0 ] || { bad "$missing required shot(s) missing"; exit 1; }
+log "all five shots captured"
