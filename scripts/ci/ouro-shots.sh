@@ -283,8 +283,15 @@ shot 2-landscape-quick-settings
 # ---- audit shots: live rotation without a restart, and the portrait sheet ----
 # the two rotations above all restart the activity, which hides anything that only goes wrong when the live
 # layout is re-placed on a running activity. These two rotate in place, with the app left running.
+# BACK closes the settings sheet, but with no sheet open it backs out of the activity and leaves the launcher on screen, which
+# is what put a home screen in the rotation shots. So after it, bring the activity back to the front without restarting the
+# process: the rotation under test is still a live rotation of the running activity.
 adb shell input keyevent BACK; sleep 3
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 5
 clear_anr
+log "before the rotation: $(adb shell dumpsys activity activities 2>/dev/null | grep -o -m1 'ResumedActivity: [^ ]*')"
+
 # one rotation, waited for by reading the display back: a fixed sleep once captured a landscape screen under a
 # portrait file name, which tells the audit nothing
 # The shot is taken after the rotation settles, not on the first frame: a frame captured mid-transition is not a layout.
