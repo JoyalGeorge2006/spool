@@ -54,6 +54,23 @@ clear_anr() {
   fi
 }
 
+# control bounds for the audit: which controls exist, where they are and whether they are visible, straight out of the
+# view tree. A screenshot can show a control missing; this says whether it was moved, hidden or never placed.
+audit_tree() {
+  ui_dump || { bad "audit_tree $1: no view tree"; return 1; }
+  echo "--- control bounds $1 ---"
+  for id in preview take_photo gallery switch_camera mode_bar zoom_pills focus_modes top_tune; do
+    local line
+    line=$(grep -o "<node[^>]*resource-id=\"$PKG:id/$id\"[^>]*>" /tmp/ui.xml | head -1)
+    if [ -z "$line" ]; then
+      echo "[$id] not in the view tree"
+    else
+      echo "[$id] $(echo "$line" | grep -o 'bounds="[^"]*"') $(echo "$line" | grep -o 'visible-to-user="[^"]*"')"
+    fi
+  done
+  echo "--- end control bounds $1 ---"
+}
+
 shot() {
   local f="$OUT/$1.png"
   clear_anr
@@ -265,13 +282,23 @@ adb shell input keyevent BACK; sleep 3
 clear_anr
 # one rotation, waited for by reading the display back: a fixed sleep once captured a landscape screen under a
 # portrait file name, which tells the audit nothing
+# The shot is taken after the rotation settles, not on the first frame: a frame captured mid-transition is not a layout.
 adb emu rotate; sleep 6
-for _ in 1 2 3 4 5; do [ "$(orientation)" = "portrait" ] && break; sleep 3; done
-log "live rotation 1 (app not restarted): $(orientation), $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+for _ in $(seq 1 10); do [ "$(orientation)" = "portrait" ] && break; sleep 3; done
+sleep 8
+clear_anr
+log "live rotation 1 (app not restarted): orientation=$(orientation) $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+audit_tree live-rotation-1
 shot 6-portrait-after-live-rotation
+sleep 6
+clear_anr
+shot 6b-portrait-after-live-rotation-settled
 adb emu rotate; sleep 6
-for _ in 1 2 3 4 5; do [ "$(orientation)" = "landscape" ] && break; sleep 3; done
-log "live rotation 2 (app not restarted): $(orientation)"
+for _ in $(seq 1 10); do [ "$(orientation)" = "landscape" ] && break; sleep 3; done
+sleep 8
+clear_anr
+log "live rotation 2 (app not restarted): orientation=$(orientation) $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+audit_tree live-rotation-2
 shot 7-landscape-after-live-rotation
 
 # portrait quick settings: the four-across sheet and its tile labels
@@ -292,7 +319,7 @@ echo "=== summary ==="
 missing=0
 for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
          4-portrait-selfie 5-portrait-selfie-face 6-portrait-after-live-rotation \
-         7-landscape-after-live-rotation 8-portrait-quick-settings; do
+         6b-portrait-after-live-rotation-settled 7-landscape-after-live-rotation 8-portrait-quick-settings; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then
     echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
