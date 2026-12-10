@@ -252,6 +252,7 @@ log "display rotation: $(adb shell dumpsys window displays 2>/dev/null | grep -o
 log "window size: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'cur=[0-9]*x[0-9]*')"
 shot 1-landscape-camera
 
+clear_anr
 TAP=$(tap_id top_tune || true)
 log "landscape tune tap: ${TAP:-not found}"
 if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
@@ -261,15 +262,22 @@ shot 2-landscape-quick-settings
 # the two rotations above all restart the activity, which hides anything that only goes wrong when the live
 # layout is re-placed on a running activity. These two rotate in place, with the app left running.
 adb shell input keyevent BACK; sleep 3
-adb emu rotate; sleep 7
-log "live rotation, app not restarted: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+clear_anr
+# one rotation, waited for by reading the display back: a fixed sleep once captured a landscape screen under a
+# portrait file name, which tells the audit nothing
+adb emu rotate; sleep 6
+for _ in 1 2 3 4 5; do [ "$(orientation)" = "portrait" ] && break; sleep 3; done
+log "live rotation 1 (app not restarted): $(orientation), $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
 shot 6-portrait-after-live-rotation
-adb emu rotate; sleep 7
+adb emu rotate; sleep 6
+for _ in 1 2 3 4 5; do [ "$(orientation)" = "landscape" ] && break; sleep 3; done
+log "live rotation 2 (app not restarted): $(orientation)"
 shot 7-landscape-after-live-rotation
 
 # portrait quick settings: the four-across sheet and its tile labels
 ensure_orientation portrait || true
 start_app
+clear_anr
 PT=$(tap_id top_tune || true)
 log "portrait tune tap: ${PT:-not found}"
 if [ -n "${PT:-}" ]; then adb shell input tap $PT; sleep 4; fi
