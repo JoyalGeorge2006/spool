@@ -41,8 +41,22 @@ print(f"{w}x{h}")
 PY
 }
 
+# An "isn't responding" dialog from the launcher or a system app lands on top of the viewfinder after a rotation on this slow
+# AVD. It is not the app under test and a shot with it in the middle is worthless, so every shot clears it first by tapping
+# Wait (never Close app: the dialog belongs to another process and its state is not ours to change).
+clear_anr() {
+  local hit
+  hit=$(tap_text "Wait" || true)
+  if [ -n "$hit" ]; then
+    log "clearing an ANR dialog (Wait) at $hit"
+    adb shell input tap $hit
+    sleep 3
+  fi
+}
+
 shot() {
   local f="$OUT/$1.png"
+  clear_anr
   if adb exec-out screencap -p > "$f" 2>/dev/null && [ -s "$f" ]; then
     log "shot $1: $(dims "$f") $(stat -c%s "$f") bytes"
   else
