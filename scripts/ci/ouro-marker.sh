@@ -361,7 +361,7 @@ tap_xy $A; sleep 3
 log "preview tap at 700 400 (the marker must be drawn at 700,400)"
 # The auto marker is drawn about 1 s after the tap on this AVD and hides at 1.5 s, so the visible window is a handful of
 # frames. Record the screen across the tap so the frames inside that window survive, and take two bare screencaps as well.
-adb shell rm -f /sdcard/tap.mp4 /sdcard/tapraw1.raw /sdcard/tapraw2.raw /sdcard/tapraw3.raw /sdcard/tapraw4.raw >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/tap.mp4 /sdcard/tapraw1.raw /sdcard/tapraw2.raw /sdcard/tapraw3.raw /sdcard/tapraw4.raw /sdcard/tapraw5.raw /sdcard/tapraw6.raw >/dev/null 2>&1 || true
 adb shell screenrecord --time-limit 14 --bit-rate 4000000 /sdcard/tap.mp4 >/dev/null 2>&1 &
 REC=$!
 sleep 2
@@ -370,8 +370,11 @@ if ! in_app; then bad "the app is not in front before the tap at 700 400, the ta
 # grabs are raw framebuffer dumps, not PNG: on this AVD PNG encoding takes seconds, so a second PNG grab always landed after
 # the marker had hidden, and screencap reads the framebuffer at the moment it starts. Three grabs from 0.9 s after the tap
 # cover the ~1 s it takes the marker to appear and the 1.5 s it lives.
-adb shell 'input tap 700 400; sleep 0.6; screencap /sdcard/tapraw1.raw; screencap /sdcard/tapraw2.raw; screencap /sdcard/tapraw3.raw; screencap /sdcard/tapraw4.raw' 2>&1 | sed 's/^/[tap] /'
-for i in 1 2 3 4; do
+# A single tap leaves the marker up for about 1.5 s from the touch, and on this AVD a raw grab costs about a second, so one tap
+# and one grab raced the marker's own fade and lost three times. Each tap re-shows the marker at the same point, so tap and
+# grab in a loop: the marker is up for the whole train and the grabs cannot all miss it.
+adb shell 'for i in 1 2 3 4 5 6; do input tap 700 400; screencap /sdcard/tapraw$i.raw; done' 2>&1 | sed 's/^/[tap] /'
+for i in 1 2 3 4 5 6; do
   if adb pull /sdcard/tapraw$i.raw "$OUT/tapraw$i.raw" >/dev/null 2>&1 && [ -s "$OUT/tapraw$i.raw" ]; then
     log "raw $i: $(stat -c%s "$OUT/tapraw$i.raw") bytes"
   else
@@ -393,7 +396,7 @@ echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
 EXPECT=""
 want track && EXPECT="$EXPECT marker-portrait marker-landscape marker-portrait-back"
-want tap && EXPECT="$EXPECT tapraw1.raw tapraw2.raw tapraw3.raw tapraw4.raw"
+want tap && EXPECT="$EXPECT tapraw1.raw tapraw2.raw tapraw3.raw tapraw4.raw tapraw5.raw tapraw6.raw"
 for n in $EXPECT; do
   case "$n" in
     *.raw) f="$OUT/$n" ;;
