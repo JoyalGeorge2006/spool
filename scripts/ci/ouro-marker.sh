@@ -252,6 +252,11 @@ audit_tree() {
 # ============================================================================
 set -uo pipefail
 APK="${1:?path to the debug APK}"
+# which checks to run: "all", or a comma list of "track" (portrait track, live rotate, rotate back) and "tap" (landscape
+# tap-to-focus). The tap check is re-runnable on its own because the auto marker hides after 1.5 s and a late screenshot
+# catches an empty frame.
+ONLY="${2:-all}"
+want() { [ "$ONLY" = all ] && return 0; case ",$ONLY," in *",$1,"*) return 0;; esac; return 1; }
 PKG=com.oreocamera.ouro
 ACT=$PKG/net.sourceforge.opencamera.MainActivity
 OUT="${RUNNER_TEMP:-/tmp}/shots"
@@ -295,6 +300,7 @@ audit_tree cold-portrait
 echo "marker view: $(bounds_of focus_marker)"
 echo "preview view: $(bounds_of preview)"
 
+if want track; then
 O=$(tap_text "Object" || true)
 [ -z "${O:-}" ] && { log "audit: Object not in the view tree, tapping its verified portrait point 905 1853"; O="905 1853"; }
 log "object chip tap: $O"
@@ -321,7 +327,9 @@ ensure_orientation portrait || true
 sleep 8
 diag portrait-back
 shot marker-portrait-back
+fi
 
+if want tap; then
 echo "=== landscape tap-to-focus: the square must land on the tap ==="
 ensure_orientation landscape || true
 sleep 4
@@ -330,15 +338,20 @@ A=$(tap_text "Auto" || true)
 log "auto chip tap: $A"
 tap_xy $A; sleep 3
 log "preview tap at 700 400 (the marker must be drawn at 700,400)"
-tap_xy 700 400; sleep 4
-diag landscape-tap
+tap_xy 700 400
+sleep 0.3   # the auto marker hides 1.5 s after the tap: shoot before it fades
 shot marker-landscape-tap
+diag landscape-tap
+fi
 
 echo "=== process ==="; adb shell pidof "$PKG" || bad "app is NOT running"
 echo "=== anr ==="; adb logcat -d -b events 2>/dev/null | grep -i 'am_anr' | tail -5
 echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
-for n in marker-portrait marker-landscape marker-portrait-back marker-landscape-tap; do
+EXPECT=""
+want track && EXPECT="$EXPECT marker-portrait marker-landscape marker-portrait-back"
+want tap && EXPECT="$EXPECT marker-landscape-tap"
+for n in $EXPECT; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
 done

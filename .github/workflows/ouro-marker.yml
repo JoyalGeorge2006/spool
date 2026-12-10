@@ -19,6 +19,10 @@ on:
         description: AVD system image target
         required: false
         default: google_apis
+      only:
+        description: Which checks to run - all, or a comma list of track,tap
+        required: false
+        default: all
 
 permissions:
   contents: read
@@ -50,7 +54,7 @@ jobs:
         target: ${{ inputs.target }}
         profile: pixel_6
         emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-        script: bash scripts/ci/ouro-marker.sh "$RUNNER_TEMP/app.apk"
+        script: bash scripts/ci/ouro-marker.sh "$RUNNER_TEMP/app.apk" "${{ inputs.only }}"
     - name: Upload the shots
       if: always()
       uses: actions/upload-artifact@v4
