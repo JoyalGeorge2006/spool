@@ -330,8 +330,14 @@ adb shell am force-stop com.google.android.calendar >/dev/null 2>&1 || true
 # ---- helper: go from anywhere back to the viewfinder -----------------------------------------
 back_to_camera() {
   local i
-  for i in 1 2 3 4 5; do
-    if ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml; then return 0; fi
+  # Not by grepping the view tree for id/mode_bar: the MainActivity underneath a settings screen stays in the hierarchy, so
+  # that check passes while the settings page is still on top, and the next tap lands on a settings row instead of the
+  # viewfinder. That is exactly how the Pro tab shots in the first run became a preference dialog. Ask the window manager
+  # which window has focus instead.
+  for i in 1 2 3 4 5 6; do
+    if adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -q "$PKG/net.sourceforge.opencamera.MainActivity"; then
+      return 0
+    fi
     adb shell input keyevent BACK
     sleep 2
   done
@@ -385,7 +391,9 @@ else
   if ui_dump; then cp /tmp/ui.xml "$OUT/42-resolution-dialog.xml"; fi
   adb shell input keyevent BACK; sleep 3
 fi
-back_to_camera || true
+if ! back_to_camera; then
+  bad "3: not on the viewfinder, so the Pro tab shots are void rather than taken on the wrong screen"
+else
 
 # ---- 3: every Pro panel tab -------------------------------------------------------------------
 # Only the ISO tab has ever been shot; Shutter, EV, Focus and WB are separate layouts inside the same card.
@@ -405,6 +413,7 @@ for tab in Shutter EV Focus WB; do
   shot "44-pro-$(echo $tab | tr 'A-Z' 'a-z')"
 done
 if ui_dump; then cp /tmp/ui.xml "$OUT/44-pro.xml"; fi
+fi
 
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
