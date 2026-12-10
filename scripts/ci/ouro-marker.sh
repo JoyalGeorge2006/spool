@@ -86,6 +86,19 @@ shot() {
   fi
 }
 
+fast_shot() {
+  # Bare screencap: no ANR check, no foreground check, no uiautomator dump. The caller has just confirmed the app is in front,
+  # and this runs inside a window of about half a second (the auto marker is drawn about 1 s after the tap and hides at 1.5 s),
+  # where clear_anr's uiautomator dump alone costs 10 s and the shot lands on an empty frame.
+  local f="$OUT/$1.png"
+  if adb exec-out screencap -p > "$f" 2>/dev/null && [ -s "$f" ]; then
+    log "shot $1: $(dims "$f") $(stat -c%s "$f") bytes"
+  else
+    bad "screencap failed for $1"
+    rm -f "$f"
+  fi
+}
+
 ui_dump() {
   # uiautomator is flaky on a device that is drawing a camera preview: it fails with "null root node returned by
   # UiTestAutomationBridge" and writes nothing. Retry inside the helper so every caller gets the same patience, and keep its own
@@ -338,9 +351,22 @@ A=$(tap_text "Auto" || true)
 log "auto chip tap: $A"
 tap_xy $A; sleep 3
 log "preview tap at 700 400 (the marker must be drawn at 700,400)"
+# The auto marker is drawn about 1 s after the tap on this AVD and hides at 1.5 s, so the visible window is a handful of
+# frames. Record the screen across the tap so the frames inside that window survive, and take two bare screencaps as well.
+adb shell rm -f /sdcard/tap.mp4 >/dev/null 2>&1 || true
+adb shell screenrecord --time-limit 12 --bit-rate 4000000 /sdcard/tap.mp4 >/dev/null 2>&1 &
+REC=$!
+sleep 3
 tap_xy 700 400
-sleep 0.3   # the auto marker hides 1.5 s after the tap: shoot before it fades
-shot marker-landscape-tap
+sleep 0.7
+fast_shot marker-landscape-tap-a
+fast_shot marker-landscape-tap-b
+wait $REC || true
+if adb pull /sdcard/tap.mp4 "$OUT/marker-landscape-tap.mp4" >/dev/null 2>&1 && [ -s "$OUT/marker-landscape-tap.mp4" ]; then
+  log "recording: $(stat -c%s "$OUT/marker-landscape-tap.mp4") bytes"
+else
+  bad "screenrecord produced nothing to pull"
+fi
 diag landscape-tap
 fi
 
@@ -350,7 +376,7 @@ echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
 EXPECT=""
 want track && EXPECT="$EXPECT marker-portrait marker-landscape marker-portrait-back"
-want tap && EXPECT="$EXPECT marker-landscape-tap"
+want tap && EXPECT="$EXPECT marker-landscape-tap-a marker-landscape-tap-b"
 for n in $EXPECT; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
