@@ -1,0 +1,69 @@
+name: Ouro probe (dispatch only, no build, no release)
+# One emulator run, two questions: what the object-mode grab costs (diagnostic
+# build) and where the landscape zoom banding comes from (0.2.6). Numbers and
+# screenshots come out of the same run. Dispatch only, one run at a time.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Direct download URL for the diagnostic debug APK
+        required: true
+      apk_sha256:
+        description: Expected SHA-256 of the diagnostic APK
+        required: true
+      base_url:
+        description: Direct download URL for the 0.2.6 APK
+        required: true
+      base_sha256:
+        description: Expected SHA-256 of the 0.2.6 APK
+        required: true
+      label:
+        description: Short label for the artifact name
+        required: false
+        default: probe
+      target:
+        description: AVD system image target
+        required: false
+        default: google_apis
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - name: Fetch both APKs and verify their hashes
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        curl -sSL --retry 3 -o app.apk "${{ inputs.apk_url }}"
+        curl -sSL --retry 3 -o base.apk "${{ inputs.base_url }}"
+        echo "${{ inputs.apk_sha256 }}  app.apk" | sha256sum -c -
+        echo "${{ inputs.base_sha256 }}  base.apk" | sha256sum -c -
+        ls -la app.apk base.apk
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - uses: actions/checkout@v4
+    - name: Probe the grab cost and the landscape zoom
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: ${{ inputs.target }}
+        profile: pixel_6
+        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+        script: bash scripts/ci/ouro-probe.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/base.apk"
+    - name: Upload the probe screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ouro-probe-${{ inputs.label }}
+        path: ${{ runner.temp }}/shots/*.png
+        retention-days: 3
+        if-no-files-found: warn
