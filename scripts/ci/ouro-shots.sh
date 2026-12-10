@@ -57,6 +57,7 @@ clear_anr() {
 # control bounds for the audit: which controls exist, where they are and whether they are visible, straight out of the
 # view tree. A screenshot can show a control missing; this says whether it was moved, hidden or never placed.
 audit_tree() {
+  clear_anr
   ui_dump || { bad "audit_tree $1: no view tree"; return 1; }
   echo "--- control bounds $1 ---"
   for id in preview take_photo gallery switch_camera mode_bar zoom_pills focus_modes top_tune; do
@@ -283,8 +284,7 @@ clear_anr
 # one rotation, waited for by reading the display back: a fixed sleep once captured a landscape screen under a
 # portrait file name, which tells the audit nothing
 # The shot is taken after the rotation settles, not on the first frame: a frame captured mid-transition is not a layout.
-adb emu rotate; sleep 6
-for _ in $(seq 1 10); do [ "$(orientation)" = "portrait" ] && break; sleep 3; done
+ensure_orientation portrait || bad "live rotation 1: the display never reached portrait"
 sleep 8
 clear_anr
 log "live rotation 1 (app not restarted): orientation=$(orientation) $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
@@ -293,8 +293,7 @@ shot 6-portrait-after-live-rotation
 sleep 6
 clear_anr
 shot 6b-portrait-after-live-rotation-settled
-adb emu rotate; sleep 6
-for _ in $(seq 1 10); do [ "$(orientation)" = "landscape" ] && break; sleep 3; done
+ensure_orientation landscape || bad "live rotation 2: the display never reached landscape"
 sleep 8
 clear_anr
 log "live rotation 2 (app not restarted): orientation=$(orientation) $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
