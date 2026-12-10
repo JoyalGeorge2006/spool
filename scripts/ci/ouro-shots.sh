@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Renders the installed Ouro build and captures the four screenshots the design
+# lane needs. Run inside an emulator on the CI runner; takes the APK path as $1.
+# Kept in a file because the emulator action runs each script line as its own
+# shell command, so loops and heredocs cannot live inline.
+set -euo pipefail
+
+APK="${1:?path to the debug APK}"
+PKG=com.oreocamera.ouro
+ACT=$PKG/net.sourceforge.opencamera.MainActivity
+OUT="${RUNNER_TEMP:-/tmp}/shots"
+mkdir -p "$OUT"
+
+adb wait-for-device
+for _ in $(seq 1 120); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+
+adb install -r "$APK"
+for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
+         android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION \
+         android.permission.READ_MEDIA_IMAGES android.permission.WRITE_EXTERNAL_STORAGE; do
+  adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
+done
+
+# leave the app in a known state, then start it
+adb shell am force-stop "$PKG" || true
+adb shell am start -W -n "$ACT" || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+sleep 12
+
+# centre of the view with this resource id, from the live view tree
+tap_id() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  python3 - /tmp/ui.xml "$1" <<'PY'
+import re, sys
+try:
+    s = open(sys.argv[1]).read()
+except Exception:
+    sys.exit(0)
+m = re.search(r'resource-id="[^"]*%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % sys.argv[2], s)
+if m:
+    x1, y1, x2, y2 = map(int, m.groups())
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+PY
+}
+
+# centre of the view with this content description
+tap_desc() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  python3 - /tmp/ui.xml "$1" <<'PY'
+import re, sys
+try:
+    s = open(sys.argv[1]).read()
+except Exception:
+    sys.exit(0)
+m = re.search(r'content-desc="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), s)
+if m:
+    x1, y1, x2, y2 = map(int, m.groups())
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+PY
+}
+
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"
+  echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
+}
+
+shot 1-portrait-camera
+
+# landscape: rotate the device, the app follows
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 6
+shot 2-landscape-camera
+
+# quick settings panel: the tune button in the top row
+TAP=$(tap_id top_tune || true)
+echo "tune tap: ${TAP:-not found}"
+if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
+shot 3-landscape-quick-settings
+adb shell input keyevent BACK
+sleep 3
+
+# selfie: the flip button
+TAP2=$(tap_desc "Switch to front camera" || true)
+echo "flip tap: ${TAP2:-not found}"
+if [ -n "${TAP2:-}" ]; then adb shell input tap $TAP2; sleep 5; fi
+shot 4-landscape-selfie
+
+# crash evidence, so a dead app is obvious in the log rather than in a blank shot
+echo "--- process ---"
+adb shell pidof "$PKG" || echo "NOT RUNNING"
+echo "--- crashes ---"
+adb logcat -d -b crash | tail -40 || true
