@@ -94,20 +94,29 @@ done
 
 shot 1-portrait-camera
 
-# landscape: rotate the display, then restart the app so every row lays out in landscape from scratch
-# (setting user_rotation alone left the screen portrait in the first two runs)
-dims() {
-  python3 - "$1" <<'PY3'
+# landscape: three ways to rotate, probed in order, because settings + wm alone left the
+# display at mCurrentOrientation=0 in two consecutive runs
+probe() {
+  adb exec-out screencap -p > /tmp/probe.png 2>/dev/null || true
+  python3 - /tmp/probe.png "$1" <<'PY3'
 import struct, sys
-d = open(sys.argv[1], 'rb').read(33)
-w, h = struct.unpack('>II', d[16:24])
-print(f"{w}x{h}")
+try:
+    d = open(sys.argv[1], 'rb').read(33)
+    w, h = struct.unpack('>II', d[16:24])
+except Exception:
+    w, h = 0, 0
+print(f"{sys.argv[2]}: {w}x{h}" + (" LANDSCAPE" if w > h else " portrait"))
 PY3
 }
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
-adb shell wm user-rotation lock 1 >/dev/null 2>&1 || true
+adb shell settings put system accelerometer_rotation 0 || true
+adb shell settings put system user_rotation 1 || true
+adb shell wm user-rotation lock 1 2>&1 | sed 's/^/wm: /' || true
 sleep 5
+probe "after settings+wm"
+adb emu rotate 2>&1 | sed 's/^/emu: /' || true
+sleep 6
+probe "after emu rotate"
+# restart the app so every row lays out in landscape from scratch, not just re-measured
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
@@ -120,6 +129,7 @@ for _ in 1 2 3; do
   sleep 3
 done
 echo "display rotation: $(adb shell dumpsys display 2>/dev/null | grep -o -m1 'mCurrentOrientation=[0-9]*')"
+probe "before shot 2"
 shot 2-landscape-camera
 echo "shot 2 is $(dims "$OUT/2-landscape-camera.png") (want width > height)"
 shot_check_orientation() { :; }
@@ -137,6 +147,7 @@ TAP2=$(tap_desc "Switch to front camera" || true)
 [ -z "${TAP2:-}" ] && TAP2=$(tap_id switch_camera || true)
 echo "flip tap: ${TAP2:-not found} (no front camera on this AVD is the other explanation)"
 if [ -n "${TAP2:-}" ]; then adb shell input tap $TAP2; sleep 5; fi
+echo "camera in use: $(adb logcat -d 2>/dev/null | grep -iE 'Camera[0-9]?.*(open|id)|openCamera' | tail -3 | tr '\n' ' ')"
 shot 4-landscape-selfie
 
 # crash evidence, so a dead app is obvious in the log rather than in a blank shot
