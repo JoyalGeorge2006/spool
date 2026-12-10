@@ -57,7 +57,17 @@ clear_anr() {
 # control bounds for the audit: which controls exist, where they are and whether they are visible, straight out of the
 # view tree. A screenshot can show a control missing; this says whether it was moved, hidden or never placed.
 audit_tree() {
-  clear_anr
+  # the tree is not always ready when the app has just started or just rotated: retry until a control we know about is in
+  # it, so a baseline is never silently empty.
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    clear_anr
+    if ui_dump && grep -q "id/take_photo" /tmp/ui.xml; then
+      break
+    fi
+    log "audit_tree $1: view tree not ready (attempt $attempt), waiting"
+    sleep 4
+  done
   ui_dump || { bad "audit_tree $1: no view tree"; return 1; }
   echo "--- control bounds $1 ---"
   for id in preview take_photo gallery switch_camera mode_bar zoom_pills focus_modes top_tune; do
