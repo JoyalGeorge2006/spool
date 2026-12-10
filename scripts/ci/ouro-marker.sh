@@ -353,14 +353,23 @@ tap_xy $A; sleep 3
 log "preview tap at 700 400 (the marker must be drawn at 700,400)"
 # The auto marker is drawn about 1 s after the tap on this AVD and hides at 1.5 s, so the visible window is a handful of
 # frames. Record the screen across the tap so the frames inside that window survive, and take two bare screencaps as well.
-adb shell rm -f /sdcard/tap.mp4 >/dev/null 2>&1 || true
-adb shell screenrecord --time-limit 12 --bit-rate 4000000 /sdcard/tap.mp4 >/dev/null 2>&1 &
+adb shell rm -f /sdcard/tap.mp4 /sdcard/tapraw1.raw /sdcard/tapraw2.raw /sdcard/tapraw3.raw >/dev/null 2>&1 || true
+adb shell screenrecord --time-limit 14 --bit-rate 4000000 /sdcard/tap.mp4 >/dev/null 2>&1 &
 REC=$!
-sleep 3
-tap_xy 700 400
-sleep 0.7
-fast_shot marker-landscape-tap-a
-fast_shot marker-landscape-tap-b
+sleep 2
+if ! in_app; then bad "the app is not in front before the tap at 700 400, the tap is void"; fi
+# One device-side shell for the tap and the grabs, because a host round trip per step costs more than the window itself. The
+# grabs are raw framebuffer dumps, not PNG: on this AVD PNG encoding takes seconds, so a second PNG grab always landed after
+# the marker had hidden, and screencap reads the framebuffer at the moment it starts. Three grabs from 0.9 s after the tap
+# cover the ~1 s it takes the marker to appear and the 1.5 s it lives.
+adb shell 'input tap 700 400; sleep 0.9; screencap /sdcard/tapraw1.raw; screencap /sdcard/tapraw2.raw; screencap /sdcard/tapraw3.raw' 2>&1 | sed 's/^/[tap] /'
+for i in 1 2 3; do
+  if adb pull /sdcard/tapraw$i.raw "$OUT/tapraw$i.raw" >/dev/null 2>&1 && [ -s "$OUT/tapraw$i.raw" ]; then
+    log "raw $i: $(stat -c%s "$OUT/tapraw$i.raw") bytes"
+  else
+    bad "raw $i did not pull"
+  fi
+done
 wait $REC || true
 if adb pull /sdcard/tap.mp4 "$OUT/marker-landscape-tap.mp4" >/dev/null 2>&1 && [ -s "$OUT/marker-landscape-tap.mp4" ]; then
   log "recording: $(stat -c%s "$OUT/marker-landscape-tap.mp4") bytes"
@@ -376,7 +385,7 @@ echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
 EXPECT=""
 want track && EXPECT="$EXPECT marker-portrait marker-landscape marker-portrait-back"
-want tap && EXPECT="$EXPECT marker-landscape-tap-a marker-landscape-tap-b"
+want tap && EXPECT="$EXPECT tapraw1.raw tapraw2.raw tapraw3.raw"
 for n in $EXPECT; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
