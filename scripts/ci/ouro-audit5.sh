@@ -370,14 +370,23 @@ open_settings() {
 
 PAGE=""
 open_page() {
-  local want="$1" t
-  back_to_camera || { bad "open_page $want: no viewfinder to start from"; return 1; }
-  open_settings || return 1
-  t=$(tap_text "$want" || true)
-  if [ -z "${t:-}" ]; then bad "open_page $want: the row is not on the settings home"; return 1; fi
-  tap_xy $t; sleep 5
-  PAGE="$want"
-  log "on $want"
+  local want="$1" t try
+  for try in 1 2 3; do
+    back_to_camera || { bad "open_page $want: no viewfinder to start from"; return 1; }
+    sleep 3
+    open_settings || true
+    t=$(tap_text "$want" || true)
+    if [ -n "${t:-}" ]; then
+      tap_xy $t; sleep 5
+      PAGE="$want"; log "on $want (try $try)"
+      return 0
+    fi
+    bad "open_page $want try $try: the row is not on the settings home, saving what is on screen"
+    shot "void-open-$(echo $want | tr ' ' '-')-try$try"
+    if ui_dump; then cp /tmp/ui.xml "$OUT/void-open-try$try.xml"; fi
+    sleep 4
+  done
+  return 1
 }
 
 # find_row <title>: tap it, scrolling up to three times if it is below the fold.
