@@ -361,11 +361,16 @@ open_page() {
   sleep 5
   shot "$name"
   if ui_dump; then cp /tmp/ui.xml "$OUT/$name.xml"; fi
-  # every one of these pages runs past the fold, so the lower half is its own shot: a row that loses its toggle or its
-  # summary further down is invisible in the top shot
-  adb shell input swipe 540 1900 540 900 300
-  sleep 3
-  shot "$name-scrolled"
+  # Every one of these pages runs past the fold. The scrolled shot is for the eye; the dumps are for the sweep, which needs
+  # every row on the page rather than the rows that fit, so scroll in three steps and keep a dump of each. uiautomator only
+  # reports what is on screen, so the union of the dumps is the page.
+  local step
+  for step in 1 2 3; do
+    adb shell input swipe 540 1900 540 900 300
+    sleep 3
+    if ui_dump; then cp /tmp/ui.xml "$OUT/$name-s$step.xml"; fi
+    if [ "$step" = 1 ]; then shot "$name-scrolled"; fi
+  done
   adb shell input keyevent BACK
   sleep 3
   adb shell input swipe 540 900 540 1700 300
