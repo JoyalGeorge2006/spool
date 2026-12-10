@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Renders the installed Ouro build and captures the four screenshots the design
-# lane needs. Run inside an emulator on the CI runner; takes the APK path as $1.
+# Renders the installed Ouro build and captures the screenshots the design lane
+# needs. Run inside an emulator on the CI runner; takes the APK path as $1.
 # Kept in a file because the emulator action runs each script line as its own
 # shell command, so loops and heredocs cannot live inline.
 set -euo pipefail
@@ -63,16 +63,11 @@ if m:
 PY
 }
 
-shot() {
-  adb exec-out screencap -p > "$OUT/$1.png"
-  echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
-}
-
-# the first-run hint is modal and covers the camera; tap its button until it is gone
+# centre of the view with this text
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
-  python3 - /tmp/ui.xml "$1" <<'PY2'
+  python3 - /tmp/ui.xml "$1" <<'PY'
 import re, sys
 try:
     s = open(sys.argv[1]).read()
@@ -82,73 +77,96 @@ m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.esca
 if m:
     x1, y1, x2, y2 = map(int, m.groups())
     print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-PY2
+PY
 }
-for _ in 1 2 3; do
-  OK=$(tap_text OK || true)
-  [ -z "${OK:-}" ] && break
-  echo "dismissing dialog at $OK"
-  adb shell input tap $OK
-  sleep 3
-done
 
-shot 1-portrait-camera
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"
+  echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
+}
 
-# landscape: three ways to rotate, probed in order, because settings + wm alone left the
-# display at mCurrentOrientation=0 in two consecutive runs
-probe() {
-  adb exec-out screencap -p > /tmp/probe.png 2>/dev/null || true
-  python3 - /tmp/probe.png "$1" <<'PY3'
+dims() {
+  python3 - "$1" <<'PY'
 import struct, sys
 try:
     d = open(sys.argv[1], 'rb').read(33)
     w, h = struct.unpack('>II', d[16:24])
 except Exception:
     w, h = 0, 0
-print(f"{sys.argv[2]}: {w}x{h}" + (" LANDSCAPE" if w > h else " portrait"))
-PY3
+print(f"{w}x{h}")
+PY
 }
+
+dismiss_hints() {
+  for _ in 1 2 3; do
+    local ok
+    ok=$(tap_text OK || true)
+    [ -z "${ok:-}" ] && break
+    echo "dismissing dialog at $ok"
+    adb shell input tap $ok
+    sleep 3
+  done
+}
+
+dismiss_hints
+
+# ---- portrait ----
+shot 1-portrait-camera
+
+# quick settings in portrait: this is where the tile labels were truncating
+TAP=$(tap_id top_tune || true)
+echo "portrait tune tap: ${TAP:-not found}"
+if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
+shot 2-portrait-quick-settings
+adb shell input keyevent BACK
+sleep 3
+
+# selfie in portrait: tap the flip control, then confirm the app says "Switch to back camera"
+flip_selfie() {
+  local t
+  t=$(tap_desc "Switch to front camera" || true)
+  [ -z "${t:-}" ] && t=$(tap_id switch_camera || true)
+  if [ -z "${t:-}" ]; then echo "flip: no control found"; return 1; fi
+  echo "flip tap: $t"
+  adb shell input tap $t
+  sleep 5
+  local back
+  back=$(tap_desc "Switch to back camera" || true)
+  if [ -n "${back:-}" ]; then echo "flip: front camera is live"; return 0; fi
+  echo "flip: still on the back camera"
+  return 1
+}
+if ! flip_selfie; then
+  adb shell input keyevent BACK
+  sleep 2
+  flip_selfie || true
+fi
+shot 3-portrait-selfie
+BACK_TAP=$(tap_desc "Switch to back camera" || true)
+if [ -n "${BACK_TAP:-}" ]; then adb shell input tap $BACK_TAP; sleep 4; fi
+
+# ---- landscape: adb emu rotate is the only thing that moves this AVD's display ----
 adb shell settings put system accelerometer_rotation 0 || true
 adb shell settings put system user_rotation 1 || true
-adb shell wm user-rotation lock 1 2>&1 | sed 's/^/wm: /' || true
-sleep 5
-probe "after settings+wm"
+adb shell wm user-rotation lock 1 >/dev/null 2>&1 || true
+sleep 4
 adb emu rotate 2>&1 | sed 's/^/emu: /' || true
 sleep 6
-probe "after emu rotate"
-# restart the app so every row lays out in landscape from scratch, not just re-measured
 adb shell am force-stop "$PKG" || true
 sleep 2
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 sleep 12
-for _ in 1 2 3; do
-  OK=$(tap_text OK || true)
-  [ -z "${OK:-}" ] && break
-  echo "dismissing dialog at $OK (landscape)"
-  adb shell input tap $OK
-  sleep 3
-done
+dismiss_hints
 echo "display rotation: $(adb shell dumpsys display 2>/dev/null | grep -o -m1 'mCurrentOrientation=[0-9]*')"
-probe "before shot 2"
-shot 2-landscape-camera
-echo "shot 2 is $(dims "$OUT/2-landscape-camera.png") (want width > height)"
-shot_check_orientation() { :; }
+shot 4-landscape-camera
+echo "landscape shot is $(dims "$OUT/4-landscape-camera.png") (want width > height)"
 
-# quick settings panel: the tune button in the top row
 TAP=$(tap_id top_tune || true)
-echo "tune tap: ${TAP:-not found}"
+echo "landscape tune tap: ${TAP:-not found}"
 if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
-shot 3-landscape-quick-settings
+shot 5-landscape-quick-settings
 adb shell input keyevent BACK
 sleep 3
-
-# selfie: the flip button
-TAP2=$(tap_desc "Switch to front camera" || true)
-[ -z "${TAP2:-}" ] && TAP2=$(tap_id switch_camera || true)
-echo "flip tap: ${TAP2:-not found} (no front camera on this AVD is the other explanation)"
-if [ -n "${TAP2:-}" ]; then adb shell input tap $TAP2; sleep 5; fi
-echo "camera in use: $(adb logcat -d 2>/dev/null | grep -iE 'Camera[0-9]?.*(open|id)|openCamera' | tail -3 | tr '\n' ' ')"
-shot 4-landscape-selfie
 
 # crash evidence, so a dead app is obvious in the log rather than in a blank shot
 echo "--- process ---"
