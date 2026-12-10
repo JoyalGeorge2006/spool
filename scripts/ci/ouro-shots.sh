@@ -108,6 +108,21 @@ in_app() {
   adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -q "$PKG"
 }
 
+# every tap in the audit sections goes through here. A tap that lands on the launcher is how a shot ends up showing the wrong
+# app, so the app is checked immediately before the tap, not only before the shot.
+tap_xy() {
+  local xy="$1"
+  if [ -z "${xy:-}" ]; then bad "tap_xy: no point to tap"; return 1; fi
+  if ! in_app; then
+    bad "tap_xy: the app is not in front before tapping $xy, bringing it back"
+    adb shell am start -n "$ACT" >/dev/null 2>&1
+    sleep 6
+    clear_anr
+    if ! in_app; then bad "tap_xy: still not in front, the tap at $xy is void"; return 1; fi
+  fi
+  adb shell input tap $xy
+}
+
 shot() {
   local f="$OUT/$1.png"
   clear_anr
@@ -304,7 +319,7 @@ flip_selfie() {
   [ -z "$t" ] && t=$(tap_id switch_camera || true)
   if [ -z "$t" ]; then bad "flip: no flip control in the view tree"; return 1; fi
   log "flip tap: $t"
-  adb shell input tap $t
+  tap_xy $t
   sleep 6
   back=$(tap_desc "Switch to back camera" || true)
   if [ -n "$back" ]; then log "flip: front camera is live"; return 0; fi
@@ -318,7 +333,7 @@ shot 4-portrait-selfie
 FACE=$(tap_text Face || true)
 if [ -n "$FACE" ]; then
   log "focus row: tapping Face at $FACE"
-  adb shell input tap $FACE
+  tap_xy $FACE
   sleep 4
   ui_dump || true
   echo "--- focus row nodes ---"
@@ -333,11 +348,11 @@ shot 5-portrait-selfie-face
 # both are pill rows built from the same chip code as the mode row, and the mode row's chip is what once collapsed to a sliver,
 # so they get a shot each rather than being assumed fine.
 BACK=$(tap_desc "Switch to back camera" || true)
-if [ -n "$BACK" ]; then adb shell input tap $BACK; sleep 6; else bad "audit: no way back to the back camera"; fi
+if [ -n "$BACK" ]; then tap_xy $BACK; sleep 6; else bad "audit: no way back to the back camera"; fi
 MORE=$(tap_text More || true)
 if [ -n "$MORE" ]; then
   log "more chip tap: $MORE"
-  adb shell input tap $MORE
+  tap_xy $MORE
   sleep 4
   shot 10-portrait-more
   adb shell input keyevent BACK
@@ -348,12 +363,12 @@ fi
 PRO=$(tap_text Pro || true)
 if [ -n "$PRO" ]; then
   log "pro chip tap: $PRO"
-  adb shell input tap $PRO
+  tap_xy $PRO
   sleep 5
   audit_tree portrait-pro
   shot 9-portrait-pro
   PHOTO=$(tap_text Photo || true)
-  if [ -n "$PHOTO" ]; then adb shell input tap $PHOTO; sleep 4; else bad "audit: no Photo chip to return to"; fi
+  if [ -n "$PHOTO" ]; then tap_xy $PHOTO; sleep 4; else bad "audit: no Photo chip to return to"; fi
 else
   bad "audit: no Pro chip in the view tree"
 fi
@@ -369,7 +384,7 @@ shot 1-landscape-camera
 clear_anr
 TAP=$(tap_id top_tune || true)
 log "landscape tune tap: ${TAP:-not found}"
-if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
+if [ -n "${TAP:-}" ]; then tap_xy $TAP; sleep 4; fi
 shot 2-landscape-quick-settings
 
 # ---- audit shots: live rotation without a restart, and the portrait sheet ----
@@ -409,8 +424,10 @@ start_app
 clear_anr
 PT=$(tap_id top_tune || true)
 log "portrait tune tap: ${PT:-not found}"
-if [ -n "${PT:-}" ]; then adb shell input tap $PT; sleep 4; fi
+if [ -n "${PT:-}" ]; then tap_xy $PT; sleep 4; fi
 shot 8-portrait-quick-settings
+# the sheet is open after that shot: a tune tap would close it instead of opening it, so close it deliberately first
+adb shell input keyevent BACK; sleep 3
 
 # ---- portrait audit: the settings screens and the top row in its other states ----
 # More settings has never had a shot at portrait width, and the top row has only ever been seen with flash off and HDR off.
@@ -420,12 +437,12 @@ T=$(tap_id top_tune || true)
 # the top row's three controls sit at fixed points in portrait (tune [912,277][1038,403] from the verified bounds), so a failed
 # dump costs a log line rather than the shots
 [ -z "${T:-}" ] && { log "audit: tune not in the view tree, tapping its verified portrait point 975 340"; T="975 340"; }
-adb shell input tap $T; sleep 4
+tap_xy $T; sleep 4
 MS=$(tap_text "More settings" || true)
 [ -z "${MS:-}" ] && { log "audit: More settings not in the view tree, tapping its verified portrait point 540 2141"; MS="540 2141"; }
 if [ -n "${MS:-}" ]; then
   log "more settings tap: $MS"
-  adb shell input tap $MS
+  tap_xy $MS
   sleep 5
   if ! ui_dump || ! grep -q 'Photo settings' /tmp/ui.xml; then
     bad "audit: the settings screen did not open, skipping its shots"
@@ -445,13 +462,13 @@ FL=$(tap_desc "Flash off" || true)
 [ -z "${FL:-}" ] && FL=$(tap_desc "Flash auto" || true)
 [ -z "${FL:-}" ] && { log "audit: flash not in the view tree, tapping the top row's left control at 105 340"; FL="105 340"; }
 log "flash tap: $FL"
-adb shell input tap $FL
+tap_xy $FL
 sleep 3
 shot 13-toprow-flash
 HDR=$(tap_desc "HDR" || true)
 [ -z "${HDR:-}" ] && { log "audit: HDR pill not in the view tree, tapping the top row's centre at 540 340"; HDR="540 340"; }
 log "hdr tap: $HDR"
-adb shell input tap $HDR
+tap_xy $HDR
 sleep 4
 shot 14-toprow-hdr-on
 
@@ -489,7 +506,7 @@ photo_chip() {
   back_to_camera || bad "audit: could not get back to the camera screen"
   p=$(tap_text "Photo" || true)
   [ -z "${p:-}" ] && { p=$(chip_point Photo); log "modes: Photo chip not in the view tree, tapping $p"; }
-  adb shell input tap $p
+  tap_xy $p
   sleep 4
 }
 # mode_chip <chip label> <shot name>: tap the chip and shoot whatever that mode puts on screen
@@ -505,7 +522,7 @@ mode_chip() {
     log "modes: $chip chip not in the view tree, tapping its measured point $t"
   fi
   log "mode tap: $chip at $t"
-  adb shell input tap $t
+  tap_xy $t
   sleep 7
   audit_tree "mode-$name"
   shot "$name"
@@ -521,12 +538,12 @@ sheet_mode() {
     m=$(chip_point More)
     log "modes: More chip not in the view tree, tapping its measured point $m"
   fi
-  adb shell input tap $m
+  tap_xy $m
   sleep 4
   t=$(tap_text "$tile" || true)
   if [ -z "${t:-}" ]; then log "modes: $tile tile not in the More sheet, skipping $name"; adb shell input keyevent BACK; sleep 2; return 1; fi
   log "mode tap: $tile at $t"
-  adb shell input tap $t
+  tap_xy $t
   sleep 7
   audit_tree "mode-$name"
   shot "$name"
@@ -547,14 +564,14 @@ photo_chip
 # The modes below each bring their own controls or panel and none of them has ever been looked at in a shot.
 T=$(tap_id top_tune || true)
 [ -z "${T:-}" ] && T="975 340"
-adb shell input tap $T; sleep 4
+tap_xy $T; sleep 4
 MS=$(tap_text "More settings" || true)
 [ -z "${MS:-}" ] && MS="540 2141"
-adb shell input tap $MS; sleep 5
+tap_xy $MS; sleep 5
 PS=$(tap_text "Processing settings" || true)
 [ -z "${PS:-}" ] && { log "audit: Processing settings not in the view tree, tapping its portrait point 540 1300"; PS="540 1300"; }
 log "processing settings tap: $PS"
-adb shell input tap $PS; sleep 5
+tap_xy $PS; sleep 5
 shot 15-processing-settings
 adb shell input swipe 540 1800 540 900 300; sleep 3
 shot 16-processing-settings-scrolled
