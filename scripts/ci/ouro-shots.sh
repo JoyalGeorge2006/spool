@@ -81,6 +81,8 @@ audit_tree() {
   done
   echo "mode chips: $(grep -o 'text="Photo"\|text="Video"\|text="Night"\|text="Pano"\|text="Pro"\|text="More"' /tmp/ui.xml | tr '\n' ' ')"
   echo "hdr pill: $(grep -c 'text="HDR' /tmp/ui.xml)"
+  echo "app diag:"
+  adb logcat -d -s OURO_DIAG:I 2>/dev/null | sed -E 's/^.*OURO_DIAG: //' | tail -n 30
   echo "--- end control bounds $1 ---"
 }
 
@@ -195,6 +197,7 @@ ensure_orientation() {
       return 0
     fi
     log "rotating (is $cur, want $want): adb emu rotate"
+    adb logcat -c >/dev/null 2>&1 || true   # so the diagnostic lines belong to this rotation
     adb emu rotate 2>&1 | sed 's/^/[emu] /'
     sleep 5
   done
