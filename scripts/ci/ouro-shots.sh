@@ -69,6 +69,8 @@ audit_tree() {
       echo "[$id] $(echo "$line" | grep -o 'bounds="[^"]*"') $(echo "$line" | grep -o 'visible-to-user="[^"]*"')"
     fi
   done
+  echo "mode chips: $(grep -o 'text="Photo"\|text="Video"\|text="Night"\|text="Pano"\|text="Pro"\|text="More"' /tmp/ui.xml | tr '\n' ' ')"
+  echo "hdr pill: $(grep -c 'text="HDR' /tmp/ui.xml)"
   echo "--- end control bounds $1 ---"
 }
 
@@ -229,6 +231,7 @@ done
 # ---- portrait ------------------------------------------------------------
 ensure_orientation portrait || true
 start_app
+audit_tree cold-portrait
 shot 3-portrait-camera
 
 # selfie: flip, then confirm the app says "Switch to back camera"
@@ -268,6 +271,7 @@ ensure_orientation landscape || true
 start_app
 log "display rotation: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
 log "window size: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'cur=[0-9]*x[0-9]*')"
+audit_tree cold-landscape
 shot 1-landscape-camera
 
 clear_anr
