@@ -102,14 +102,6 @@ anr_dialog() {
   adb shell dumpsys window 2>/dev/null | grep -qi "isn't responding\|Application Not Responding"
 }
 
-# The first launch after install shows a one-time intro dialog, and the flag that suppresses it is written the moment it is
-# shown. Launch once and throw the process away, so no later step can be blocked by a dialog a slow AVD's uiautomator cannot
-# see: that cost the marker lane a whole run before it was understood.
-adb shell am start -n "$ACT" >/dev/null 2>&1
-sleep 8
-adb shell am force-stop "$PKG" >/dev/null 2>&1
-sleep 2
-
 restart_app_if_anr() {
   if anr_dialog; then
     bad "the app has an ANR dialog: restarting it before continuing"
@@ -319,6 +311,15 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
          android.permission.WRITE_EXTERNAL_STORAGE; do
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
 done
+
+# The first launch after install shows a one-time intro dialog, and the flag that suppresses it is written the moment it is
+# shown. Launch once and throw the process away, so no later step can be blocked by a dialog a slow AVD's uiautomator cannot
+# see: that cost the marker lane a whole run before it was understood.
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 8
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+sleep 2
+
 
 # the emulator image ships Calendar, which puts a full-screen "what's new" activity over the app the first time anything touches
 # it, and a shot of that is worthless. It is not the app under test, so take it out of the picture for the whole run.
