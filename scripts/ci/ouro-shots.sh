@@ -51,7 +51,17 @@ clear_anr() {
     log "clearing an ANR dialog (Wait) at $hit"
     adb shell input tap $hit
     sleep 3
+    return 0
   fi
+  # on this slow AVD the launcher itself ANRs ("Input dispatching timed out") and its dialog then takes every tap meant for
+  # the app. The app under test is not involved, so kill the launcher and let the system start it again.
+  if adb shell dumpsys window 2>/dev/null | grep -qi "isn't responding"; then
+    log "an ANR dialog is up but has no Wait button in the tree: killing the launcher's dialog"
+    adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
+    sleep 4
+  fi
+  return 0
 }
 
 # control bounds for the audit: which controls exist, where they are and whether they are visible, straight out of the
@@ -111,7 +121,8 @@ in_app() {
 # every tap in the audit sections goes through here. A tap that lands on the launcher is how a shot ends up showing the wrong
 # app, so the app is checked immediately before the tap, not only before the shot.
 tap_xy() {
-  local xy="$1"
+  # "$*", not "$1": callers pass the two coordinates as separate words, and "input tap 1443" alone is a shell error on the device
+  local xy="$*"
   if [ -z "${xy:-}" ]; then bad "tap_xy: no point to tap"; return 1; fi
   if ! in_app; then
     bad "tap_xy: the app is not in front before tapping $xy, bringing it back"
