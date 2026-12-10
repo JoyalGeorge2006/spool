@@ -329,11 +329,13 @@ adb shell am force-stop com.google.android.calendar >/dev/null 2>&1 || true
 
 # ---- helper: go from anywhere back to the viewfinder -----------------------------------------
 on_viewfinder() {
-  # the viewfinder itself: mode_bar visible to the user in a fresh dump, and nothing from a settings page or a dialog in the
-  # same dump. The window-focus check alone passes while a settings screen is on top.
+  # The viewfinder itself. This build's uiautomator dump has no visible-to-user attribute, and the activity underneath a settings
+  # page or dialog stays in the tree with its ids, so ids alone prove nothing. The viewfinder is: the shutter and mode bar are
+  # in the dump AND nothing a settings page or a dialog draws (title, summary, dialog buttons, alert title) is.
   ui_dump || return 1
-  grep -q "id/mode_bar\"[^>]*visible-to-user=\"true\"" /tmp/ui.xml || grep -o "<node[^>]*id/mode_bar\"[^>]*>" /tmp/ui.xml | grep -q 'visible-to-user="true"' || return 1
-  grep -q 'resource-id="android:id/title"\|resource-id="android:id/button[12]"\|resource-id="android:id/alertTitle"' /tmp/ui.xml && return 1
+  grep -q 'id/take_photo"' /tmp/ui.xml || return 1
+  grep -q 'id/mode_bar"' /tmp/ui.xml || return 1
+  if grep -q 'resource-id="android:id/\(title\|summary\|button1\|button2\|alertTitle\|select_dialog_listview\)"' /tmp/ui.xml; then return 1; fi
   return 0
 }
 
