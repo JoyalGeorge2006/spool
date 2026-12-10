@@ -408,6 +408,16 @@ probe() {
   if ! open_page "$page"; then bad "$name: could not open $page, the shot is void"; shot "void-$name"; return 1; fi
   if ! find_row "$row"; then bad "$name: could not reach the row, the shot is void"; return 1; fi
   clear_anr
+  # a dialog, not the page: its buttons are in the dump. Wait, then tap the row again once, before shooting.
+  local k got=0
+  for k in 1 2 3; do
+    ui_dump || true
+    if grep -q 'resource-id="android:id/button[12]"' /tmp/ui.xml; then got=1; break; fi
+    sleep 3
+    if [ "$k" = 2 ]; then t=$(tap_text "$row" || true); [ -n "${t:-}" ] && { log "re-tapping $row at $t"; tap_xy $t; sleep 4; }; fi
+  done
+  [ "$got" = 1 ] || bad "$name: no dialog buttons in the dump, the picture is of the page and will be named void"
+  [ "$got" = 1 ] || name="void-$name"
   shot "$name"
   if ui_dump; then cp /tmp/ui.xml "$OUT/$name.xml"; else bad "$name: no view tree for the dialog"; fi
   echo "--- dialog text $name ---"
@@ -446,11 +456,11 @@ P=$(tap_text "Pro" || true)
 log "pro chip tap: $P"
 tap_xy $P; sleep 6
 shot 43-pro-iso
-for tab in Shutter EV Focus WB; do
-  t=$(tap_text "$tab" || true)
-  if [ -z "${t:-}" ]; then bad "the $tab tab is not in the view tree"; shot "void-44-pro-$tab"; continue; fi
-  tap_xy $t; sleep 4
-  shot "44-pro-$(echo $tab | tr 'A-Z' 'a-z')"
+for pair in "Shutter 341 720" "EV 539 720" "Focus 739 720" "WB 937 720"; do
+  set -- $pair
+  log "pro tab $1 tap: $2 $3 (coordinates read off the ISO shot, the labels are not in the view tree)"
+  tap_xy $2 $3; sleep 4
+  shot "44-pro-$(echo $1 | tr 'A-Z' 'a-z')"
 done
 if ui_dump; then cp /tmp/ui.xml "$OUT/44-pro.xml"; fi
 back_to_camera || bad "not back on the viewfinder after the Pro tabs"
