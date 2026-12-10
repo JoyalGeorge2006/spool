@@ -307,6 +307,14 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || true
 done
 
+# The first launch after install shows a one-time intro dialog, and the flag that suppresses it is written the moment it is
+# shown. Launch once and throw the process away, so a later step cannot be blocked by a dialog that a slow AVD's uiautomator
+# cannot see: the tap check lost a run to exactly that.
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 8
+adb shell am force-stop "$PKG" >/dev/null 2>&1
+sleep 2
+
 ensure_orientation portrait || true
 start_app
 audit_tree cold-portrait
@@ -353,7 +361,7 @@ tap_xy $A; sleep 3
 log "preview tap at 700 400 (the marker must be drawn at 700,400)"
 # The auto marker is drawn about 1 s after the tap on this AVD and hides at 1.5 s, so the visible window is a handful of
 # frames. Record the screen across the tap so the frames inside that window survive, and take two bare screencaps as well.
-adb shell rm -f /sdcard/tap.mp4 /sdcard/tapraw1.raw /sdcard/tapraw2.raw /sdcard/tapraw3.raw >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/tap.mp4 /sdcard/tapraw1.raw /sdcard/tapraw2.raw /sdcard/tapraw3.raw /sdcard/tapraw4.raw >/dev/null 2>&1 || true
 adb shell screenrecord --time-limit 14 --bit-rate 4000000 /sdcard/tap.mp4 >/dev/null 2>&1 &
 REC=$!
 sleep 2
@@ -362,8 +370,8 @@ if ! in_app; then bad "the app is not in front before the tap at 700 400, the ta
 # grabs are raw framebuffer dumps, not PNG: on this AVD PNG encoding takes seconds, so a second PNG grab always landed after
 # the marker had hidden, and screencap reads the framebuffer at the moment it starts. Three grabs from 0.9 s after the tap
 # cover the ~1 s it takes the marker to appear and the 1.5 s it lives.
-adb shell 'input tap 700 400; sleep 0.9; screencap /sdcard/tapraw1.raw; screencap /sdcard/tapraw2.raw; screencap /sdcard/tapraw3.raw' 2>&1 | sed 's/^/[tap] /'
-for i in 1 2 3; do
+adb shell 'input tap 700 400; sleep 0.6; screencap /sdcard/tapraw1.raw; screencap /sdcard/tapraw2.raw; screencap /sdcard/tapraw3.raw; screencap /sdcard/tapraw4.raw' 2>&1 | sed 's/^/[tap] /'
+for i in 1 2 3 4; do
   if adb pull /sdcard/tapraw$i.raw "$OUT/tapraw$i.raw" >/dev/null 2>&1 && [ -s "$OUT/tapraw$i.raw" ]; then
     log "raw $i: $(stat -c%s "$OUT/tapraw$i.raw") bytes"
   else
@@ -385,9 +393,12 @@ echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
 EXPECT=""
 want track && EXPECT="$EXPECT marker-portrait marker-landscape marker-portrait-back"
-want tap && EXPECT="$EXPECT tapraw1.raw tapraw2.raw tapraw3.raw"
+want tap && EXPECT="$EXPECT tapraw1.raw tapraw2.raw tapraw3.raw tapraw4.raw"
 for n in $EXPECT; do
-  f="$OUT/$n.png"
+  case "$n" in
+    *.raw) f="$OUT/$n" ;;
+    *) f="$OUT/$n.png" ;;
+  esac
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
 done
 if [ ${#FAIL[@]} -gt 0 ]; then echo "failures: ${FAIL[*]}"; exit 1; fi
