@@ -361,6 +361,11 @@ open_page() {
   sleep 5
   shot "$name"
   if ui_dump; then cp /tmp/ui.xml "$OUT/$name.xml"; fi
+  # every one of these pages runs past the fold, so the lower half is its own shot: a row that loses its toggle or its
+  # summary further down is invisible in the top shot
+  adb shell input swipe 540 1900 540 900 300
+  sleep 3
+  shot "$name-scrolled"
   adb shell input keyevent BACK
   sleep 3
   adb shell input swipe 540 900 540 1700 300
@@ -371,7 +376,7 @@ open_page "Photo settings"       31-settings-photo
 open_page "Video settings"       32-settings-video
 open_page "More camera controls" 33-settings-controls
 open_page "Processing settings"  34-settings-processing
-open_page "Preview"              35-settings-preview
+open_page "Camera preview"       35-settings-preview
 open_page "On screen GUI"        36-settings-gui
 open_page "Settings manager"     37-settings-manager
 
@@ -384,7 +389,8 @@ echo "=== crashes ==="
 adb logcat -d -b crash 2>/dev/null | tail -40
 echo "=== summary ==="
 missing=0
-for n in 30-settings-home 31-settings-photo 32-settings-video 33-settings-controls 34-settings-processing; do
+for n in 30-settings-home 31-settings-photo 32-settings-video 33-settings-controls 34-settings-processing \
+         31-settings-photo-scrolled 32-settings-video-scrolled 33-settings-controls-scrolled 34-settings-processing-scrolled; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then
     echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
@@ -393,7 +399,7 @@ for n in 30-settings-home 31-settings-photo 32-settings-video 33-settings-contro
     missing=$((missing + 1))
   fi
 done
-for n in 35-settings-preview 36-settings-gui 37-settings-manager; do
+for n in 35-settings-preview 36-settings-gui 37-settings-manager 35-settings-preview-scrolled 36-settings-gui-scrolled 37-settings-manager-scrolled; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png not captured (optional)"; fi
 done
