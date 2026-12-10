@@ -4,6 +4,11 @@ name: Ouro emulator screenshots (dispatch only, no build, no release)
 # it arrives from a short-expiry link passed as a dispatch input, and the
 # run verifies its SHA-256 before installing. Screenshots only in the
 # artifact, so nothing shippable is ever downloadable from this public repo.
+#
+# HARD RULE: this lane must NEVER be given a push, pull_request or schedule
+# trigger. It downloads and installs whatever URL a maintainer passes in, so
+# firing it automatically would run an arbitrary APK on every push. Dispatch
+# only, fired by hand, one run at a time.
 on:
   workflow_dispatch:
     inputs:
