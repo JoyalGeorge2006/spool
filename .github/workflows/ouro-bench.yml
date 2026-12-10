@@ -1,0 +1,70 @@
+name: Ouro object-tracker bench (dispatch only, no build, no release)
+# Measures the object tracker on a real API 34 emulator: two APKs, the same
+# script, the numbers printed to the run log and the screenshots as the artifact.
+# Dispatch only, one run at a time, same rule as the shots lane: it installs
+# whatever URL a maintainer passes in, so it must never fire on a push.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Direct download URL for the patched debug APK
+        required: true
+      apk_sha256:
+        description: Expected SHA-256 of the patched APK
+        required: true
+      base_url:
+        description: Direct download URL for the baseline debug APK
+        required: true
+      base_sha256:
+        description: Expected SHA-256 of the baseline APK
+        required: true
+      label:
+        description: Short label for the artifact name
+        required: false
+        default: bench
+      target:
+        description: AVD system image target
+        required: false
+        default: google_apis
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - name: Fetch both APKs and verify their hashes
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        curl -sSL --retry 3 -o app.apk "${{ inputs.apk_url }}"
+        curl -sSL --retry 3 -o base.apk "${{ inputs.base_url }}"
+        echo "${{ inputs.apk_sha256 }}  app.apk" | sha256sum -c -
+        echo "${{ inputs.base_sha256 }}  base.apk" | sha256sum -c -
+        ls -la app.apk base.apk
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - uses: actions/checkout@v4
+    - name: Measure the tracker on a real emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: ${{ inputs.target }}
+        profile: pixel_6
+        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+        script: bash scripts/ci/ouro-bench.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/base.apk"
+    - name: Upload the bench screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ouro-bench-${{ inputs.label }}
+        path: ${{ runner.temp }}/shots/*.png
+        retention-days: 3
+        if-no-files-found: warn
