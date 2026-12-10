@@ -1,0 +1,77 @@
+name: Ouro Pro tabs and preference dialog sweep with recovery proof (dispatch only, no build, no release)
+# Renders an already-built debug APK on a real API 34 emulator and uploads
+# screenshots. The APK is NOT built here and NOT uploaded as an artifact:
+# it arrives from a short-expiry link passed as a dispatch input, and the
+# run verifies its SHA-256 before installing. Screenshots only in the
+# artifact, so nothing shippable is ever downloadable from this public repo.
+#
+# HARD RULE: this lane must NEVER be given a push, pull_request or schedule
+# trigger. It downloads and installs whatever URL a maintainer passes in, so
+# firing it automatically would run an arbitrary APK on every push. Dispatch
+# only, fired by hand, one run at a time.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Direct download URL for the debug APK (short-expiry link)
+        required: true
+      apk_sha256:
+        description: Expected SHA-256 of that APK
+        required: true
+      label:
+        description: Short label for the artifact name
+        required: false
+        default: ouro
+      # google_apis, not default: the AOSP "default" image has no ARM translation
+      # and rejects an arm64-only APK with INSTALL_FAILED_NO_MATCHING_ABIS, which
+      # is how every Ouro build is packaged. Both google_apis and
+      # google_apis_playstore install and run it.
+      target:
+        description: AVD system image target (google_apis, google_apis_playstore, default)
+        required: false
+        default: google_apis
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - name: Fetch the APK and verify its hash
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        curl -sSL --retry 3 -o app.apk "${{ inputs.apk_url }}"
+        echo "${{ inputs.apk_sha256 }}  app.apk" | sha256sum -c -
+        ls -la app.apk
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - uses: actions/checkout@v4
+    - name: Render the app on a real emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: ${{ inputs.target }}
+        profile: pixel_6
+        # software GL in the guest: the default swiftshader_indirect killed the
+        # emulator process mid-run in three consecutive runs on this account
+        # both cameras emulated: the default AVD has no front camera, so the selfie shot had no flip button to tap
+        emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+        script: bash scripts/ci/ouro-audit5.sh "$RUNNER_TEMP/app.apk"
+    # always(): the script reports a missing shot with a non-zero exit at the end,
+    # and the shots it did capture must still come out as the artifact
+    - name: Upload screenshots only
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ouro-shots-${{ inputs.label }}
+        path: ${{ runner.temp }}/shots/*
+        retention-days: 3
+        if-no-files-found: error
