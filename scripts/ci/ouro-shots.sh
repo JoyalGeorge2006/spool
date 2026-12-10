@@ -68,12 +68,37 @@ shot() {
   echo "shot $1: $(stat -c%s "$OUT/$1.png") bytes"
 }
 
+# the first-run hint is modal and covers the camera; tap its button until it is gone
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  python3 - /tmp/ui.xml "$1" <<'PY2'
+import re, sys
+try:
+    s = open(sys.argv[1]).read()
+except Exception:
+    sys.exit(0)
+m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), s)
+if m:
+    x1, y1, x2, y2 = map(int, m.groups())
+    print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+PY2
+}
+for _ in 1 2 3; do
+  OK=$(tap_text OK || true)
+  [ -z "${OK:-}" ] && break
+  echo "dismissing dialog at $OK"
+  adb shell input tap $OK
+  sleep 3
+done
+
 shot 1-portrait-camera
 
 # landscape: rotate the device, the app follows
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
-sleep 6
+sleep 8
+echo "rotation now: $(adb shell dumpsys input 2>/dev/null | grep -i -m1 'SurfaceOrientation')"
 shot 2-landscape-camera
 
 # quick settings panel: the tune button in the top row
