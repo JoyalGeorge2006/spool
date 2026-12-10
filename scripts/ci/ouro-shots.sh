@@ -60,7 +60,7 @@ audit_tree() {
   # the tree is not always ready when the app has just started or just rotated: retry until a control we know about is in
   # it, so a baseline is never silently empty.
   local attempt
-  for attempt in 1 2 3 4 5 6; do
+  for attempt in 1 2 3 4 5 6 7 8 9 10; do
     clear_anr
     if ui_dump && grep -q "id/take_photo" /tmp/ui.xml; then
       break
@@ -98,9 +98,16 @@ shot() {
 }
 
 ui_dump() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
-  [ -s /tmp/ui.xml ]
+  # uiautomator is flaky on a device that is drawing a camera preview: it sometimes fails to write the dump at all. Keep its own
+  # output so a failure says why, and let the caller retry.
+  local out
+  out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1) || true
+  case "$out" in
+    *dumped*|*"UI hierchary dumped"*) ;;
+    *) log "uiautomator dump said: ${out:-nothing}"; return 1 ;;
+  esac
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "uiautomator dump: could not pull /sdcard/ui.xml"; return 1; }
+  [ -s /tmp/ui.xml ] || { log "uiautomator dump: empty /tmp/ui.xml"; return 1; }
 }
 
 # tap_any <text|desc|id> <value>: tap the centre of the matching node, or of its
