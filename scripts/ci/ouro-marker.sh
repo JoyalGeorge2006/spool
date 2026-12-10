@@ -322,13 +322,25 @@ sleep 8
 diag portrait-back
 shot marker-portrait-back
 
+echo "=== landscape tap-to-focus: the square must land on the tap ==="
+ensure_orientation landscape || true
+sleep 4
+A=$(tap_text "Auto" || true)
+[ -z "${A:-}" ] && { log "audit: Auto not in the view tree, tapping its measured landscape point 1600 600"; A="1600 600"; }
+log "auto chip tap: $A"
+tap_xy $A; sleep 3
+log "preview tap at 700 400 (the marker must be drawn at 700,400)"
+tap_xy 700 400; sleep 4
+diag landscape-tap
+shot marker-landscape-tap
+
 echo "=== process ==="; adb shell pidof "$PKG" || bad "app is NOT running"
 echo "=== anr ==="; adb logcat -d -b events 2>/dev/null | grep -i 'am_anr' | tail -5
 echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
-for n in marker-portrait marker-landscape marker-portrait-back; do
+for n in marker-portrait marker-landscape marker-portrait-back marker-landscape-tap; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
 done
 if [ ${#FAIL[@]} -gt 0 ]; then echo "failures: ${FAIL[*]}"; exit 1; fi
-echo "all three captured"
+echo "all captured"
