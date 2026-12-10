@@ -42,6 +42,19 @@ visible rather than timed.
   would push the grab past the moment you are trying to catch. Header is 16 bytes on API 34,
   width/height/format as three little-endian ints, then RGBA.
 
+## What a dump cannot see
+
+A view dump proves what is present and where the boxes are: no node off-screen, no text in a zero-size
+box, no unlabelled clickable control. It cannot see shape inside a single text node. Two rows on the
+settings pages carry a summary that ends in a newline and a value (`preference_quality_summary` and
+`preference_video_profile_gamma_summary` both end `\n%s`), so the value lands on its own line under a
+long description while every neighbouring row's subtitle is the value alone. Every structural check
+passed that, because nothing was clipped or missing; the picture showed it in one look.
+
+So: any finding about a value, a unit, a badge or a line of text sitting in the wrong place has to come
+from the picture, and has to be quoted from the picture. The dump is for presence and geometry, not for
+composition.
+
 ## Reading a marker number
 
 `marker box=<x>,<y> view=<w>x<h> fill=<f> loc=<dx>,<dy> draw=<px>,<py>` is in the marker view's own
