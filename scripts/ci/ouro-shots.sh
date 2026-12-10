@@ -86,6 +86,22 @@ audit_tree() {
   echo "--- end control bounds $1 ---"
 }
 
+# A dialog saying the app is not responding means every tap after it lands on the dialog or nowhere. Restart the app instead of
+# carrying on blind, and leave a line in the log saying it happened.
+anr_dialog() {
+  adb shell dumpsys window 2>/dev/null | grep -qi "isn't responding\|Application Not Responding"
+}
+
+restart_app_if_anr() {
+  if anr_dialog; then
+    bad "the app has an ANR dialog: restarting it before continuing"
+    adb shell input keyevent BACK >/dev/null 2>&1 || true
+    start_app
+    return 0
+  fi
+  return 1
+}
+
 # Is the app the thing on screen? A wrong tap can leave the launcher or another app in front, and a screenshot of that is worse
 # than a missing shot because it looks like evidence.
 in_app() {
@@ -428,7 +444,70 @@ adb shell input tap $HDR
 sleep 4
 shot 14-toprow-hdr-on
 
-# ---- portrait audit: Processing settings, then every mode that has never had a shot ----
+# ---- portrait audit: every mode that has never had a shot ----
+# These run first, straight off the camera screen the top row shots left us on, so nothing above can leave the app on the wrong
+# screen before them. The settings screens run last for the same reason.
+# back to the camera, then one shot per mode
+photo_chip() {
+  local p
+  back_to_camera || bad "audit: could not get back to the camera screen"
+  p=$(tap_text "Photo" || true)
+  [ -z "${p:-}" ] && { p=$(chip_point Photo); log "modes: Photo chip not in the view tree, tapping $p"; }
+  adb shell input tap $p
+  sleep 4
+}
+# mode_chip <chip label> <shot name>: tap the chip and shoot whatever that mode puts on screen
+mode_chip() {
+  local chip="$1" name="$2" t
+  clear_anr
+  restart_app_if_anr || true
+  photo_chip
+  t=$(tap_text "$chip" || true)
+  if [ -z "${t:-}" ]; then
+    t=$(chip_point "$chip")
+    if [ -z "$t" ]; then log "modes: $chip chip not in the view tree, skipping $name"; return 1; fi
+    log "modes: $chip chip not in the view tree, tapping its measured point $t"
+  fi
+  log "mode tap: $chip at $t"
+  adb shell input tap $t
+  sleep 7
+  audit_tree "mode-$name"
+  shot "$name"
+}
+# sheet_mode <tile label> <shot name>: the same, for the modes that live in the More sheet
+sheet_mode() {
+  local tile="$1" name="$2" m t
+  clear_anr
+  restart_app_if_anr || true
+  photo_chip
+  m=$(tap_text "More" || true)
+  if [ -z "${m:-}" ]; then
+    m=$(chip_point More)
+    log "modes: More chip not in the view tree, tapping its measured point $m"
+  fi
+  adb shell input tap $m
+  sleep 4
+  t=$(tap_text "$tile" || true)
+  if [ -z "${t:-}" ]; then log "modes: $tile tile not in the More sheet, skipping $name"; adb shell input keyevent BACK; sleep 2; return 1; fi
+  log "mode tap: $tile at $t"
+  adb shell input tap $t
+  sleep 7
+  audit_tree "mode-$name"
+  shot "$name"
+}
+
+mode_chip "Video"  17-portrait-video
+mode_chip "Night"  18-portrait-night
+mode_chip "Pano"   19-portrait-pano
+sheet_mode "Burst" 20-portrait-burst
+sheet_mode "Bracket" 21-portrait-bracket
+sheet_mode "Focus" 22-portrait-focus-bracket
+photo_chip
+
+
+# ---- portrait audit: the Processing settings screens ----
+# Last on purpose: this is the heaviest screen in the app and it has already produced ANR dialogs in a slow emulator, so a
+# failure here cannot cost the mode shots.
 # The modes below each bring their own controls or panel and none of them has ever been looked at in a shot.
 T=$(tap_id top_tune || true)
 [ -z "${T:-}" ] && T="975 340"
@@ -474,64 +553,12 @@ chip_point() {
   esac
 }
 
-# back to the camera, then one shot per mode
-photo_chip() {
-  local p
-  back_to_camera || bad "audit: could not get back to the camera screen"
-  p=$(tap_text "Photo" || true)
-  [ -z "${p:-}" ] && { p=$(chip_point Photo); log "modes: Photo chip not in the view tree, tapping $p"; }
-  adb shell input tap $p
-  sleep 4
-}
-# mode_chip <chip label> <shot name>: tap the chip and shoot whatever that mode puts on screen
-mode_chip() {
-  local chip="$1" name="$2" t
-  clear_anr
-  photo_chip
-  t=$(tap_text "$chip" || true)
-  if [ -z "${t:-}" ]; then
-    t=$(chip_point "$chip")
-    if [ -z "$t" ]; then log "modes: $chip chip not in the view tree, skipping $name"; return 1; fi
-    log "modes: $chip chip not in the view tree, tapping its measured point $t"
-  fi
-  log "mode tap: $chip at $t"
-  adb shell input tap $t
-  sleep 7
-  audit_tree "mode-$name"
-  shot "$name"
-}
-# sheet_mode <tile label> <shot name>: the same, for the modes that live in the More sheet
-sheet_mode() {
-  local tile="$1" name="$2" m t
-  clear_anr
-  photo_chip
-  m=$(tap_text "More" || true)
-  if [ -z "${m:-}" ]; then
-    m=$(chip_point More)
-    log "modes: More chip not in the view tree, tapping its measured point $m"
-  fi
-  adb shell input tap $m
-  sleep 4
-  t=$(tap_text "$tile" || true)
-  if [ -z "${t:-}" ]; then log "modes: $tile tile not in the More sheet, skipping $name"; adb shell input keyevent BACK; sleep 2; return 1; fi
-  log "mode tap: $tile at $t"
-  adb shell input tap $t
-  sleep 7
-  audit_tree "mode-$name"
-  shot "$name"
-}
-
-mode_chip "Video"  17-portrait-video
-mode_chip "Night"  18-portrait-night
-mode_chip "Pano"   19-portrait-pano
-sheet_mode "Burst" 20-portrait-burst
-sheet_mode "Bracket" 21-portrait-bracket
-sheet_mode "Focus" 22-portrait-focus-bracket
-photo_chip
-
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
+echo "=== anr ==="
+adb logcat -d -b events 2>/dev/null | grep -i 'am_anr' | tail -10
+adb shell ls /data/anr 2>/dev/null | head -5
 echo "=== crashes ==="
 adb logcat -d -b crash 2>/dev/null | tail -40
 echo "=== summary ==="
