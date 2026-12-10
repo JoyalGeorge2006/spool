@@ -227,16 +227,18 @@ diag_stats() {
   # the file is an argument, not stdin: a heredoc already owns stdin, so piping into this function fed the script itself to python
   python3 - "$1" <<'PY'
 import re, sys, statistics
-conf, pas, grab, nulls, states = [], [], [], 0, []
+conf, pas, grab, skip, nulls, states = [], [], [], [], 0, []
 for line in open(sys.argv[1]):
     line = line.strip()
     if 'focus state' in line:
         states.append(line.split('OuroDiag:')[-1].strip())
         continue
-    m = re.search(r'tracker conf=(\S+) pass=(\d+)ms grab=(\d+)ms', line)
+    m = re.search(r'tracker conf=(\S+) pass=(\d+)ms grab=(\d+)ms(?: skip=(\d+))?', line)
     if not m:
         continue
     c, p, g = m.group(1), int(m.group(2)), int(m.group(3))
+    if m.group(4) is not None:
+        skip.append(int(m.group(4)))
     pas.append(p); grab.append(g)
     if c == 'null':
         nulls += 1
@@ -249,6 +251,7 @@ print(f"tracker lines={len(pas)} conf-null={nulls}")
 print(f"conf  min/med/max = {f(conf,'{:.2f}')}")
 print(f"pass  min/med/max = {f(pas)} ms  (worker thread)")
 print(f"grab  min/med/max = {f(grab)} ms  (main thread)")
+print(f"skip  min/med/max = {f(skip)} ticks per logged second (0 = no new frame to read)")
 print(f"pass mean = {(statistics.mean(pas) if pas else float('nan')):.1f} ms   grab mean = {(statistics.mean(grab) if grab else float('nan')):.1f} ms")
 if states:
     print('state transitions: ' + ' | '.join(states))
