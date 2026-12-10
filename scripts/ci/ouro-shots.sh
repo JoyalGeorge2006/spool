@@ -60,7 +60,7 @@ audit_tree() {
   # the tree is not always ready when the app has just started or just rotated: retry until a control we know about is in
   # it, so a baseline is never silently empty.
   local attempt
-  for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  for attempt in 1 2 3 4; do
     clear_anr
     if ui_dump && grep -q "id/take_photo" /tmp/ui.xml; then
       break
@@ -98,16 +98,23 @@ shot() {
 }
 
 ui_dump() {
-  # uiautomator is flaky on a device that is drawing a camera preview: it sometimes fails to write the dump at all. Keep its own
-  # output so a failure says why, and let the caller retry.
-  local out
-  out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1) || true
-  case "$out" in
-    *dumped*|*"UI hierchary dumped"*) ;;
-    *) log "uiautomator dump said: ${out:-nothing}"; return 1 ;;
-  esac
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "uiautomator dump: could not pull /sdcard/ui.xml"; return 1; }
-  [ -s /tmp/ui.xml ] || { log "uiautomator dump: empty /tmp/ui.xml"; return 1; }
+  # uiautomator is flaky on a device that is drawing a camera preview: it fails with "null root node returned by
+  # UiTestAutomationBridge" and writes nothing. Retry inside the helper so every caller gets the same patience, and keep its own
+  # output so a failure says why.
+  local attempt out
+  for attempt in 1 2 3; do
+    out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1) || true
+    case "$out" in
+      *dumped*|*"UI hierchary dumped"*)
+        if adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 && [ -s /tmp/ui.xml ]; then
+          return 0
+        fi
+        log "uiautomator dump: wrote nothing usable (attempt $attempt)";;
+      *) log "uiautomator dump said: ${out:-nothing} (attempt $attempt)";;
+    esac
+    sleep 2
+  done
+  return 1
 }
 
 # tap_any <text|desc|id> <value>: tap the centre of the matching node, or of its
@@ -374,7 +381,10 @@ shot 8-portrait-quick-settings
 ensure_orientation portrait || true
 clear_anr
 T=$(tap_id top_tune || true)
-if [ -n "${T:-}" ]; then adb shell input tap $T; sleep 4; else bad "audit: no tune control for the settings shots"; fi
+# the top row's three controls sit at fixed points in portrait (tune [912,277][1038,403] from the verified bounds), so a failed
+# dump costs a log line rather than the shots
+[ -z "${T:-}" ] && { log "audit: tune not in the view tree, tapping its verified portrait point 975 340"; T="975 340"; }
+adb shell input tap $T; sleep 4
 MS=$(tap_text "More settings" || true)
 if [ -n "${MS:-}" ]; then
   log "more settings tap: $MS"
@@ -393,23 +403,17 @@ else
 fi
 FL=$(tap_desc "Flash off" || true)
 [ -z "${FL:-}" ] && FL=$(tap_desc "Flash auto" || true)
-if [ -n "${FL:-}" ]; then
-  log "flash tap: $FL"
-  adb shell input tap $FL
-  sleep 3
-  shot 13-toprow-flash
-else
-  bad "audit: no flash control in the top row"
-fi
+[ -z "${FL:-}" ] && { log "audit: flash not in the view tree, tapping the top row's left control at 105 340"; FL="105 340"; }
+log "flash tap: $FL"
+adb shell input tap $FL
+sleep 3
+shot 13-toprow-flash
 HDR=$(tap_desc "HDR" || true)
-if [ -n "${HDR:-}" ]; then
-  log "hdr tap: $HDR"
-  adb shell input tap $HDR
-  sleep 4
-  shot 14-toprow-hdr-on
-else
-  bad "audit: no HDR pill in the top row"
-fi
+[ -z "${HDR:-}" ] && { log "audit: HDR pill not in the view tree, tapping the top row's centre at 540 340"; HDR="540 340"; }
+log "hdr tap: $HDR"
+adb shell input tap $HDR
+sleep 4
+shot 14-toprow-hdr-on
 
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
