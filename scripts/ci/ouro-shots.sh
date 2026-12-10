@@ -279,6 +279,35 @@ else
 fi
 shot 5-portrait-selfie-face
 
+# ---- portrait audit: the More sheet and Pro mode, the two portrait rows no shot covered ----
+# both are pill rows built from the same chip code as the mode row, and the mode row's chip is what once collapsed to a sliver,
+# so they get a shot each rather than being assumed fine.
+BACK=$(tap_desc "Switch to back camera" || true)
+if [ -n "$BACK" ]; then adb shell input tap $BACK; sleep 6; else bad "audit: no way back to the back camera"; fi
+MORE=$(tap_text More || true)
+if [ -n "$MORE" ]; then
+  log "more chip tap: $MORE"
+  adb shell input tap $MORE
+  sleep 4
+  shot 10-portrait-more
+  adb shell input keyevent BACK
+  sleep 3
+else
+  bad "audit: no More chip in the view tree"
+fi
+PRO=$(tap_text Pro || true)
+if [ -n "$PRO" ]; then
+  log "pro chip tap: $PRO"
+  adb shell input tap $PRO
+  sleep 5
+  audit_tree portrait-pro
+  shot 9-portrait-pro
+  PHOTO=$(tap_text Photo || true)
+  if [ -n "$PHOTO" ]; then adb shell input tap $PHOTO; sleep 4; else bad "audit: no Photo chip to return to"; fi
+else
+  bad "audit: no Pro chip in the view tree"
+fi
+
 # ---- landscape: adb emu rotate is the only thing that moves this AVD's display
 ensure_orientation landscape || true
 start_app
