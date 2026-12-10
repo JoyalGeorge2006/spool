@@ -224,10 +224,11 @@ diag_tracker() {
 }
 
 diag_stats() {
-  python3 - <<'PY'
+  # the file is an argument, not stdin: a heredoc already owns stdin, so piping into this function fed the script itself to python
+  python3 - "$1" <<'PY'
 import re, sys, statistics
 conf, pas, grab, nulls, states = [], [], [], 0, []
-for line in sys.stdin:
+for line in open(sys.argv[1]):
     line = line.strip()
     if 'focus state' in line:
         states.append(line.split('OuroDiag:')[-1].strip())
@@ -349,7 +350,7 @@ measure() {
   diag_tracker > /tmp/diag-$tag.txt
   tail -40 /tmp/diag-$tag.txt
   echo "--- tracker stats ($tag) ---"
-  diag_stats < /tmp/diag-$tag.txt
+  diag_stats /tmp/diag-$tag.txt
   echo "--- last diag line ($tag): $(tail -1 /tmp/diag-$tag.txt)"
 
   # ---- gfxinfo, track held, no input at all
