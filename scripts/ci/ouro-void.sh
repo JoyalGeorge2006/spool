@@ -253,6 +253,10 @@ audit_tree() {
 # ============================================================================
 set -uo pipefail
 APK="${1:?path to the debug APK}"
+# which shots to take: "all", or a comma list of "settings" (11+12) and "flash" (13). Re-running a single shot should not
+# re-shoot frames that are already valid.
+ONLY="${2:-all}"
+want() { [ "$ONLY" = all ] && return 0; case ",$ONLY," in *",$1,"*) return 0;; esac; return 1; }
 PKG=com.oreocamera.ouro
 ACT=$PKG/net.sourceforge.opencamera.MainActivity
 OUT="${RUNNER_TEMP:-/tmp}/shots"
@@ -284,6 +288,7 @@ start_app
 audit_tree cold-portrait
 
 # ---- 11 + 12: the settings screens ----------------------------------------
+if want settings; then
 T=$(tap_id top_tune || true)
 [ -z "${T:-}" ] && { log "audit: tune not in the view tree, tapping its verified portrait point 975 340"; T="975 340"; }
 log "tune tap: $T"
@@ -297,38 +302,73 @@ if ui_dump && grep -q 'Photo settings' /tmp/ui.xml; then
 else
   bad "audit: the settings screen did not open; 11 and 12 will be void again"
 fi
+
 shot 11-settings-top
 adb shell input swipe 540 1800 540 900 300
 sleep 3
 shot 12-settings-scrolled
-adb shell input keyevent BACK; sleep 3
-adb shell input keyevent BACK; sleep 3
-audit_tree after-settings
+fi
+# ONE back, from the settings hub to the camera. A second back would leave the app, and then the next tap would land on a
+# camera that is still starting (that is how 13 came back with the flash untouched).
+if want settings; then
+  adb shell input keyevent BACK; sleep 4
+  if ! in_app; then
+    log "audit: not back in the camera after the settings shots, starting the app"
+    adb shell am start -n "$ACT" >/dev/null 2>&1; sleep 8
+    dismiss_hints
+  fi
+  audit_tree after-settings
+fi
 
 # ---- 13: the flash control in its other state -----------------------------
-# the flash button's content description says its state, so the shot has provenance rather than a guess
-BEFORE=$(tap_desc "Flash off" >/dev/null 2>&1 && echo "Flash off" || echo "")
+# the flash button's content description says its state, so the shot has provenance rather than a guess. Read the state,
+# tap the control, read it again, and keep tapping (off -> on -> auto) until it actually changes: the state is the thing the
+# shot is for, so a tap that did nothing must not be photographed as if it worked.
+flash_state() {
+  ui_dump || return 1
+  grep -o 'content-desc="Flash [^"]*"' /tmp/ui.xml | head -1 | sed 's/content-desc="//; s/"$//'
+}
+if want flash; then
 ui_dump || true
 echo "--- top row controls before ---"
 grep -o 'content-desc="Flash[^"]*"' /tmp/ui.xml | sort -u
-FL=$(tap_desc "Flash off" || true)
-[ -z "${FL:-}" ] && FL=$(tap_desc "Flash auto" || true)
-[ -z "${FL:-}" ] && FL=$(tap_desc "Flash on" || true)
-[ -z "${FL:-}" ] && { log "audit: flash not in the view tree, tapping the top row's left control at 105 340"; FL="105 340"; }
-log "flash tap: $FL"
-tap_xy $FL; sleep 4
-ui_dump || true
+BEFORE=$(flash_state || true)
+log "audit: flash before = ${BEFORE:-unknown}"
+if [ -z "${BEFORE:-}" ]; then
+  log "audit: flash not in the view tree, tapping the top row's left control at 105 340"
+  tap_xy 105 340; sleep 4
+  AFTER=$(flash_state || true)
+else
+  AFTER="$BEFORE"
+  for attempt in 1 2 3; do
+    FL=$(tap_desc "$BEFORE" || true)
+    [ -z "${FL:-}" ] && FL="105 340"
+    log "flash tap $attempt: $BEFORE at $FL"
+    tap_xy $FL; sleep 4
+    AFTER=$(flash_state || true)
+    log "audit: flash after tap $attempt = ${AFTER:-unknown}"
+    [ -n "${AFTER:-}" ] && [ "$AFTER" != "$BEFORE" ] && break
+    BEFORE="${AFTER:-$BEFORE}"
+  done
+fi
 echo "--- top row controls after ---"
 grep -o 'content-desc="Flash[^"]*"' /tmp/ui.xml | sort -u
+if [ -n "${AFTER:-}" ] && [ "$AFTER" = "${BEFORE:-}" ]; then
+  bad "audit: the flash state did not change; 13 does not show a different state"
+fi
 shot 13-toprow-flash
+fi
 
 echo "=== process ==="; adb shell pidof "$PKG" || bad "app is NOT running"
 echo "=== anr ==="; adb logcat -d -b events 2>/dev/null | grep -i 'am_anr' | tail -5
 echo "=== crashes ==="; adb logcat -d -b crash 2>/dev/null | tail -20
 echo "=== summary ==="
-for n in 11-settings-top 12-settings-scrolled 13-toprow-flash; do
+EXPECT=""
+want settings && EXPECT="$EXPECT 11-settings-top 12-settings-scrolled"
+want flash && EXPECT="$EXPECT 13-toprow-flash"
+for n in $EXPECT; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"; else echo "$n.png MISSING"; FAIL+=("$n missing"); fi
 done
 if [ ${#FAIL[@]} -gt 0 ]; then echo "failures: ${FAIL[*]}"; exit 1; fi
-echo "all three captured"
+echo "captured:$EXPECT"

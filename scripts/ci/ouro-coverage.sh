@@ -253,6 +253,10 @@ audit_tree() {
 # ============================================================================
 set -uo pipefail
 APK="${1:?path to the debug APK}"
+# which steps to run: "all", or a comma list of 1 (selfie focus modes), 2 (landscape modes), 3 (review). A re-shoot of one
+# step should not re-shoot frames that are already valid.
+STEPS="${2:-all}"
+want() { [ "$STEPS" = all ] && return 0; case ",$STEPS," in *",$1,"*) return 0;; esac; return 1; }
 PKG=com.oreocamera.ouro
 ACT=$PKG/net.sourceforge.opencamera.MainActivity
 OUT="${RUNNER_TEMP:-/tmp}/shots"
@@ -304,6 +308,7 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO \
 done
 
 # ---- 1: selfie focus modes -------------------------------------------------
+if want 1; then
 log "===== 1: selfie Eye and Object ====="
 ensure_orientation portrait || true
 start_app
@@ -331,6 +336,8 @@ for m in Eye Object; do
 done
 
 # ---- 2: landscape modes ----------------------------------------------------
+fi
+if want 2; then
 log "===== 2: landscape modes ====="
 ensure_orientation landscape || true
 start_app
@@ -343,21 +350,55 @@ tap_chip More
 shot cov-landscape-more-sheet
 adb shell input keyevent BACK; sleep 3
 
+fi
 # ---- 3: the review screen after a capture ---------------------------------
+if want 3; then
 log "===== 3: review after a capture ====="
 ensure_orientation portrait || true
 start_app
-S=$(tap_id take_photo || true)
-[ -z "${S:-}" ] && S="540 2205"
-log "shutter tap: $S"
-tap_xy $S
-sleep 6
+# The selected mode survives a cold start, so the camera comes back in whatever the landscape pass left it in (Pano), and
+# then the shutter starts a panorama instead of taking a picture. Put Photo back explicitly before touching the shutter.
+pick_photo() {
+  local p
+  p=$(tap_text "Photo" || true)
+  [ -z "${p:-}" ] && p="124 2011"
+  log "photo chip tap: $p"
+  tap_xy $p; sleep 5
+}
+pick_photo
+audit_tree before-review
+echo "--- mode row selection ---"
+python3 - /tmp/ui.xml <<'PY2' || true
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for n in root.iter('node'):
+    if (n.get('text') or '') in ('Photo','Video','Night','Pano','Pro','More'):
+        print(f"  {n.get('text')}: selected={n.get('selected')}")
+PY2
+for attempt in 1 2; do
+  S=$(tap_id take_photo || true)
+  [ -z "${S:-}" ] && S="540 2205"
+  log "shutter tap $attempt: $S"
+  tap_xy $S
+  sleep 8
+  if ui_dump && grep -q 'Move slowly' /tmp/ui.xml; then
+    bad "audit: a panorama capture started instead of a still (attempt $attempt)"
+    adb shell input keyevent BACK; sleep 3
+    pick_photo
+    continue
+  fi
+  break
+done
 ui_dump || true
 echo "--- activity after the capture ---"
 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -3
 echo "--- review markers in the view tree ---"
 grep -o 'package="[^"]*"' /tmp/ui.xml | sort -u
 shot cov-review
+fi
 
 echo "=== process ==="; adb shell pidof "$PKG" || bad "app is NOT running"
 echo "=== anr ==="; adb logcat -d -b events 2>/dev/null | grep -i 'am_anr' | tail -5
