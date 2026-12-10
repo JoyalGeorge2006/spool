@@ -243,6 +243,24 @@ log "landscape tune tap: ${TAP:-not found}"
 if [ -n "${TAP:-}" ]; then adb shell input tap $TAP; sleep 4; fi
 shot 2-landscape-quick-settings
 
+# ---- audit shots: live rotation without a restart, and the portrait sheet ----
+# the two rotations above all restart the activity, which hides anything that only goes wrong when the live
+# layout is re-placed on a running activity. These two rotate in place, with the app left running.
+adb shell input keyevent BACK; sleep 3
+adb emu rotate; sleep 7
+log "live rotation, app not restarted: $(adb shell dumpsys window displays 2>/dev/null | grep -o -m1 'mCurrentRotation=[A-Z_]*')"
+shot 6-portrait-after-live-rotation
+adb emu rotate; sleep 7
+shot 7-landscape-after-live-rotation
+
+# portrait quick settings: the four-across sheet and its tile labels
+ensure_orientation portrait || true
+start_app
+PT=$(tap_id top_tune || true)
+log "portrait tune tap: ${PT:-not found}"
+if [ -n "${PT:-}" ]; then adb shell input tap $PT; sleep 4; fi
+shot 8-portrait-quick-settings
+
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
@@ -251,7 +269,8 @@ adb logcat -d -b crash 2>/dev/null | tail -40
 echo "=== summary ==="
 missing=0
 for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
-         4-portrait-selfie 5-portrait-selfie-face; do
+         4-portrait-selfie 5-portrait-selfie-face 6-portrait-after-live-rotation \
+         7-landscape-after-live-rotation 8-portrait-quick-settings; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then
     echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
@@ -261,4 +280,4 @@ for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
   fi
 done
 [ "$missing" -eq 0 ] || { bad "$missing required shot(s) missing"; exit 1; }
-log "all five shots captured"
+log "all shots captured"
