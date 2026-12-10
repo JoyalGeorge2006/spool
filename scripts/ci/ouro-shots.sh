@@ -158,6 +158,11 @@ adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 sleep 12
 dismiss_hints
 echo "display rotation: $(adb shell dumpsys display 2>/dev/null | grep -o -m1 'mCurrentOrientation=[0-9]*')"
+# the temporary diagnostic patch 8 leaves in OuroLandscape.layout: the cached orientation, the
+# window configuration and size, and the computed stack width. Read it back through the run log.
+echo "--- OuroLandscape log ---"
+adb logcat -d -s OuroLandscape | tail -20 || true
+echo "--- end OuroLandscape log ---"
 shot 4-landscape-camera
 echo "landscape shot is $(dims "$OUT/4-landscape-camera.png") (want width > height)"
 
