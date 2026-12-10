@@ -434,11 +434,40 @@ shot 16-processing-settings-scrolled
 adb shell input keyevent BACK; sleep 3
 adb shell input keyevent BACK; sleep 3
 
+# The mode chips only exist on the camera screen, and the settings screens above are several BACKs deep. Get back to the
+# camera by checking for the mode bar rather than counting presses, and fall back to bringing the activity forward.
+back_to_camera() {
+  local i
+  for i in 1 2 3 4; do
+    if ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml; then return 0; fi
+    log "audit: not on the camera screen, pressing BACK"
+    adb shell input keyevent BACK
+    sleep 3
+  done
+  log "audit: bringing the activity to the front"
+  adb shell am start -n "$ACT" >/dev/null 2>&1
+  sleep 7
+  ui_dump && grep -q 'id/mode_bar' /tmp/ui.xml
+}
+
+# the mode row's chip centres in portrait, measured off a cold-portrait shot at y=2011, for when the dump is unavailable
+chip_point() {
+  case "$1" in
+    Photo) echo "124 2011";;
+    Video) echo "308 2011";;
+    Night) echo "483 2011";;
+    Pano)  echo "658 2011";;
+    Pro)   echo "816 2011";;
+    More)  echo "977 2011";;
+  esac
+}
+
 # back to the camera, then one shot per mode
 photo_chip() {
   local p
+  back_to_camera || bad "audit: could not get back to the camera screen"
   p=$(tap_text "Photo" || true)
-  [ -z "${p:-}" ] && p="110 2011"
+  [ -z "${p:-}" ] && { p=$(chip_point Photo); log "modes: Photo chip not in the view tree, tapping $p"; }
   adb shell input tap $p
   sleep 4
 }
@@ -449,8 +478,9 @@ mode_chip() {
   photo_chip
   t=$(tap_text "$chip" || true)
   if [ -z "${t:-}" ]; then
-    log "modes: $chip chip not in the view tree, skipping $name"
-    return 1
+    t=$(chip_point "$chip")
+    if [ -z "$t" ]; then log "modes: $chip chip not in the view tree, skipping $name"; return 1; fi
+    log "modes: $chip chip not in the view tree, tapping its measured point $t"
   fi
   log "mode tap: $chip at $t"
   adb shell input tap $t
@@ -464,7 +494,10 @@ sheet_mode() {
   clear_anr
   photo_chip
   m=$(tap_text "More" || true)
-  if [ -z "${m:-}" ]; then log "modes: More chip not in the view tree, skipping $name"; return 1; fi
+  if [ -z "${m:-}" ]; then
+    m=$(chip_point More)
+    log "modes: More chip not in the view tree, tapping its measured point $m"
+  fi
   adb shell input tap $m
   sleep 4
   t=$(tap_text "$tile" || true)
