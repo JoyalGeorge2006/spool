@@ -56,10 +56,13 @@ jobs:
         # both cameras emulated: the default AVD has no front camera, so the selfie shot had no flip button to tap
         emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
         script: bash scripts/ci/ouro-shots.sh "$RUNNER_TEMP/app.apk"
+    # always(): the script reports a missing shot with a non-zero exit at the end,
+    # and the shots it did capture must still come out as the artifact
     - name: Upload screenshots only
+      if: always()
       uses: actions/upload-artifact@v4
       with:
         name: ouro-shots-${{ inputs.label }}
         path: ${{ runner.temp }}/shots/*.png
-        retention-days: 1
+        retention-days: 3
         if-no-files-found: error
