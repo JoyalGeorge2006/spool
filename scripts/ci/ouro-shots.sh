@@ -416,6 +416,74 @@ adb shell input tap $HDR
 sleep 4
 shot 14-toprow-hdr-on
 
+# ---- portrait audit: Processing settings, then every mode that has never had a shot ----
+# The modes below each bring their own controls or panel and none of them has ever been looked at in a shot.
+T=$(tap_id top_tune || true)
+[ -z "${T:-}" ] && T="975 340"
+adb shell input tap $T; sleep 4
+MS=$(tap_text "More settings" || true)
+[ -z "${MS:-}" ] && MS="540 2141"
+adb shell input tap $MS; sleep 5
+PS=$(tap_text "Processing settings" || true)
+[ -z "${PS:-}" ] && { log "audit: Processing settings not in the view tree, tapping its portrait point 540 1300"; PS="540 1300"; }
+log "processing settings tap: $PS"
+adb shell input tap $PS; sleep 5
+shot 15-processing-settings
+adb shell input swipe 540 1800 540 900 300; sleep 3
+shot 16-processing-settings-scrolled
+adb shell input keyevent BACK; sleep 3
+adb shell input keyevent BACK; sleep 3
+
+# back to the camera, then one shot per mode
+photo_chip() {
+  local p
+  p=$(tap_text "Photo" || true)
+  [ -z "${p:-}" ] && p="110 2011"
+  adb shell input tap $p
+  sleep 4
+}
+# mode_chip <chip label> <shot name>: tap the chip and shoot whatever that mode puts on screen
+mode_chip() {
+  local chip="$1" name="$2" t
+  clear_anr
+  photo_chip
+  t=$(tap_text "$chip" || true)
+  if [ -z "${t:-}" ]; then
+    log "modes: $chip chip not in the view tree, skipping $name"
+    return 1
+  fi
+  log "mode tap: $chip at $t"
+  adb shell input tap $t
+  sleep 7
+  audit_tree "mode-$name"
+  shot "$name"
+}
+# sheet_mode <tile label> <shot name>: the same, for the modes that live in the More sheet
+sheet_mode() {
+  local tile="$1" name="$2" m t
+  clear_anr
+  photo_chip
+  m=$(tap_text "More" || true)
+  if [ -z "${m:-}" ]; then log "modes: More chip not in the view tree, skipping $name"; return 1; fi
+  adb shell input tap $m
+  sleep 4
+  t=$(tap_text "$tile" || true)
+  if [ -z "${t:-}" ]; then log "modes: $tile tile not in the More sheet, skipping $name"; adb shell input keyevent BACK; sleep 2; return 1; fi
+  log "mode tap: $tile at $t"
+  adb shell input tap $t
+  sleep 7
+  audit_tree "mode-$name"
+  shot "$name"
+}
+
+mode_chip "Video"  17-portrait-video
+mode_chip "Night"  18-portrait-night
+mode_chip "Pano"   19-portrait-pano
+sheet_mode "Burst" 20-portrait-burst
+sheet_mode "Bracket" 21-portrait-bracket
+sheet_mode "Focus" 22-portrait-focus-bracket
+photo_chip
+
 # ---- evidence, so a dead app or a missing shot is obvious in the log ------
 echo "=== process ==="
 adb shell pidof "$PKG" || bad "app is NOT running"
@@ -426,7 +494,9 @@ missing=0
 for n in 1-landscape-camera 2-landscape-quick-settings 3-portrait-camera \
          4-portrait-selfie 5-portrait-selfie-face 6-portrait-after-live-rotation \
          6b-portrait-after-live-rotation-settled 7-landscape-after-live-rotation 8-portrait-quick-settings \
-         9-portrait-pro 10-portrait-more 11-settings-top 12-settings-scrolled 13-toprow-flash 14-toprow-hdr-on; do
+         9-portrait-pro 10-portrait-more 13-toprow-flash 14-toprow-hdr-on \
+         15-processing-settings 16-processing-settings-scrolled 17-portrait-video 18-portrait-night \
+         19-portrait-pano 20-portrait-burst 21-portrait-bracket 22-portrait-focus-bracket; do
   f="$OUT/$n.png"
   if [ -s "$f" ]; then
     echo "$n.png $(dims "$f") $(stat -c%s "$f") bytes"
