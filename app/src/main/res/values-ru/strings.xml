@@ -1624,4 +1624,5 @@
     <string name="conflict_skip_one">Пропустить этот файл</string>
     <string name="conflict_skip_many">Пропустить эти файлы</string>
     <string name="conflict_toggle_hint">Только если остаются другие конфликты</string>
+    <string name="auto_quality_summary">Авто, до %1$s</string>
 </resources>

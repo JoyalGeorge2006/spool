@@ -1428,4 +1428,5 @@
     <string name="conflict_skip_one">이 파일 건너뛰기</string>
     <string name="conflict_skip_many">이 파일들 건너뛰기</string>
     <string name="conflict_toggle_hint">다른 충돌이 남아 있을 때만</string>
+    <string name="auto_quality_summary">자동, 최대 %1$s</string>
 </resources>

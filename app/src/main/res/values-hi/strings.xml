@@ -1592,4 +1592,5 @@
     <string name="conflict_skip_one">यह फ़ाइल छोड़ें</string>
     <string name="conflict_skip_many">ये फ़ाइलें छोड़ें</string>
     <string name="conflict_toggle_hint">केवल जब और नाम-संघर्ष बाकी हों</string>
+    <string name="auto_quality_summary">ऑटो, %1$s तक</string>
 </resources>

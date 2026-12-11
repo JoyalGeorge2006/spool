@@ -1597,4 +1597,5 @@
     <string name="conflict_skip_one">דילוג על הקובץ הזה</string>
     <string name="conflict_skip_many">דילוג על הקבצים האלה</string>
     <string name="conflict_toggle_hint">רק כשנותרו התנגשויות נוספות</string>
+    <string name="auto_quality_summary">אוטומטי, עד %1$s</string>
 </resources>

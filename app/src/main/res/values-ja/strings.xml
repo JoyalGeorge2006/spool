@@ -1570,4 +1570,5 @@
     <string name="conflict_skip_one">このファイルをスキップ</string>
     <string name="conflict_skip_many">これらのファイルをスキップ</string>
     <string name="conflict_toggle_hint">競合が他にも残っている場合のみ</string>
+    <string name="auto_quality_summary">自動、最大 %1$s</string>
 </resources>

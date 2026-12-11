@@ -1592,4 +1592,5 @@
     <string name="conflict_skip_one">Diese Datei überspringen</string>
     <string name="conflict_skip_many">Diese Dateien überspringen</string>
     <string name="conflict_toggle_hint">Nur wenn weitere Konflikte vorliegen</string>
+    <string name="auto_quality_summary">Auto, bis zu %1$s</string>
 </resources>

@@ -1575,4 +1575,5 @@
     <string name="conflict_skip_one">ข้ามไฟล์นี้</string>
     <string name="conflict_skip_many">ข้ามไฟล์เหล่านี้</string>
     <string name="conflict_toggle_hint">เฉพาะเมื่อยังมีข้อขัดแย้งอื่น</string>
+    <string name="auto_quality_summary">อัตโนมัติ สูงสุด %1$s</string>
 </resources>

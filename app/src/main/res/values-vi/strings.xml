@@ -1509,4 +1509,5 @@
     <string name="conflict_skip_one">Bỏ qua tệp này</string>
     <string name="conflict_skip_many">Bỏ qua các tệp này</string>
     <string name="conflict_toggle_hint">Chỉ khi còn xung đột khác</string>
+    <string name="auto_quality_summary">Tự động, tối đa %1$s</string>
 </resources>

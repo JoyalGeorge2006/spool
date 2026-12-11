@@ -1549,4 +1549,5 @@
     <string name="conflict_skip_one">Bu dosyayı atla</string>
     <string name="conflict_skip_many">Bu dosyaları atla</string>
     <string name="conflict_toggle_hint">Yalnızca başka çakışmalar kaldığında</string>
+    <string name="auto_quality_summary">Otomatik, en fazla %1$s</string>
 </resources>

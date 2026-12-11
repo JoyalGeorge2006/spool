@@ -1569,4 +1569,5 @@
     <string name="conflict_skip_one">Lewati file ini</string>
     <string name="conflict_skip_many">Lewati file-file ini</string>
     <string name="conflict_toggle_hint">Hanya jika masih ada konflik lain</string>
+    <string name="auto_quality_summary">Auto, hingga %1$s</string>
 </resources>

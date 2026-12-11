@@ -1632,4 +1632,5 @@
     <string name="conflict_skip_one">Pomiń ten plik</string>
     <string name="conflict_skip_many">Pomiń te pliki</string>
     <string name="conflict_toggle_hint">Tylko gdy pozostały inne konflikty</string>
+    <string name="auto_quality_summary">Auto, do %1$s</string>
 </resources>

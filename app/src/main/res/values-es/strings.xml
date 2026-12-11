@@ -1564,4 +1564,5 @@
     <string name="conflict_skip_one">Omitir este archivo</string>
     <string name="conflict_skip_many">Omitir estos archivos</string>
     <string name="conflict_toggle_hint">Solo cuando quedan más conflictos</string>
+    <string name="auto_quality_summary">Auto, hasta %1$s</string>
 </resources>
