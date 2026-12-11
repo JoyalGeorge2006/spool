@@ -136,6 +136,10 @@ import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AUTO_QUALITY_LOW_BUFFER_MS
+import com.music.bitchord.data.settings.AUTO_QUALITY_LOW_SAMPLES
+import com.music.bitchord.data.settings.AUTO_QUALITY_SAMPLE_MS
+import com.music.bitchord.data.settings.nextAutoQualityCap
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.permits
@@ -1569,6 +1573,40 @@ class PlaybackService : MediaLibraryService() {
                     previous = ceiling
                     if (lost.isNotEmpty()) onCeilingLowered(ceiling, lost)
                 }
+        }
+
+        scope.launch {
+            // Auto quality, from the buffer the listener is actually hearing.
+            // Sampled rather than event-driven because the signal is a buffer
+            // that is short and *not growing*, and no single event says that.
+            var track: String? = null
+            var lowSamples = 0
+            while (true) {
+                delay(AUTO_QUALITY_SAMPLE_MS)
+                val active = player ?: continue
+                val ceiling = AppSettings.autoQualityCeilingNow
+                if (ceiling == null) {
+                    // Auto is off on this connection: drop any cap it left behind.
+                    if (AppSettings.autoQualityCap.value != null) AppSettings.autoQualityCap.value = null
+                    track = active.currentMediaItem?.mediaId
+                    lowSamples = 0
+                    continue
+                }
+                val now = active.currentMediaItem?.mediaId
+                val newTrack = now != track
+                track = now
+                val aheadMs = (active.bufferedPosition - active.currentPosition).coerceAtLeast(0L)
+                val short = active.isPlaying &&
+                    active.playbackState == Player.STATE_READY &&
+                    aheadMs < AUTO_QUALITY_LOW_BUFFER_MS
+                lowSamples = if (short) lowSamples + 1 else 0
+                AppSettings.autoQualityCap.value = nextAutoQualityCap(
+                    cap = AppSettings.autoQualityCap.value,
+                    ceiling = ceiling,
+                    bufferLow = lowSamples >= AUTO_QUALITY_LOW_SAMPLES,
+                    newTrack = newTrack,
+                )
+            }
         }
 
         val streamResolver = ResolvingDataSource.Resolver { dataSpec ->

@@ -238,6 +238,34 @@ object AppSettings {
     val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
     val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
 
+    /**
+     * Auto quality, per connection: when it is on, the ceiling above is the most
+     * Auto may use, and [autoQualityCap] is where it has stepped to while the
+     * buffer was short. Off by default on both screens — nothing here changes
+     * what plays until the listener turns it on.
+     */
+    val autoQualityWifi = MutableStateFlow(false)
+    val autoQualityCellular = MutableStateFlow(false)
+
+    /**
+     * How good Auto may get on each connection. Lossless on Wi-Fi and Medium on
+     * mobile data is the pair the listener chose when Auto was proposed: a slow
+     * home link can step down, and fast mobile data does not quietly spend the
+     * plan on lossless.
+     */
+    val autoCeilingWifi = MutableStateFlow(AudioQuality.LOSSLESS)
+    val autoCeilingCellular = MutableStateFlow(AudioQuality.MEDIUM)
+
+    /**
+     * The rung Auto has stepped down to, or null while it is at its ceiling.
+     *
+     * Temporary and never persisted, for the same reason
+     * [streamCeilingOverride] is not: it describes this minute's connection, not
+     * a choice, and it lifts itself on a later song. Written only by the
+     * playback service's buffer sampler.
+     */
+    val autoQualityCap = MutableStateFlow<AudioQuality?>(null)
+
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
 
@@ -970,6 +998,7 @@ object AppSettings {
             cellular = audioQualityCellular.value,
             metered = meteredConnection.value,
             override = streamCeilingOverride.value,
+            auto = autoQualityCap.value,
         )
 
     /**
@@ -981,11 +1010,27 @@ object AppSettings {
         cellular: AudioQuality,
         metered: Boolean?,
         override: AudioQuality?,
+        auto: AudioQuality? = null,
     ): AudioQuality {
         val chosen = if (metered == true) cellular else wifi
-        val cap = override ?: return chosen
-        return if (chosen.ordinal > cap.ordinal) cap else chosen
+        // Whichever cap is lowest wins. The device override (a watch whose link
+        // cannot carry lossless) and Auto's step-down are both caps on the
+        // listener's ceiling, and neither may raise it.
+        return listOfNotNull(chosen, override, auto).minByOrNull { it.ordinal } ?: chosen
     }
+
+    /**
+     * The ceiling Auto may use on the connection in hand, or null when Auto is
+     * off there. Read by the playback service's buffer sampler.
+     */
+    val autoQualityCeilingNow: AudioQuality?
+        get() = autoQualityCeiling(
+            autoWifi = autoQualityWifi.value,
+            autoCellular = autoQualityCellular.value,
+            ceilingWifi = autoCeilingWifi.value,
+            ceilingCellular = autoCeilingCellular.value,
+            metered = meteredConnection.value,
+        )
 
     /**
      * Whether a download may start on the connection in hand.
@@ -1054,6 +1099,10 @@ object AppSettings {
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
+        autoQualityWifi.value = prefs.getBoolean(KEY_AUTO_QUALITY_WIFI, false)
+        autoQualityCellular.value = prefs.getBoolean(KEY_AUTO_QUALITY_CELLULAR, false)
+        autoCeilingWifi.value = readQuality(KEY_AUTO_CEILING_WIFI, AudioQuality.LOSSLESS)
+        autoCeilingCellular.value = readQuality(KEY_AUTO_CEILING_CELLULAR, AudioQuality.MEDIUM)
         upgradeLengthSlackSeconds.value = prefs.getInt(
             KEY_UPGRADE_LENGTH_SLACK_SECONDS,
             DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,
@@ -1294,9 +1343,9 @@ object AppSettings {
             .apply()
     }
 
-    private fun readQuality(key: String): AudioQuality {
-        val stored = prefs.getString(key, null) ?: return AudioQuality.LOSSLESS
-        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.LOSSLESS)
+    private fun readQuality(key: String, fallback: AudioQuality = AudioQuality.LOSSLESS): AudioQuality {
+        val stored = prefs.getString(key, null) ?: return fallback
+        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(fallback)
     }
 
     /**
@@ -1378,6 +1427,28 @@ object AppSettings {
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
         prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+    }
+
+    fun setAutoQualityWifi(enabled: Boolean) {
+        autoQualityWifi.value = enabled
+        if (!enabled) autoQualityCap.value = null
+        prefs.edit().putBoolean(KEY_AUTO_QUALITY_WIFI, enabled).apply()
+    }
+
+    fun setAutoQualityCellular(enabled: Boolean) {
+        autoQualityCellular.value = enabled
+        if (!enabled) autoQualityCap.value = null
+        prefs.edit().putBoolean(KEY_AUTO_QUALITY_CELLULAR, enabled).apply()
+    }
+
+    fun setAutoCeilingWifi(value: AudioQuality) {
+        autoCeilingWifi.value = value
+        prefs.edit().putString(KEY_AUTO_CEILING_WIFI, value.name).apply()
+    }
+
+    fun setAutoCeilingCellular(value: AudioQuality) {
+        autoCeilingCellular.value = value
+        prefs.edit().putString(KEY_AUTO_CEILING_CELLULAR, value.name).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -2458,6 +2529,10 @@ object AppSettings {
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
+    private const val KEY_AUTO_QUALITY_WIFI = "auto_quality_wifi"
+    private const val KEY_AUTO_QUALITY_CELLULAR = "auto_quality_cellular"
+    private const val KEY_AUTO_CEILING_WIFI = "auto_ceiling_wifi"
+    private const val KEY_AUTO_CEILING_CELLULAR = "auto_ceiling_cellular"
     private const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
