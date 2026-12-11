@@ -96,7 +96,12 @@ jobs:
         target=out/'spool.apk';th=sha(target);ts=target.stat().st_size
         aapt=sorted(pathlib.Path(os.environ['ANDROID_HOME']).glob('build-tools/*/aapt'))[-1]
         bases=[]
-        for tag in ['v2.1.12','v2.1.11','v2.1.10','v2.1.9','v2.1.8','v2.1.7','v2.1.6','v2.1.5','v2.1.4','v2.1.1','v2.1.0-theme-preview','v2.0.0']:
+        # Every published version, discovered rather than listed: a hardcoded list
+        # silently skips the release immediately before this one.
+        rels=json.loads(cmd('gh','api',f'repos/{repo}/releases?per_page=100'))
+        tags=[r['tag_name'] for r in rels if not r['draft'] and re.match(r'^v2\.\d+\.\d+$',r['tag_name'])]
+        assert tags, 'no published releases found'
+        for tag in tags:
             r=json.loads(cmd('gh','api',f'repos/{repo}/releases/tags/{tag}'))
             for a in r['assets']:
                 if not a['name'].endswith('.apk'):continue
