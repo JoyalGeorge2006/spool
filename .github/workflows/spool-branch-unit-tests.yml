@@ -70,6 +70,28 @@ jobs:
         free -h
         java -version 2>&1
         java -XX:+PrintFlagsFinal -version 2>&1 | grep -E 'MaxHeapSize|MaxRAM' || true
+    - name: Prime Robolectric's android-all jar (Maven Central rate-limits cold runners)
+      shell: bash
+      run: |
+        set -euo pipefail
+        v=14-robolectric-10818077-i7
+        d="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+        jar="$d/android-all-instrumented-$v.jar"
+        if [ -s "$jar" ]; then echo "already primed"; exit 0; fi
+        mkdir -p "$d"
+        for attempt in 1 2 3 4 5 6; do
+          for host in repo.maven.apache.org repo1.maven.org; do
+            if curl -fsSL --retry 2 --retry-delay 3 -o "$jar.part" "https://$host/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"; then
+              mv "$jar.part" "$jar"
+              echo "primed from $host on attempt $attempt"
+              exit 0
+            fi
+            rm -f "$jar.part"
+          done
+          sleep $((attempt * 10))
+        done
+        echo "could not prime the Robolectric artifact" >&2
+        exit 1
     - name: Unit tests (shared JVM + app dev unit tests)
       # timeout bounds a hung test VM at 25 min so artifacts still upload
       # instead of dying at the 60-min job cap; the exit code is preserved.
