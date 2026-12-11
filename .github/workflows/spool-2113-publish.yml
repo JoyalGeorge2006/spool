@@ -206,4 +206,5 @@ jobs:
           candidate/SHA256SUMS.txt
           candidate/spool-ota-v1.json
           ota/patch-plan.json
+          candidate/*.spdelta
         if-no-files-found: warn
