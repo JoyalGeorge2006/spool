@@ -135,9 +135,8 @@ object Downloads {
     private val lock = Any()
 
     /**
-     * The tracks taken off the queue and not yet finished, to the job fetching
-     * each — null in the gap between a worker claiming a track and its job
-     * existing.
+     * The tracks taken off the queue and not yet finished, to the claim that
+     * took each.
      *
      * A map rather than the single slot this used to be, because several
      * downloads run at once now. That plurality is the only reason it is here:
@@ -145,7 +144,26 @@ object Downloads {
      * claiming the next track must not be able to step on another worker's.
      * Guarded by [lock].
      */
-    private val running = LinkedHashMap<String, Job?>()
+    private val running = LinkedHashMap<String, Claim>()
+
+    /**
+     * One worker's hold on one track, from the moment the queue handed it over
+     * to the moment the worker gives it back.
+     *
+     * Carried rather than re-derived from the id, because the id alone cannot
+     * tell two workers on the same track apart. A worker whose service was
+     * stopped can come back after the listener has asked for the same track
+     * again, and it must neither attach its dead job to the claim the restarted
+     * worker now holds nor release that claim on its way out. Only the claim
+     * itself says which of the two a report belongs to; see [onRunning] and
+     * [onIdle].
+     */
+    internal class Claim internal constructor(val song: Song) {
+        val videoId: String get() = song.videoId
+
+        /** The job fetching it, once the worker has one. Guarded by [lock]. */
+        internal var job: Job? = null
+    }
 
     /**
      * The ids [running] holds on behalf of [DownloadService], as opposed to the
@@ -299,7 +317,7 @@ object Downloads {
             pending.remove(videoId)
             serviceClaimed.remove(videoId)
             if (videoId !in running) return@synchronized null
-            running.remove(videoId)
+            running.remove(videoId)?.job
         }
         job?.cancel()
         clear(videoId)
@@ -327,6 +345,9 @@ object Downloads {
      */
     internal suspend fun downloadNow(context: Context, songs: List<Song>, from: String?): Set<String> {
         val handled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        // The claim each track was taken under, so the batch can attach jobs to
+        // the claims it made and give those same claims back — see [onIdle].
+        val claims = java.util.concurrent.ConcurrentHashMap<String, Claim>()
         val claimed = synchronized(lock) {
             songs.filter { song ->
                 val id = song.videoId
@@ -334,7 +355,9 @@ object Downloads {
                     handled += id
                     false
                 } else {
-                    running[id] = null
+                    val claim = Claim(song)
+                    running[id] = claim
+                    claims[id] = claim
                     true
                 }
             }
@@ -345,26 +368,22 @@ object Downloads {
             if (from != null) enqueuedFrom[song.videoId] = from
         }
         val slots = Semaphore(BATCH_WORKERS)
-        // The job each claimed track got, so the batch can give back its claim
-        // with the job that held it — see [onIdle]. Absent for a track the
-        // connection refused before it ever started.
-        val claimedJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
         try {
             coroutineScope {
                 claimed.forEach { song ->
                     launch {
                         slots.withPermit {
                             val id = song.videoId
-                            if (synchronized(lock) { id !in running }) {
+                            val claim = claims.getValue(id)
+                            if (synchronized(lock) { running[id] !== claim }) {
                                 handled += id
                                 return@withPermit
                             }
                             if (!AppSettings.downloadsAllowedNow) return@withPermit
                             val job = launch { run(context, song) }
-                            claimedJobs[id] = job
-                            onRunning(id, job)
+                            onRunning(claim, job)
                             job.join()
-                            val calledOff = synchronized(lock) { id !in running }
+                            val calledOff = synchronized(lock) { running[id] !== claim }
                             if (calledOff || id in _saved.value) handled += id
                         }
                     }
@@ -373,7 +392,7 @@ object Downloads {
         } finally {
             claimed.forEach { song ->
                 val id = song.videoId
-                onIdle(id, claimedJobs[id])
+                onIdle(claims.getValue(id))
                 // A failure stays up to be read; a track this batch never got
                 // to the end of has nothing to report.
                 val state = _active.value[id]
@@ -1003,47 +1022,58 @@ object Downloads {
      *
      * Claims it as running under the same lock that removed it, so there is no
      * instant where a track is in neither the queue nor the running slot and a
-     * [cancel] for it would quietly do nothing.
+     * [cancel] for it would quietly do nothing. The claim comes back with the
+     * song, because it is what the worker attaches its job to and what it gives
+     * back, and the only thing that tells this hand-over from a later one for
+     * the same track.
      */
-    internal fun takeNext(): Song? = synchronized(lock) {
+    internal fun takeNext(): Claim? = synchronized(lock) {
         val entry = pending.entries.firstOrNull() ?: return null
         pending.remove(entry.key)
-        running[entry.key] = null
+        val claim = Claim(entry.value)
+        running[entry.key] = claim
         serviceClaimed += entry.key
-        entry.value
+        claim
     }
 
-    /** Attach the job fetching [videoId], unless it has been cancelled meanwhile. */
-    internal fun onRunning(videoId: String, job: Job) {
+    /**
+     * Attach the job fetching [claim], unless the claim is no longer the queue's
+     * to attach to.
+     *
+     * The test is the claim itself, not "is the id still running". A worker
+     * whose service was stopped can reach this line after the same track has
+     * been handed out again, and the id would say yes: attaching there would
+     * put a job that will never report into the slot the restarted worker's
+     * claim lives in, leaving that claim held for good and the track
+     * undownloadable. [cancel] takes the claim out of [running] before it stops
+     * the job, so the same check covers a track called off in the gap between
+     * the queue handing it over and its job existing.
+     */
+    internal fun onRunning(claim: Claim, job: Job) {
         val cancelled = synchronized(lock) {
-            if (videoId !in running) return@synchronized true
-            running[videoId] = job
+            if (running[claim.videoId] !== claim) return@synchronized true
+            claim.job = job
             false
         }
         if (cancelled) job.cancel()
     }
 
     /**
-     * [videoId] is finished, one way or another, and no longer holds a worker.
+     * [claim] is finished, one way or another, and no longer holds a worker.
      *
-     * [job] is the claim the caller is giving back, and it is checked before
-     * anything is released. A worker the service has already been told to give
-     * up on can report after the queue has restarted and the same track has been
-     * asked for again — the listener tapping Retry — and its report must not
-     * release the claim the new worker is now holding. Without the check that
-     * row is treated as called off, the new job is cancelled on arrival and the
-     * track is left with no claim at all, which reads as a download that does
-     * nothing.
-     *
-     * Null means "whatever claim this id holds": the batch path claims a track
-     * before it has a job to claim it with, and has to be able to give back the
-     * ones it never started.
+     * Only a claim the queue still holds is released. A worker the service has
+     * already been told to give up on can report after the queue has restarted
+     * and the same track has been asked for again — the listener tapping Retry —
+     * and its report must not release the claim the new worker is now holding.
+     * Without the check that row is treated as called off, the new job is
+     * cancelled on arrival and the track is left with no claim at all, which
+     * reads as a download that does nothing.
      */
-    internal fun onIdle(videoId: String, job: Job? = null) {
+    internal fun onIdle(claim: Claim) {
         synchronized(lock) {
-            if (job != null && running[videoId] !== job) return
-            running.remove(videoId)
-            serviceClaimed.remove(videoId)
+            if (running[claim.videoId] !== claim) return
+            running.remove(claim.videoId)
+            serviceClaimed.remove(claim.videoId)
         }
     }
 

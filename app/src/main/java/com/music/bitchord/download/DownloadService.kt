@@ -116,8 +116,8 @@ class DownloadService : Service() {
     private suspend fun work() {
         var idleFor = 0L
         while (true) {
-            val song = Downloads.takeNext()
-            if (song == null) {
+            val claim = Downloads.takeNext()
+            if (claim == null) {
                 // Nothing to take, but something may still be arriving — or
                 // another worker may fail a track back into view. Only a queue
                 // that stays empty, with nothing else in flight, is finished.
@@ -127,18 +127,19 @@ class DownloadService : Service() {
                 continue
             }
             idleFor = 0L
+            val song = claim.song
             current = song
             postNotification()
 
             // Its own job, so one track can be cancelled out from under the
             // loop without taking the rest of the queue with it.
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
-            Downloads.onRunning(song.videoId, job)
-            job.join()
-            // With the job it was given: a report from a worker this service has
-            // already been told to give up on must not release a claim the
+            // The claim, not the id: a worker this service has already been
+            // told to give up on must neither take over nor release the claim a
             // restarted queue has made on the same track.
-            Downloads.onIdle(song.videoId, job)
+            Downloads.onRunning(claim, job)
+            job.join()
+            Downloads.onIdle(claim)
         }
     }
 
