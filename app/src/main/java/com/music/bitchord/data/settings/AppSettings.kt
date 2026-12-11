@@ -998,7 +998,7 @@ object AppSettings {
             cellular = audioQualityCellular.value,
             metered = meteredConnection.value,
             override = streamCeilingOverride.value,
-            auto = autoQualityCap.value,
+            auto = autoQualityLimitNow,
         )
 
     /**
@@ -1023,6 +1023,14 @@ object AppSettings {
      * The ceiling Auto may use on the connection in hand, or null when Auto is
      * off there. Read by the playback service's buffer sampler.
      */
+    /**
+     * Auto's cap on a stream started right now: its ceiling for this connection,
+     * lowered by the step it took while the buffer was short. Null when Auto is
+     * off here, which is the only case that means "no cap".
+     */
+    val autoQualityLimitNow: AudioQuality?
+        get() = autoQualityLimit(autoQualityCeilingNow, autoQualityCap.value)
+
     val autoQualityCeilingNow: AudioQuality?
         get() = autoQualityCeiling(
             autoWifi = autoQualityWifi.value,

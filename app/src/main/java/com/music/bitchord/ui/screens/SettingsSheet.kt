@@ -257,6 +257,13 @@ fun SettingsScreen(
 
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    // Auto is a mode, not a rung: when it is on for a connection the row shows
+    // Auto and the ceiling it may use, because that pair is what decides the
+    // stream, and the manual rung underneath is not in force at all.
+    val autoWifi by AppSettings.autoQualityWifi.collectAsStateWithLifecycle()
+    val autoCellular by AppSettings.autoQualityCellular.collectAsStateWithLifecycle()
+    val autoCeilingWifi by AppSettings.autoCeilingWifi.collectAsStateWithLifecycle()
+    val autoCeilingCellular by AppSettings.autoCeilingCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
@@ -616,7 +623,11 @@ fun SettingsScreen(
                         icon = SfIcons.Wifi,
                         title = onWifiTitle,
                         badge = stringResource(R.string.in_use).takeIf { metered == false },
-                        value = wifiQuality.localizedLabel(),
+                        value = if (autoWifi) {
+                            stringResource(R.string.auto_quality_summary, autoCeilingWifi.localizedLabel())
+                        } else {
+                            wifiQuality.localizedLabel()
+                        },
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
                     )
                 }
@@ -628,7 +639,11 @@ fun SettingsScreen(
                         icon = SfIcons.SignalCellularAlt,
                         title = onMobileDataTitle,
                         badge = stringResource(R.string.in_use).takeIf { metered == true },
-                        value = cellularQuality.localizedLabel(),
+                        value = if (autoCellular) {
+                            stringResource(R.string.auto_quality_summary, autoCeilingCellular.localizedLabel())
+                        } else {
+                            cellularQuality.localizedLabel()
+                        },
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
                     )
                 }

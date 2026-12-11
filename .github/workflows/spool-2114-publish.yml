@@ -1,0 +1,208 @@
+name: Spool 2.1.14 staged OTA-first publisher
+
+# Publishes the signed 2.1.14 candidate that verify-all built, OTA catalog first:
+# every delta patch is generated from a published base APK and reconstructed
+# through the app's own Java decoder before the release goes public, and the live
+# assets are re-downloaded and hashed afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful "Spool 2.1.14 signed production candidate (no publish)" run id on verify-all'
+        required: true
+        type: string
+  push:
+    # GitHub only dispatches a workflow file it has indexed, and it indexes one
+    # when a push matches its triggers. This push trigger exists to register the
+    # file; the job below refuses to run unless a human dispatched it with a run
+    # id, so no push can publish.
+    branches: [verify-all]
+    paths: [.github/workflows/spool-2114-publish.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: spool-2114-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/verify-all' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: JoyalGeorge2006/spool
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: v2.1.14
+    steps:
+    - name: Validate the candidate run and resolve its commit and artifact
+      id: src
+      run: |
+        set -euo pipefail
+        run=$(gh api repos/$REPO/actions/runs/$RUN_ID)
+        test "$(jq -r .conclusion <<<"$run")" = 'success'
+        test "$(jq -r .head_branch <<<"$run")" = 'verify-all'
+        test "$(jq -r .name <<<"$run")" = 'Spool 2.1.14 signed production candidate (no publish)'
+        # The candidate starts on a push to its own file, so either event is a
+        # legitimate candidate run; anything else is not this workflow.
+        case "$(jq -r .event <<<"$run")" in
+          push|workflow_dispatch) ;;
+          *) echo "candidate run event is $(jq -r .event <<<"$run")" >&2; exit 1;;
+        esac
+        aname=$(gh api repos/$REPO/actions/runs/$RUN_ID/artifacts | jq -r '.artifacts[].name' | grep '^spool-2114-candidate-' | head -1)
+        test -n "$aname"
+        echo "artifact=$aname" >> "$GITHUB_OUTPUT"
+        jq -r .head_sha <<<"$run" > /tmp/candidate-head-sha.txt
+        echo "sha=$(cat /tmp/candidate-head-sha.txt)" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.src.outputs.sha }}
+    - name: Download the exact candidate artifact
+      run: |
+        set -euo pipefail
+        gh run download "$RUN_ID" --repo "$REPO" --name "${{ steps.src.outputs.artifact }}" --dir candidate
+        ls -la candidate
+    - name: Verify the candidate manifest against this commit
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json,hashlib,pathlib
+        m=json.loads(pathlib.Path('candidate/manifest.json').read_text())
+        sha=open('/tmp/candidate-head-sha.txt').read().strip()
+        assert m['commit']==sha,(m['commit'],sha)
+        assert m['code']==73 and m['version']=='2.1.14' and m['package']=='app.spool.music',m
+        assert m['certificate_sha256']=='a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee',m['certificate_sha256']
+        for name,v in m['files'].items():
+            p=pathlib.Path('candidate')/name
+            assert p.stat().st_size==v['size'] and hashlib.sha256(p.read_bytes()).hexdigest()==v['sha256'],name
+        print('CANDIDATE VERIFIED',sha)
+        PY
+    - name: Generate and reconstruct all supported patches before public mutation
+      run: |
+        set -euo pipefail
+        mkdir -p ota/classes ota/src/com/music/bitchord/data
+        cp app/src/main/java/com/music/bitchord/data/SpoolDelta.java ota/src/com/music/bitchord/data/
+        cat > ota/DeltaApply.java <<'JAVA'
+        import com.music.bitchord.data.SpoolDelta;
+        import java.io.File;
+        public final class DeltaApply { public static void main(String[] a) throws Exception { SpoolDelta.apply(new File(a[0]),new File(a[1]),new File(a[2]),Long.parseLong(a[3]),Long.parseLong(a[4]),a[5],a[6],()->{}); } }
+        JAVA
+        javac -d ota/classes ota/src/com/music/bitchord/data/SpoolDelta.java ota/DeltaApply.java
+        python3 - <<'PY'
+        import hashlib,json,pathlib,subprocess,os,re
+        repo=os.environ['REPO'];out=pathlib.Path('candidate');work=pathlib.Path('ota')
+        def cmd(*a):return subprocess.check_output([str(v) for v in a],text=True)
+        def sha(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+        target=out/'spool.apk';th=sha(target);ts=target.stat().st_size
+        aapt=sorted(pathlib.Path(os.environ['ANDROID_HOME']).glob('build-tools/*/aapt'))[-1]
+        bases=[]
+        for tag in ['v2.1.12','v2.1.11','v2.1.10','v2.1.9','v2.1.8','v2.1.7','v2.1.6','v2.1.5','v2.1.4','v2.1.1','v2.1.0-theme-preview','v2.0.0']:
+            r=json.loads(cmd('gh','api',f'repos/{repo}/releases/tags/{tag}'))
+            for a in r['assets']:
+                if not a['name'].endswith('.apk'):continue
+                p=work/f"base-{a['id']}.apk"
+                subprocess.run(['gh','release','download',tag,'--repo',repo,'--pattern',a['name'],'--output',str(p)],check=True)
+                assert p.stat().st_size==a['size'] and 'sha256:'+sha(p)==a['digest'],a['name']
+                bad=cmd(aapt,'dump','badging',p);m=re.search(r"package: name='([^']+)' versionCode='(\d+)'",bad);assert m and m[1]=='app.spool.music'
+                code=int(m[2])
+                if code>=73 or code<59: continue
+                nc=re.search(r'^native-code: (.*)$',bad,re.M);abis=set(re.findall(r"'([^']+)'",nc[1]))
+                kind='arm64' if abis=={'arm64-v8a'} else 'universal'
+                if not any(b[0]==code and b[1]==kind for b in bases):bases.append((code,kind,p))
+        # Installed apps reject a catalog with more than 16 patches, so the newest
+        # bases win and an older install falls back to the full APK.
+        bases.sort(key=lambda b:(-b[0], 0 if b[1]=='arm64' else 1))
+        bases=bases[:16]
+        assert {b[0] for b in bases}>={71,70},sorted({b[0] for b in bases})
+        cat=[]
+        for code,kind,p in bases:
+            name=f"spool-{code}{'-arm64' if kind=='arm64' else ''}-to-73.spdelta";patch=out/name
+            subprocess.run(['python3','tools/ota/make_delta.py',str(p),str(target),str(patch)],check=True)
+            bh=sha(p);bs=p.stat().st_size
+            result=work/'roundtrip.apk'
+            subprocess.run(['java','-Xmx64m','-cp','ota/classes','DeltaApply',str(p),str(patch),str(result),str(bs),str(ts),bh,th],check=True)
+            assert sha(result)==th and result.stat().st_size==ts
+            subprocess.run(['cmp',str(result),str(target)],check=True);result.unlink()
+            cat.append(dict(name=name,format='spdelta-1',layout='standalone',package='app.spool.music',target_version='2.1.14',target_code=73,target_size=ts,target_sha256=th,base_code=code,base_size=bs,base_sha256=bh,min_sdk=26,abi='arm64-v8a',patch_size=patch.stat().st_size,patch_sha256=sha(patch)))
+            print('EXACT RECONSTRUCTION VERIFIED',name,flush=True)
+        assert len(cat)<=16,'catalog has %d entries; installed apps reject >16'%len(cat)
+        (work/'patch-plan.json').write_text(json.dumps(cat,indent=2))
+        PY
+    - name: Stage complete draft release and catalog, then publish OTA
+      run: |
+        set -euo pipefail
+        cat > release-notes.md <<'NOTESEOF'
+        The two streaming quality rows on the settings page now say what is actually in force: when Auto is on for a connection the row reads Auto and the ceiling it may use, instead of the old manual setting.
+
+        Auto now holds to that ceiling. Before this, a healthy connection ignored the ceiling and played at the manual setting until the buffer ran short, so mobile data on an Auto ceiling of Medium still fetched Lossless.
+        NOTESEOF
+        python3 - <<'PY'
+        import json,subprocess,pathlib,os,hashlib
+        repo=os.environ['REPO'];out=pathlib.Path('candidate');tag=os.environ['TAG']
+        def cmd(*a):return subprocess.check_output([str(v) for v in a],text=True)
+        def sha(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+        def find_release():
+            owner,name=repo.split('/')
+            q='query{repository(owner:"%s",name:"%s"){releases(last:50,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName isDraft databaseId}}}}'%(owner,name)
+            d=json.loads(cmd('gh','api','graphql','-f','query='+q))
+            nodes=d['data']['repository']['releases']['nodes']
+            return next(({'id':x['databaseId'],'draft':x['isDraft']} for x in nodes if x['tagName']==tag),None)
+        def upload_asset(rid,path):
+            rel=json.loads(cmd('gh','api',f'repos/{repo}/releases/{rid}'))
+            for a in rel['assets']:
+                if a['name']==path.name:
+                    cmd('gh','api','-X','DELETE',f"repos/{repo}/releases/assets/{a['id']}")
+            subprocess.run(['gh','api','-X','POST',f"https://uploads.github.com/repos/{repo}/releases/{rid}/assets?name={path.name}",'-H','Content-Type: application/octet-stream','--input',str(path)],check=True,capture_output=True)
+        notes=open('release-notes.md').read()
+        r=find_release()
+        if r is not None and not r['draft']:
+            raise SystemExit('Release already published: stop rather than overwrite')
+        if r is None:
+            # The tag is created by the release API, not by a git push: a push of a ref
+            # whose history touches .github/workflows is refused to a GitHub App token
+            # without the workflows permission, which GITHUB_TOKEN never has.
+            sha=open('/tmp/candidate-head-sha.txt').read().strip()
+            subprocess.run(['gh','release','create',tag,'--repo',repo,'--target',sha,'--draft','--title','Spool 2.1.14','--notes',notes],check=True)
+            r=find_release();assert r is not None and r['draft']
+        else:
+            cmd('gh','api','-X','PATCH',f"repos/{repo}/releases/{r['id']}",'-f','body='+notes)
+        rid=r['id']
+        assets=[p for p in out.iterdir() if p.suffix in ['.apk','.spdelta'] or p.name=='spool-v2.1.14-source.tar.gz']
+        for a in assets: upload_asset(rid,a)
+        r=json.loads(cmd('gh','api',f"repos/{repo}/releases/{rid}"));assert r['draft']
+        by={a['name']:a for a in r['assets']};cat=json.loads(pathlib.Path('ota/patch-plan.json').read_text())
+        for e in cat:
+            name=e.pop('name');a=by[name];assert a['size']==e['patch_size'] and a['digest']=='sha256:'+e['patch_sha256'];e['patch_asset_id']=str(a['id'])
+        (out/'spool-ota-v1.json').write_text(json.dumps(dict(schema=1,patches=cat),indent=2))
+        files=assets+[out/'spool-ota-v1.json'];(out/'SHA256SUMS.txt').write_text(''.join(sha(p)+'  '+p.name+'\n' for p in sorted(files)))
+        upload_asset(rid,out/'spool-ota-v1.json');upload_asset(rid,out/'SHA256SUMS.txt')
+        cmd('gh','api','-X','PATCH',f"repos/{repo}/releases/{rid}",'-F','draft=false','-f','make_latest=true')
+        PY
+    - name: Verify live OTA catalog, published patches and APK bytes
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import subprocess,json,pathlib,hashlib,urllib.request,os
+        repo=os.environ['REPO'];tag=os.environ['TAG']
+        r=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/releases/latest'],text=True))
+        assert r['tag_name']==tag and not r['draft'] and not r['prerelease'],r['tag_name']
+        out=pathlib.Path('candidate');pub=pathlib.Path('public-check');pub.mkdir()
+        for a in r['assets']:
+            p=pub/a['name'];urllib.request.urlretrieve(a['browser_download_url'],p)
+            assert hashlib.sha256(p.read_bytes()).hexdigest()==hashlib.sha256((out/a['name']).read_bytes()).hexdigest(),a['name']
+            print('PUBLIC BYTES VERIFIED',a['name'],a['browser_download_url'],flush=True)
+        cat=json.loads((pub/'spool-ota-v1.json').read_text());assert 0<len(cat['patches'])<=16
+        assert all(e['target_code']==73 and e['package']=='app.spool.music' for e in cat['patches'])
+        print('OTA LIVE VERIFIED BEFORE APK DELIVERY',r['html_url'])
+        PY
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always()
+      with:
+        name: spool-2114-publication-evidence
+        path: |
+          candidate/manifest.json
+          candidate/SHA256SUMS.txt
+          candidate/spool-ota-v1.json
+          ota/patch-plan.json
+          candidate/*.spdelta
+        if-no-files-found: warn

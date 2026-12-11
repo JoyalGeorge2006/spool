@@ -104,4 +104,18 @@ class AutoQualityTest {
             nextAutoQualityCap(cap, AudioQuality.MEDIUM, bufferLow = true, newTrack = false),
         )
     }
+
+    @Test
+    fun `auto caps a healthy stream at its own ceiling, not the manual rung`() {
+        // At rest the step-down is null, which means "at the ceiling" — the cap
+        // the picker has to apply is still the ceiling itself.
+        assertEquals(AudioQuality.MEDIUM, autoQualityLimit(AudioQuality.MEDIUM, null))
+        // A step below the ceiling is the cap.
+        assertEquals(AudioQuality.LOW, autoQualityLimit(AudioQuality.MEDIUM, AudioQuality.LOW))
+        // A step left over from a higher ceiling never raises a lowered one.
+        assertEquals(AudioQuality.MEDIUM, autoQualityLimit(AudioQuality.MEDIUM, AudioQuality.HIGH))
+        // Auto off on this connection: no cap at all.
+        assertNull(autoQualityLimit(null, null))
+        assertNull(autoQualityLimit(null, AudioQuality.LOW))
+    }
 }

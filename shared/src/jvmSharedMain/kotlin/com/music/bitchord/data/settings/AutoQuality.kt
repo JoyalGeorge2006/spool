@@ -53,6 +53,21 @@ fun autoQualityCeiling(
  *   does not start swapping streams.
  * - With no ceiling (Auto off on this connection) there is no cap at all.
  */
+/**
+ * The cap Auto puts on a stream started right now: its ceiling for this
+ * connection, lowered by the step it took while the buffer was short. Null when
+ * Auto is off here.
+ *
+ * This is what the quality picker has to see. A null [nextAutoQualityCap] means
+ * "Auto is at its ceiling", which is a cap, not the absence of one — treating it
+ * as absence is how Auto ends up fetching the manual setting instead of its own
+ * ceiling on a healthy connection.
+ */
+fun autoQualityLimit(ceiling: AudioQuality?, cap: AudioQuality?): AudioQuality? {
+    if (ceiling == null) return null
+    return if (cap != null && cap.ordinal < ceiling.ordinal) cap else ceiling
+}
+
 fun nextAutoQualityCap(
     cap: AudioQuality?,
     ceiling: AudioQuality?,
