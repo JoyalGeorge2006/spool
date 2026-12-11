@@ -2,6 +2,12 @@ name: Spool 2.1.13 signed production candidate (no publish)
 
 on:
   workflow_dispatch:
+  push:
+    # The API will not dispatch a workflow file GitHub has not indexed yet, and a
+    # push is the trigger this repo's other candidates use. Only a change to this
+    # file starts it, so no source push can build a release by accident.
+    branches: [verify-all]
+    paths: [.github/workflows/spool-2113-candidate.yml]
 
 permissions:
   contents: read
