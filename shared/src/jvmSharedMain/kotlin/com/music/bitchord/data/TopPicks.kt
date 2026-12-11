@@ -396,12 +396,29 @@ object TopPicks {
         return grid
     }
 
-    /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
-    suspend fun prepareStations(picks: List<TopPick>): List<TopPick> = coroutineScope {
+    /**
+     * At most the two personal/discovery metadata queues, in parallel, bounded per request.
+     *
+     * A station whose lookup does not answer within [timeoutMs] keeps the covers
+     * it already had instead of being emptied. Emptying it is what a slow
+     * connection looks like from the listener's side: the row is painted from the
+     * saved copy first, so a lookup that ran out of time turned covers that were
+     * already on screen into the plain note, and the tile stayed that way until
+     * the next refresh. A lookup that answers with a failure still clears them,
+     * as [prepareStationArtwork] does, because that is an answer; a timeout is
+     * not.
+     *
+     * [load] is [queue] in production, and a parameter so the timeout path can be
+     * tested without waiting the whole bound out.
+     */
+    suspend fun prepareStations(
+        picks: List<TopPick>,
+        timeoutMs: Long = 7_000L,
+        load: suspend (TopPick) -> Result<List<Song>> = { queue(it) },
+    ): List<TopPick> = coroutineScope {
         picks.map { pick -> async {
             if (!pick.isPreparedStation || pick.preparedSongs.isNotEmpty()) pick else {
-                withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
-                    ?: pick.copy(images = emptyList())
+                withTimeoutOrNull(timeoutMs) { prepareStationArtwork(pick, load) } ?: pick
             }
         } }.awaitAll().let(::distinctCovers)
     }

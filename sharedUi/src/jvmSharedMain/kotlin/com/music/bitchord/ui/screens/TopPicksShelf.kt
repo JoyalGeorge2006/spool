@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.gestures.ScrollableState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.music.bitchord.ui.AppUi
 import androidx.compose.ui.Alignment
@@ -102,6 +101,7 @@ import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.nextStationCoverIndex
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ShelfRow
@@ -620,35 +620,88 @@ internal fun DiscoveryStationArt(modifier: Modifier) {
     }
 }
 
-/** The approved song-cover treatment, clipped once at the card edge, never stretched. */
+/**
+ * The approved song-cover treatment, clipped once at the card edge, never stretched.
+ *
+ * One cover is tried at a time, and the tile moves on only when that cover has
+ * failed. Nothing about time moves it on: a clock that gave up on a slow cover
+ * threw away a download that was nearly finished, and after its third try the
+ * tile had walked off the end of its own list and sat on the note for good. On a slow
+ * connection that is exactly the case this has to get right.
+ *
+ * The last cover that did load stays on screen while the next one is fetched, so
+ * a refresh or a slow lookup never puts a tile that already had artwork back to
+ * the note for the length of a download. It is drawn under the incoming cover and
+ * carries no callbacks of its own, so a late result for it cannot mark the tile
+ * as loaded for the cover now being fetched.
+ *
+ * The three tags name what the tile is doing: loaded (artwork on screen and
+ * nothing in flight), loading (a request is out), failed (every cover it had has
+ * failed and it has none to show), fallback (it was given no cover at all).
+ */
 @Composable
 internal fun StationQueueArt(images: List<String>, modifier: Modifier = Modifier) {
     var index by remember(images) { mutableIntStateOf(0) }
     var loaded by remember(images, index) { mutableStateOf(false) }
+    var gaveUp by remember(images, index) { mutableStateOf(false) }
+    // Deliberately not keyed to [images]: this is the cover that was on screen a
+    // moment ago, which is not one belonging to the list being drawn now.
+    var lastGood by remember { mutableStateOf<String?>(null) }
     var widthPx by remember { mutableIntStateOf(0) }
     val enabled = LocalArtworkImages.current
-    val url = images.getOrNull(index).takeIf { enabled }
+    // One identity per cover attempt, and the attempt the tile is actually on.
+    // A result is acted on only by the attempt that asked for it, so a late one
+    // from a superseded request is dropped even when the same URL comes round
+    // again on a refresh. The state above is keyed to the attempt as well, so a
+    // stale result has nothing live left to write to.
+    val liveRequest = remember { arrayOfNulls<Any>(1) }
+    val requestId = remember(images, index) { Any() }
+    liveRequest[0] = requestId
+    val url = images.getOrNull(index).takeIf { enabled && !gaveUp }
     // Request enough source pixels for the actual device density and 8% crop zoom.
     val requestPx = maxOf(640, (widthPx * 1.08f).toInt()).coerceAtMost(1200)
-    LaunchedEffect(url, loaded) {
-        if (url != null && !loaded) {
-            delay(8_000L)
-            index++ // bounded by the three distinct covers in this prepared queue
-        }
+    val held = lastGood?.takeIf { it != url }
+    val state = when {
+        url != null -> if (loaded) "station-art-loaded" else "station-art-loading"
+        held != null -> "station-art-loaded"
+        // Pictures held back while the feed settles are not missing ones.
+        !enabled -> "station-art-loading"
+        images.isEmpty() -> "station-art-fallback"
+        else -> "station-art-failed"
     }
-    Box(modifier.testTag(if (loaded) "station-art-loaded" else if (url == null) "station-art-fallback" else "station-art-loading").clip(androidx.compose.ui.graphics.RectangleShape)
+    Box(modifier.testTag(state).clip(androidx.compose.ui.graphics.RectangleShape)
         .onSizeChanged { widthPx = it.width }
         .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        if (!loaded) {
+        if (!loaded && held == null) {
             Text("♪", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.headlineMedium)
         }
+        // The cover already on screen, while the next one is fetched. A memory
+        // cache hit at the same request size, so it asks the network for nothing.
+        if (held != null) AsyncImage(
+            model = held.artworkAt(requestPx), contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
+        )
         if (url != null) AsyncImage(
             model = url.artworkAt(requestPx), contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
-            onSuccess = { loaded = true },
-            onError = { index++ },
+            // A result for a cover this tile has already moved past is dropped
+            // here rather than trusted to be dropped upstream: the tile's own
+            // state is the only thing either callback may act on.
+            onSuccess = {
+                if (requestId === liveRequest[0]) {
+                    loaded = true
+                    lastGood = url
+                }
+            },
+            onError = {
+                if (requestId === liveRequest[0]) {
+                    val next = nextStationCoverIndex(images, index)
+                    if (next != null) index = next else gaveUp = true
+                }
+            },
         )
     }
 }

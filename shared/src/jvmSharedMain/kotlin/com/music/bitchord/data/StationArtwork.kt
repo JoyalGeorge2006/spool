@@ -33,6 +33,18 @@ suspend fun prepareStationArtwork(
     return pick.copy(images = covers, preparedSongs = songs)
 }
 
+/**
+ * The cover a station tile moves on to when the one it is showing fails, or null
+ * when it has run out of covers.
+ *
+ * Null is the answer that keeps a tile from asking again: it stops here and says
+ * so, rather than looping back to the first cover or walking past the end into a
+ * request for nothing. Only a failure moves the tile on; nothing about time
+ * does, which is what a cover that is merely slow needs.
+ */
+fun nextStationCoverIndex(images: List<String>, failedIndex: Int): Int? =
+    (failedIndex + 1).takeIf { it in images.indices }
+
 private fun usableCover(url: String?): String? = url?.takeIf {
     it.startsWith("https://") || it.startsWith("http://") || it.startsWith("content://") || it.startsWith("file:")
 }

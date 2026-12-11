@@ -132,7 +132,12 @@ abstract class StationArtworkScreenshotTestBase {
                 android.graphics.Color.red(gold)>200 && android.graphics.Color.green(gold)>150 && android.graphics.Color.blue(gold)<140)
             bitmap.recycle();rendered.recycle()
         } else {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("station-art-fallback",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
+            // A cover that failed is not the same thing as a tile that was given
+            // no cover at all, and the tags say which: "error" walks every cover
+            // it has and ends on failed, "missing" starts with none and ends on
+            // fallback.
+            val expected = if (state == "error") "station-art-failed" else "station-art-fallback"
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(expected,useUnmergedTree=true).fetchSemanticsNodes().size==2 }
         }
         compose.onNodeWithText("Your Station").performClick()
         compose.runOnIdle { assertEquals(picks.first().watch,taps.single().watch);assertEquals(picks.first().preparedSongs,taps.single().preparedSongs) }
