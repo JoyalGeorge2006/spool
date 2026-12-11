@@ -77,17 +77,17 @@ class DownloadStoppedQueueTest {
 
     @Test
     fun `a track a playlist sync is fetching is not the service's to give up on`() {
-        // The sync claims its tracks in the running map without ever putting them
+        // A sync claims its tracks in the running map without ever putting them
         // in the queue the service drains, which is exactly the shape onStopped
-        // must leave alone.
-        DownloadSession.queued(song("stopped-a"))
+        // must leave alone: the sync's own job is still fetching them.
+        val sync = Downloads.claimForSync(listOf(song("stopped-a")), HashSet()).single()
 
         Downloads.onStopped()
 
-        assertEquals(
-            DownloadProgress.Queued,
-            DownloadSession.state.value.items.single().progress,
-        )
+        assertTrue("the sync's claim survives the stop", Downloads.busy())
+        assertFalse("and is not settled as a failed download", "stopped-a" in Downloads.active.value)
+
+        Downloads.onIdle(sync)
         assertFalse(Downloads.busy())
     }
 }

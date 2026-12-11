@@ -12,6 +12,7 @@ import kotlinx.coroutines.Job
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -187,6 +188,31 @@ class DownloadStoppedServiceTest {
         assertFalse("the restarted worker's job is left running", freshJob.isCancelled)
 
         Downloads.onIdle(fresh)
+        assertFalse(Downloads.busy())
+    }
+
+    @Test
+    fun `a track whose file landed before the stop is settled as done, not failed`() {
+        // The record of a finished download, written where the app reads it when
+        // it starts: the real path, not a stub of it.
+        context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE).edit()
+            .putString("downloaded_tracks", """{"svc-a":"content://media/external/audio/media/7"}""")
+            .commit()
+        Downloads.init(context)
+
+        Downloads.enqueue(context, song("svc-a"))
+        Downloads.takeNext()
+
+        Downloads.onStopped()
+
+        // The file is on disk, so the row says finished. Left at its last
+        // percentage it would read as a download still going over a queue with
+        // nothing in it.
+        assertEquals(
+            DownloadProgress.Done,
+            DownloadSession.state.value.items.single().progress,
+        )
+        assertNull("nothing is left claiming the track", Downloads.active.value["svc-a"])
         assertFalse(Downloads.busy())
     }
 

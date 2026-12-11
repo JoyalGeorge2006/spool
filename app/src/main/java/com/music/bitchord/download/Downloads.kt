@@ -328,6 +328,28 @@ object Downloads {
     }
 
     /**
+     * Take [songs] as a caller's own claims, without queueing them.
+     *
+     * A playlist sync claims its tracks here rather than in [pending], so the
+     * service cannot pick one up only to have it die with the sync's job. What
+     * these claims are not is [serviceClaimed]: the job fetching them outlives
+     * the service, so a stop must leave them alone. Ids it could not take —
+     * already queued or running — are reported to [refused].
+     */
+    internal fun claimForSync(songs: List<Song>, refused: MutableSet<String>): List<Claim> =
+        synchronized(lock) {
+            songs.mapNotNull { song ->
+                val id = song.videoId
+                if (id in pending || id in running) {
+                    refused += id
+                    null
+                } else {
+                    Claim(song).also { running[id] = it }
+                }
+            }
+        }
+
+    /**
      * Fetch [songs] here and now, for a caller with no window to start
      * [DownloadService] from: Android refuses a background job that, so
      * [PlaylistSync] does the work inside the job itself instead.
@@ -345,23 +367,9 @@ object Downloads {
      */
     internal suspend fun downloadNow(context: Context, songs: List<Song>, from: String?): Set<String> {
         val handled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        // The claim each track was taken under, so the batch can attach jobs to
-        // the claims it made and give those same claims back — see [onIdle].
-        val claims = java.util.concurrent.ConcurrentHashMap<String, Claim>()
-        val claimed = synchronized(lock) {
-            songs.filter { song ->
-                val id = song.videoId
-                if (id in pending || id in running) {
-                    handled += id
-                    false
-                } else {
-                    val claim = Claim(song)
-                    running[id] = claim
-                    claims[id] = claim
-                    true
-                }
-            }
-        }
+        val claims = claimForSync(songs, handled)
+        val byId = claims.associateBy { it.videoId }
+        val claimed = claims.map { it.song }
         claimed.forEach { song ->
             _active.update { it + (song.videoId to DownloadState.Queued) }
             DownloadSession.queued(song, from)
@@ -374,7 +382,7 @@ object Downloads {
                     launch {
                         slots.withPermit {
                             val id = song.videoId
-                            val claim = claims.getValue(id)
+                            val claim = byId.getValue(id)
                             if (synchronized(lock) { running[id] !== claim }) {
                                 handled += id
                                 return@withPermit
@@ -390,9 +398,9 @@ object Downloads {
                 }
             }
         } finally {
-            claimed.forEach { song ->
-                val id = song.videoId
-                onIdle(claims.getValue(id))
+            claims.forEach { claim ->
+                val id = claim.videoId
+                onIdle(claim)
                 // A failure stays up to be read; a track this batch never got
                 // to the end of has nothing to report.
                 val state = _active.value[id]
@@ -1115,12 +1123,22 @@ object Downloads {
      * Tracks that were waiting and are not coming: say so, once each, in the
      * same words the manager shows for any other failure.
      *
-     * A track whose file landed just before the service went is not one of them,
-     * whatever the queue still thought it held.
+     * A track whose file landed just before the service went is not one of
+     * them, whatever the queue still thought it held. Its row is the only thing
+     * that never got to say the download finished, so it is settled as done —
+     * the same pair of writes the finishing worker makes — rather than left
+     * reading as a download that is still going.
      */
     internal fun settleAbandoned(videoIds: Collection<String>) {
         val saved = _saved.value
-        videoIds.filterNot { it in saved }.forEach { fail(it, STOPPED_REFUSAL) }
+        videoIds.forEach { id ->
+            if (id in saved) {
+                DownloadSession.done(id)
+                clear(id)
+            } else {
+                fail(id, STOPPED_REFUSAL)
+            }
+        }
     }
 
     /**
