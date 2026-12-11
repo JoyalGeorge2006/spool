@@ -1593,5 +1593,5 @@
     <string name="conflict_skip_one">Ignorer ce fichier</string>
     <string name="conflict_skip_many">Ignorer ces fichiers</string>
     <string name="conflict_toggle_hint">Uniquement si des conflits restent à traiter</string>
-    <string name="auto_quality_summary">Auto, jusqu'à %1$s</string>
+    <string name="auto_quality_summary">Auto, jusqu\'à %1$s</string>
 </resources>
