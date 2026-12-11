@@ -45,7 +45,7 @@ data class StationCoverWalk(
 
     /** The cover to keep on screen under the one being requested. */
     fun held(images: List<String>, enabled: Boolean = true): String? =
-        lastGood?.takeIf { it != url(images, enabled) }
+        if (!enabled) null else lastGood?.takeIf { it != url(images) }
 
     fun onLoaded(from: Any, url: String): StationCoverWalk =
         if (from !== attempt) this else copy(loaded = true, lastGood = url)

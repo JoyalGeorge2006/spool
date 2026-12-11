@@ -3219,7 +3219,7 @@ fun SettingsChoicePage(
                             value = autoCeiling.localizedLabel(),
                             trailing = {
                                 Icon(
-                                    ChevronRight,
+                                    SfIcons.ChevronRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -3319,12 +3319,6 @@ fun SettingsChoicePage(
 }
 
 /**
- * A card of options, one of them ticked: the body of every choice page. A
- * label and a dimmer line under it per option; [enabled] greys out the ones
- * this device can't take.
- */
-@Composable
-/**
  * One row of a quality page's card: Auto, or one of the manual rungs.
  *
  * Auto is a row of its own rather than a fifth rung because it is not a bitrate:
@@ -3336,6 +3330,12 @@ private sealed interface QualityRow {
     data class Rung(val quality: AudioQuality) : QualityRow
 }
 
+/**
+ * A card of options, one of them ticked: the body of every choice page. A
+ * label and a dimmer line under it per option; [enabled] greys out the ones
+ * this device can't take.
+ */
+@Composable
 internal fun <T> ChoiceGroup(
     options: List<T>,
     selected: T,
