@@ -3153,22 +3153,93 @@ fun SettingsChoicePage(
                 val wifi = choice == SettingsChoiceKind.AUDIO_QUALITY_WIFI
                 val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
                 val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+                val autoOn by (if (wifi) AppSettings.autoQualityWifi else AppSettings.autoQualityCellular)
+                    .collectAsStateWithLifecycle()
+                val autoCeiling by (if (wifi) AppSettings.autoCeilingWifi else AppSettings.autoCeilingCellular)
+                    .collectAsStateWithLifecycle()
+                // The ceiling row opens in place rather than pushing a second
+                // page: this page has no way to open another one, and the four
+                // rungs it holds are the same four already on it.
+                var ceilingOpen by remember(wifi) { mutableStateOf(false) }
                 ChoiceGroup(
                     // Best first — the option most people want shouldn't be last.
-                    options = AudioQuality.entries.reversed(),
-                    selected = if (wifi) wifiQuality else cellularQuality,
-                    label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_hourly, it.localizedDetail(), it.localizedHourly()) },
+                    options = listOf(QualityRow.Auto) + AudioQuality.entries.reversed().map { QualityRow.Rung(it) },
+                    selected = if (autoOn) QualityRow.Auto else QualityRow.Rung(if (wifi) wifiQuality else cellularQuality),
+                    label = { row ->
+                        when (row) {
+                            QualityRow.Auto -> "Auto"
+                            is QualityRow.Rung -> row.quality.localizedLabel()
+                        }
+                    },
+                    detail = { row ->
+                        when (row) {
+                            QualityRow.Auto -> "Steps down when the buffer runs low"
+                            is QualityRow.Rung -> stringResource(
+                                R.string.quality_hourly,
+                                row.quality.localizedDetail(),
+                                row.quality.localizedHourly(),
+                            )
+                        }
+                    },
                     footer = stringResource(
                         R.string.audio_quality_connection,
                         stringResource(if (wifi) R.string.wifi else R.string.mobile_data),
                     ),
-                ) { quality ->
-                    // Writes the one ceiling being edited and nothing else —
-                    // which sources a rung consults is read per stream off the
-                    // connection in force; see [AudioQuality.permits].
-                    if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
-                    onChosen()
+                ) { row ->
+                    when (row) {
+                        // Picking Auto stays on the page: its ceiling appears
+                        // underneath, and there is nothing else to choose here.
+                        QualityRow.Auto -> {
+                            if (wifi) AppSettings.setAutoQualityWifi(true) else AppSettings.setAutoQualityCellular(true)
+                        }
+                        is QualityRow.Rung -> {
+                            // Writes the one ceiling being edited and nothing else —
+                            // which sources a rung consults is read per stream off the
+                            // connection in force; see [AudioQuality.permits].
+                            if (wifi) {
+                                AppSettings.setAutoQualityWifi(false)
+                                AppSettings.setAudioQualityWifi(row.quality)
+                            } else {
+                                AppSettings.setAutoQualityCellular(false)
+                                AppSettings.setAudioQualityCellular(row.quality)
+                            }
+                            onChosen()
+                        }
+                    }
+                }
+                if (autoOn) {
+                    Spacer(Modifier.height(26.dp))
+                    SettingsGroup(
+                        header = "Auto ceiling",
+                        eyebrow = true,
+                        footer = "Steps back up on a later song. Never swaps to a different recording mid-song.",
+                    ) {
+                        SettingsRow(
+                            title = "Never above",
+                            value = autoCeiling.localizedLabel(),
+                            trailing = {
+                                Icon(
+                                    ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            onClick = { ceilingOpen = !ceilingOpen },
+                        )
+                    }
+                    if (ceilingOpen) {
+                        ChoiceGroup(
+                            options = AudioQuality.entries.reversed(),
+                            selected = autoCeiling,
+                            label = { it.localizedLabel() },
+                            footer = null,
+                            detail = { stringResource(R.string.quality_hourly, it.localizedDetail(), it.localizedHourly()) },
+                        ) { quality ->
+                            if (wifi) AppSettings.setAutoCeilingWifi(quality) else AppSettings.setAutoCeilingCellular(quality)
+                            ceilingOpen = false
+                        }
+                    }
                 }
             }
 
@@ -3253,6 +3324,18 @@ fun SettingsChoicePage(
  * this device can't take.
  */
 @Composable
+/**
+ * One row of a quality page's card: Auto, or one of the manual rungs.
+ *
+ * Auto is a row of its own rather than a fifth rung because it is not a bitrate:
+ * it is a mode that uses a ceiling of its own, which is why picking it leaves the
+ * page open on the ceiling underneath.
+ */
+private sealed interface QualityRow {
+    data object Auto : QualityRow
+    data class Rung(val quality: AudioQuality) : QualityRow
+}
+
 internal fun <T> ChoiceGroup(
     options: List<T>,
     selected: T,
