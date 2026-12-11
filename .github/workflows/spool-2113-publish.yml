@@ -43,7 +43,12 @@ jobs:
         test "$(jq -r .conclusion <<<"$run")" = 'success'
         test "$(jq -r .head_branch <<<"$run")" = 'verify-all'
         test "$(jq -r .name <<<"$run")" = 'Spool 2.1.13 signed production candidate (no publish)'
-        test "$(jq -r .event <<<"$run")" = 'workflow_dispatch'
+        # The candidate starts on a push to its own file, so either event is a
+        # legitimate candidate run; anything else is not this workflow.
+        case "$(jq -r .event <<<"$run")" in
+          push|workflow_dispatch) ;;
+          *) echo "candidate run event is $(jq -r .event <<<"$run")" >&2; exit 1;;
+        esac
         aname=$(gh api repos/$REPO/actions/runs/$RUN_ID/artifacts | jq -r '.artifacts[].name' | grep '^spool-2113-candidate-' | head -1)
         test -n "$aname"
         echo "artifact=$aname" >> "$GITHUB_OUTPUT"
