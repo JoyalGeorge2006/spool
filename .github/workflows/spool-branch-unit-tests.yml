@@ -81,7 +81,7 @@ jobs:
         mkdir -p "$d"
         for attempt in 1 2 3 4 5 6; do
           for host in repo.maven.apache.org repo1.maven.org; do
-            if curl -fsSL --retry 2 --retry-delay 3 -o "$jar.part" "https://$host/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"; then
+            if curl -fsSL --connect-timeout 15 --max-time 240 --retry 2 --retry-delay 3 -o "$jar.part" "https://$host/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"; then
               mv "$jar.part" "$jar"
               echo "primed from $host on attempt $attempt"
               exit 0
