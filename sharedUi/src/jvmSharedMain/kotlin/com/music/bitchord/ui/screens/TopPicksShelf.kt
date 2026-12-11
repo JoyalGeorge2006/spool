@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.gestures.ScrollableState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.music.bitchord.ui.AppUi
 import androidx.compose.ui.Alignment
@@ -101,6 +103,8 @@ import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.STATION_COVER_DEADLINE_MS
+import com.music.bitchord.data.StationCoverWalk
 import com.music.bitchord.data.nextStationCoverIndex
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -623,11 +627,13 @@ internal fun DiscoveryStationArt(modifier: Modifier) {
 /**
  * The approved song-cover treatment, clipped once at the card edge, never stretched.
  *
- * One cover is tried at a time, and the tile moves on only when that cover has
- * failed. Nothing about time moves it on: a clock that gave up on a slow cover
- * threw away a download that was nearly finished, and after its third try the
- * tile had walked off the end of its own list and sat on the note for good. On a slow
- * connection that is exactly the case this has to get right.
+ * One cover is tried at a time. The tile moves on when that cover fails, or when
+ * its request has outlived [STATION_COVER_DEADLINE_MS] without arriving, and it
+ * moves on only to a cover it actually has: [nextStationCoverIndex] stops at the
+ * last one, so a tile can never walk off the end of its own list and sit on the
+ * plain note for good. A cover that lands inside its deadline keeps the tile
+ * where it is, which is the case the eight-second timer this replaces got wrong
+ * on a slow connection.
  *
  * The last cover that did load stays on screen while the next one is fetched, so
  * a refresh or a slow lookup never puts a tile that already had artwork back to
@@ -635,44 +641,46 @@ internal fun DiscoveryStationArt(modifier: Modifier) {
  * carries no callbacks of its own, so a late result for it cannot mark the tile
  * as loaded for the cover now being fetched.
  *
- * The three tags name what the tile is doing: loaded (artwork on screen and
- * nothing in flight), loading (a request is out), failed (every cover it had has
- * failed and it has none to show), fallback (it was given no cover at all).
+ * Every request carries its own [StationCoverWalk] attempt, and a result or a
+ * deadline is acted on only by the attempt that asked for it. The request is
+ * composed under [key] on that attempt, so moving on disposes it and cancels the
+ * fetch instead of leaving it to finish into nothing.
+ *
+ * The four tags name what the tile is doing: loaded (artwork on screen and
+ * nothing in flight), loading (a request is out), failed (every cover it had
+ * failed or ran out of time and it has none to show), fallback (it was given no
+ * cover at all).
  */
 @Composable
 internal fun StationQueueArt(images: List<String>, modifier: Modifier = Modifier) {
-    var index by remember(images) { mutableIntStateOf(0) }
-    var loaded by remember(images, index) { mutableStateOf(false) }
-    var gaveUp by remember(images, index) { mutableStateOf(false) }
-    // Deliberately not keyed to [images]: this is the cover that was on screen a
-    // moment ago, which is not one belonging to the list being drawn now.
-    var lastGood by remember { mutableStateOf<String?>(null) }
+    var walk by remember(images) { mutableStateOf(StationCoverWalk()) }
     var widthPx by remember { mutableIntStateOf(0) }
     val enabled = LocalArtworkImages.current
-    // One identity per cover attempt, and the attempt the tile is actually on.
-    // A result is acted on only by the attempt that asked for it, so a late one
-    // from a superseded request is dropped even when the same URL comes round
-    // again on a refresh. The state above is keyed to the attempt as well, so a
-    // stale result has nothing live left to write to.
-    val liveRequest = remember { arrayOfNulls<Any>(1) }
-    val requestId = remember(images, index) { Any() }
-    liveRequest[0] = requestId
-    val url = images.getOrNull(index).takeIf { enabled && !gaveUp }
+    val attempt = walk.attempt
+    val url = walk.url(images, enabled)
     // Request enough source pixels for the actual device density and 8% crop zoom.
     val requestPx = maxOf(640, (widthPx * 1.08f).toInt()).coerceAtMost(1200)
-    val held = lastGood?.takeIf { it != url }
+    val held = walk.held(images, enabled)
     val state = when {
-        url != null -> if (loaded) "station-art-loaded" else "station-art-loading"
+        url != null -> if (walk.loaded) "station-art-loaded" else "station-art-loading"
         held != null -> "station-art-loaded"
         // Pictures held back while the feed settles are not missing ones.
         !enabled -> "station-art-loading"
         images.isEmpty() -> "station-art-fallback"
         else -> "station-art-failed"
     }
+    // One deadline per attempt, armed when that attempt's request goes out and
+    // disarmed by the attempt changing or by the cover landing. The URL is a key
+    // too, so a request that only starts once the feed settles is still timed.
+    LaunchedEffect(attempt, url) {
+        if (url == null) return@LaunchedEffect
+        delay(STATION_COVER_DEADLINE_MS)
+        walk = walk.onDeadline(images, attempt)
+    }
     Box(modifier.testTag(state).clip(androidx.compose.ui.graphics.RectangleShape)
         .onSizeChanged { widthPx = it.width }
         .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        if (!loaded && held == null) {
+        if (!walk.loaded && held == null) {
             Text("♪", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.headlineMedium)
         }
@@ -683,26 +691,15 @@ internal fun StationQueueArt(images: List<String>, modifier: Modifier = Modifier
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
         )
-        if (url != null) AsyncImage(
-            model = url.artworkAt(requestPx), contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
-            // A result for a cover this tile has already moved past is dropped
-            // here rather than trusted to be dropped upstream: the tile's own
-            // state is the only thing either callback may act on.
-            onSuccess = {
-                if (requestId === liveRequest[0]) {
-                    loaded = true
-                    lastGood = url
-                }
-            },
-            onError = {
-                if (requestId === liveRequest[0]) {
-                    val next = nextStationCoverIndex(images, index)
-                    if (next != null) index = next else gaveUp = true
-                }
-            },
-        )
+        if (url != null) key(attempt) {
+            AsyncImage(
+                model = url.artworkAt(requestPx), contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
+                onSuccess = { walk = walk.onLoaded(attempt, url) },
+                onError = { walk = walk.onFailed(images, attempt) },
+            )
+        }
     }
 }
 
