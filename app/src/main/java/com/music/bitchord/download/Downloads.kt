@@ -147,6 +147,19 @@ object Downloads {
      */
     private val running = LinkedHashMap<String, Job?>()
 
+    /**
+     * The ids [running] holds on behalf of [DownloadService], as opposed to the
+     * ones [downloadNow] claimed for itself.
+     *
+     * The two arrive in [running] by different doors and only one of them dies
+     * with the service: a track this service took off [pending] is abandoned
+     * when the service goes, and a track a playlist sync claimed is still being
+     * fetched by the sync's own job, which the service stopping does not touch.
+     * [onStopped] settles the first and must leave the second alone, and this is
+     * the only thing that tells them apart. Guarded by [lock].
+     */
+    private val serviceClaimed = mutableSetOf<String>()
+
     fun init(context: Context) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         _saved.value = runCatching {
@@ -284,6 +297,7 @@ object Downloads {
     fun cancel(videoId: String) {
         val job = synchronized(lock) {
             pending.remove(videoId)
+            serviceClaimed.remove(videoId)
             if (videoId !in running) return@synchronized null
             running.remove(videoId)
         }
@@ -331,6 +345,10 @@ object Downloads {
             if (from != null) enqueuedFrom[song.videoId] = from
         }
         val slots = Semaphore(BATCH_WORKERS)
+        // The job each claimed track got, so the batch can give back its claim
+        // with the job that held it — see [onIdle]. Absent for a track the
+        // connection refused before it ever started.
+        val claimedJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
         try {
             coroutineScope {
                 claimed.forEach { song ->
@@ -343,6 +361,7 @@ object Downloads {
                             }
                             if (!AppSettings.downloadsAllowedNow) return@withPermit
                             val job = launch { run(context, song) }
+                            claimedJobs[id] = job
                             onRunning(id, job)
                             job.join()
                             val calledOff = synchronized(lock) { id !in running }
@@ -354,7 +373,7 @@ object Downloads {
         } finally {
             claimed.forEach { song ->
                 val id = song.videoId
-                onIdle(id)
+                onIdle(id, claimedJobs[id])
                 // A failure stays up to be read; a track this batch never got
                 // to the end of has nothing to report.
                 val state = _active.value[id]
@@ -990,6 +1009,7 @@ object Downloads {
         val entry = pending.entries.firstOrNull() ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
+        serviceClaimed += entry.key
         entry.value
     }
 
@@ -1003,9 +1023,28 @@ object Downloads {
         if (cancelled) job.cancel()
     }
 
-    /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+    /**
+     * [videoId] is finished, one way or another, and no longer holds a worker.
+     *
+     * [job] is the claim the caller is giving back, and it is checked before
+     * anything is released. A worker the service has already been told to give
+     * up on can report after the queue has restarted and the same track has been
+     * asked for again — the listener tapping Retry — and its report must not
+     * release the claim the new worker is now holding. Without the check that
+     * row is treated as called off, the new job is cancelled on arrival and the
+     * track is left with no claim at all, which reads as a download that does
+     * nothing.
+     *
+     * Null means "whatever claim this id holds": the batch path claims a track
+     * before it has a job to claim it with, and has to be able to give back the
+     * ones it never started.
+     */
+    internal fun onIdle(videoId: String, job: Job? = null) {
+        synchronized(lock) {
+            if (job != null && running[videoId] !== job) return
+            running.remove(videoId)
+            serviceClaimed.remove(videoId)
+        }
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
@@ -1015,12 +1054,43 @@ object Downloads {
      * The service is gone, so nothing is running any more.
      *
      * Distinct from [onIdle], which is one worker reporting one finished track.
-     * This is the whole drain going away at once — every claim in [running] is
-     * void, and leaving one behind would have [enqueue] refuse that track
-     * forever as already in flight.
+     * This is the whole drain going away at once: Android 15 stopping the
+     * service at its daily dataSync cap, or the system taking it. Every claim in
+     * [running] and everything left in [pending] is void with it.
+     *
+     * Both are emptied and every track that was in either is settled as failed
+     * rather than left waiting, because nothing is coming to finish them. A row
+     * left at "43%" would sit there over a queue with no worker, [busy] would
+     * keep the manager's indicator up for a download that is not happening, and
+     * [enqueue] reads a queued or running id as already in flight, so the track
+     * could never be asked for again. A failed row is what the manager already
+     * knows how to show, retry and dismiss.
+     *
+     * Only the service's own claims go with it: a track a playlist sync is
+     * fetching lives in [running] too and outlives this, which is what
+     * [serviceClaimed] is for.
      */
     internal fun onStopped() {
-        synchronized(lock) { running.clear() }
+        val abandoned = synchronized(lock) {
+            val ids = (serviceClaimed + pending.keys).distinct()
+            serviceClaimed.clear()
+            ids.forEach { running.remove(it) }
+            pending.clear()
+            ids
+        }
+        settleAbandoned(abandoned)
+    }
+
+    /**
+     * Tracks that were waiting and are not coming: say so, once each, in the
+     * same words the manager shows for any other failure.
+     *
+     * A track whose file landed just before the service went is not one of them,
+     * whatever the queue still thought it held.
+     */
+    internal fun settleAbandoned(videoIds: Collection<String>) {
+        val saved = _saved.value
+        videoIds.filterNot { it in saved }.forEach { fail(it, STOPPED_REFUSAL) }
     }
 
     /**
@@ -1806,6 +1876,15 @@ object Downloads {
      * that show it as a toast so the two cannot drift apart.
      */
     internal const val WIFI_ONLY_REFUSAL = "Downloads are set to Wi-Fi only"
+
+    /**
+     * Why a track that was queued never arrived: the service draining the queue
+     * was stopped before it got there.
+     *
+     * Said as a failure rather than a refusal because that is what it is from
+     * the listener's side, and because the manager's Retry is the way back.
+     */
+    internal const val STOPPED_REFUSAL = "Download stopped before it finished"
 
     /** As `DownloadService.WORKERS`, whose reasoning is the same here. */
     private const val BATCH_WORKERS = 4
