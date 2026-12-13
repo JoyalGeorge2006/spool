@@ -697,6 +697,29 @@ fun SettingsScreen(
                     SettingsRow(icon = Icons.Rounded.Person, iconTile = false,
                         title = stringResource(R.string.about_developer_title), onClick = onAboutDeveloper)
                 }
+                // The app already writes every warning and error to
+                // files/diagnostics, including the player's own "playback failed
+                // for <id> (... error code ...) attempt N" line. Until this row
+                // existed nothing in the app could reach it, so a failure on a
+                // release build could only be read over adb. Literal copy rather
+                // than a string resource: a new key would fail locale parity for
+                // a sentence only this row uses.
+                row("Share diagnostics", "diagnostics", "log", "crash", "report") {
+                    val context = LocalContext.current
+                    SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
+                        title = "Share diagnostics",
+                        onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Spool diagnostics")
+                                putExtra(android.content.Intent.EXTRA_TEXT, com.music.bitchord.diagnostics.CrashLog.report())
+                            }
+                            context.startActivity(
+                                android.content.Intent.createChooser(send, "Share diagnostics")
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        })
+                }
                 row("Credits and licenses", "GPL", "BitChord", "source code", "copyright") {
                     SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
                         title = stringResource(R.string.about_credits), onClick = onCreditsLicenses)
