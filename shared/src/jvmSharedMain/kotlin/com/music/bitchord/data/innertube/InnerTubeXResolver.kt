@@ -233,18 +233,37 @@ object InnerTubeXResolver {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        val stream = extractor.extract(
+        val quality = when {
+            requireM4a -> AudioQuality.MP4
+            maxKbps <= LOW_KBPS -> AudioQuality.LOW
+            else -> AudioQuality.AUTO
+        }
+        suspend fun ask(exclusions: Set<String>, asked: AudioQuality) = extractor.extract(
             videoId = videoId,
             hints = ContentHints(isUploaded = true.takeIf { uploaded })
                 .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
-            excludedClients = excludedFor(videoId) + skipClients,
-            audioQuality = when {
-                requireM4a -> AudioQuality.MP4
-                maxKbps <= LOW_KBPS -> AudioQuality.LOW
-                else -> AudioQuality.AUTO
-            },
+            excludedClients = exclusions,
+            audioQuality = asked,
             clientPlaybackNonce = generateClientPlaybackNonce(),
-        ) ?: return null
+        )
+
+        // The catalogue walk first, with whatever this track has already been
+        // refused by. A community upload or a cover is not served by the same
+        // clients as a catalogue track, and a refusal recorded for this track
+        // keeps the catalogue short for it on every later attempt, so a track
+        // the first pass could not serve gets a second one with nothing
+        // excluded and the other format asked for. That is the difference
+        // between "no client has this" and "no client we asked had this".
+        val stream = ask(excludedFor(videoId) + skipClients, quality)
+            ?: ask(skipClients, if (quality == AudioQuality.MP4) AudioQuality.AUTO else AudioQuality.MP4)
+                .also {
+                    if (it == null) {
+                        TrackLog.w(TAG, "no stream for $videoId from any client, on either format ask", about = videoId)
+                    } else {
+                        TrackLog.d(TAG, "served $videoId on the second pass, with the full client set", about = videoId)
+                    }
+                }
+            ?: return null
         check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
         val mime = stream.mimeType.orEmpty()
         val extracted = Extracted(
