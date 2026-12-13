@@ -114,6 +114,31 @@ object DirectSourceGate {
     private fun Open.admits(mediaId: String) = mediaId in playing || mediaId == next
 
     /**
+     * Admits [mediaId] now, because the listener asked for it.
+     *
+     * A tap is its own permission. The track is about to be the one playing, so
+     * nothing about its resolve should wait for a window that only opens once
+     * playback has started — which is the shape of the wait this replaces.
+     * Called from the media item transition, before the player asks for bytes.
+     */
+    fun admit(mediaId: String) {
+        val now = open.value
+        if (mediaId in now.playing) return
+        open.value = Open(now.playing + mediaId, now.next?.takeIf { it != mediaId })
+    }
+
+    /**
+     * Whether [mediaId] may be fetched right now, answered without waiting.
+     *
+     * The play path uses this instead of [awaitOpen] so a loader thread never
+     * parks here. A track that is neither playing nor next is not refused for
+     * good: the window ticker opens it when it comes within
+     * [WINDOW_MS] of playing, and [AudioCache.prefetchDirect] fetches it then.
+     */
+    fun admitsNow(mediaId: String): Boolean =
+        bypass.get() == true || !isActive() || open.value.admits(mediaId)
+
+    /**
      * Blocks a resolve for [mediaId] until it is playing or next inside the
      * window. Returns at once when the gate is off, the track is already
      * admitted, or the calling thread is inside [ungated].

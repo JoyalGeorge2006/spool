@@ -1156,6 +1156,9 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            // A tap is its own permission, and it is granted before the player
+            // asks for a byte: see [DirectSourceGate.admit].
+            mediaItem?.mediaId?.let { DirectSourceGate.admit(it) }
             // A quality swap replaces the playing item, which Media3
             // reports here as a playlist change — indistinguishable, from
             // this callback's point of view, from the queue moving on. It
@@ -1640,7 +1643,14 @@ class PlaybackService : MediaLibraryService() {
             val analysisRead = AutomixAnalysisSource.requestsYouTubeOpus(
                 dataSpec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
             )
-            if (!analysisRead) runBlocking(about) { DirectSourceGate.awaitOpen(videoId) }
+            // Nothing on this path waits for the gate any more. A track the
+            // listener tapped was admitted at the media item transition, so it
+            // takes the addon path at once; a track that is merely queued ahead
+            // is not admitted yet, and this open falls through to YouTube
+            // instead of parking the loader thread until the window opens.
+            // The window ticker still opens it when it comes close, and
+            // [AudioCache.prefetchDirect] still fetches the addon's copy then.
+            val admitted = analysisRead || DirectSourceGate.admitsNow(videoId)
             // An explicit rollback is not a preference for a different
             // candidate: it means this exact YouTube rendition, immediately.
             // Answer it before StreamChoice, the module race and a pending
@@ -1790,7 +1800,10 @@ class PlaybackService : MediaLibraryService() {
             // [raceYouTubeOrModule]. Only worth the extra lookup when
             // something actually outranks YouTube; otherwise this is the
             // plain resolve every build before this one made.
-            if (!SourceResolver.canSubstituteForYouTube()) {
+            // Not admitted means not now: a track queued ahead resolves
+            // straight from YouTube, and the addon's copy arrives through the
+            // window's own prefetch instead of being waited for here.
+            if (!SourceResolver.canSubstituteForYouTube() || !admitted) {
                 val streamUrl = try {
                     runBlocking(about) {
                         withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
