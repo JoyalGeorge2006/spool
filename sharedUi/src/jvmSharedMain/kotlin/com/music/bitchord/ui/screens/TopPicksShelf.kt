@@ -221,18 +221,36 @@ fun LazyListScope.topPicksSkeleton() {
  * first four songs' real covers; fewer than four covers show the lead cover
  * alone. Until covers load it is the neutral placeholder, never a gradient.
  */
+/**
+ * Source pixels for a surface drawn [widthDp] wide: what it draws, times the
+ * screen's density, plus [oversample] to cover the crop and the odd half pixel.
+ *
+ * The point is that nothing asks for more than it draws. The old constants were
+ * one number for every surface in the app, so a quarter of a speed-dial tile
+ * fetched the same 480px square as a full-width card — bytes on a slow
+ * connection, and a decode the phone paid for and then scaled away.
+ */
+internal fun artworkPxFor(widthDp: Float, density: Float, oversample: Float = 1.15f): Int =
+    (widthDp * density * oversample).toInt().coerceIn(64, 1600)
+
 @Composable
-internal fun DialCollageArt(images: List<String>, modifier: Modifier = Modifier, question: Boolean = false) {
+internal fun DialCollageArt(
+    images: List<String>,
+    modifier: Modifier = Modifier,
+    question: Boolean = false,
+    /** Pixels one of the four cells draws. Each cell asks for its own. */
+    cellPx: Int = CARD_ART_PX,
+) {
     Box(modifier) {
         if (images.size < 4) {
-            StationQueueArt(images, Modifier.fillMaxSize())
+            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx)
         } else {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 for (row in 0 until 2) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         for (col in 0 until 2) {
                             AsyncImage(
-                                model = images[row * 2 + col].artworkAt(CARD_ART_PX),
+                                model = images[row * 2 + col].artworkAt(cellPx),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.weight(1f).fillMaxSize(),
@@ -622,14 +640,22 @@ internal fun DiscoveryStationArt(modifier: Modifier) {
 
 /** The approved song-cover treatment, clipped once at the card edge, never stretched. */
 @Composable
-internal fun StationQueueArt(images: List<String>, modifier: Modifier = Modifier) {
+internal fun StationQueueArt(
+    images: List<String>,
+    modifier: Modifier = Modifier,
+    /** Pixels this box draws, when the caller has already measured it. */
+    px: Int? = null,
+) {
     var index by remember(images) { mutableIntStateOf(0) }
     var loaded by remember(images, index) { mutableStateOf(false) }
     var widthPx by remember { mutableIntStateOf(0) }
     val enabled = LocalArtworkImages.current
     val url = images.getOrNull(index).takeIf { enabled }
-    // Request enough source pixels for the actual device density and 8% crop zoom.
-    val requestPx = maxOf(640, (widthPx * 1.08f).toInt()).coerceAtMost(1200)
+    // Enough source pixels for the box's own width and the 8% zoom, and no
+    // more. The old 640 floor made a 300px tile fetch 640px: twice the bytes
+    // for pixels nothing draws. A caller that measured the box passes its
+    // figure instead, so the fetch matches the surface exactly.
+    val requestPx = px ?: (widthPx * 1.08f).toInt().coerceIn(64, 1600)
     LaunchedEffect(url, loaded) {
         if (url != null && !loaded) {
             delay(8_000L)

@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -691,27 +693,39 @@ private fun MadeForTonight(
         // The mix last started from this grid is the one shown as playing,
         // for as long as something is playing.
         val playingKey = if (currentSong != null) LastMixTap.key else null
-        Column(
-            Modifier.padding(horizontal = PAGE_GUTTER),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            dials.chunked(3).forEach { rowPicks ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowPicks.forEach { pick ->
-                        SpeedDialTile(
-                            pick = pick,
-                            listenerName = listenerName,
-                            pinned = dialPinKey(pick) in pins,
-                            nowPlaying = dialPinKey(pick) == playingKey,
-                            soundOn = isPlaying,
-                            onClick = { tapped, title ->
-                                LastMixTap.key = dialPinKey(tapped)
-                                onClick(tapped, title)
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(3 - rowPicks.size) { Spacer(Modifier.weight(1f)) }
+        BoxWithConstraints(Modifier.padding(horizontal = PAGE_GUTTER)) {
+            // The pixels a tile draws, measured once here rather than guessed
+            // by a constant: the column width less the two gaps, over three,
+            // times the screen's density. Each cell of a four-way collage asks
+            // for half of it, which is all it draws.
+            val density = LocalDensity.current.density
+            val tileDp = (maxWidth - 20.dp) / 3
+            val tilePx = artworkPxFor(tileDp.value, density)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                // The page scrolls, not the grid: it gives the gesture back and
+                // in exchange only lays out the rows that are on screen, so a
+                // row below the fold fetches nothing until it is scrolled to,
+                // and a row that scrolls away drops its request.
+                userScrollEnabled = false,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().height(tileDp * 3 + 24.dp),
+            ) {
+                items(count = dials.size) { index ->
+                    val pick = dials[index]
+                    SpeedDialTile(
+                        pick = pick,
+                        listenerName = listenerName,
+                        pinned = dialPinKey(pick) in pins,
+                        nowPlaying = dialPinKey(pick) == playingKey,
+                        soundOn = isPlaying,
+                        tilePx = tilePx,
+                        onClick = { tapped, title ->
+                            LastMixTap.key = dialPinKey(tapped)
+                            onClick(tapped, title)
+                        },
+                    )
                 }
             }
         }
@@ -738,6 +752,8 @@ private fun SpeedDialTile(
     pinned: Boolean,
     nowPlaying: Boolean,
     soundOn: Boolean,
+    /** Pixels this tile draws, measured by the grid that lays it out. */
+    tilePx: Int,
     onClick: (TopPick, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -766,16 +782,16 @@ private fun SpeedDialTile(
         when {
             pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
                 pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                DialCollageArt(pick.images, Modifier.fillMaxSize())
+                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2)
             pick.mood != null && pick.images.isEmpty() ->
-                StationQueueArt(emptyList(), Modifier.fillMaxSize())
+                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx)
             pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
-                StationQueueArt(pick.images, Modifier.fillMaxSize())
+                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx)
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
             else ->
                 AsyncImage(
-                    model = pick.images.firstOrNull().artworkAt(CARD_ART_PX),
+                    model = pick.images.firstOrNull().artworkAt(tilePx),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
