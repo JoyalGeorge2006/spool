@@ -62,6 +62,27 @@ interface PlayerHost {
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
     val outputFormat: StateFlow<OutputFormatUi>
 
+    /**
+     * What the player's origin line says about the audio it is playing: the
+     * source and bitrate when it is playing, the target while an upgrade runs,
+     * and the failure when nothing could serve the track.
+     *
+     * Defaulted so a host that has nothing to say leaves the line exactly as it
+     * was before this existed — the label is then empty and the line reads as
+     * the plain origin caption.
+     */
+    val liveQuality: StateFlow<LiveQuality> get() = NoLiveQuality
+
+    /**
+     * Sets the ceiling for this session only. Null clears it, which is what the
+     * list's Auto entry does: follow the stored per-connection ceiling again.
+     *
+     * Never the stored setting. A player that rewrote the listener's Wi-Fi and
+     * mobile-data choices from a tap would be the same mistake as a silent
+     * downgrade.
+     */
+    fun setSessionQuality(quality: SessionQuality?) {}
+
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
 
@@ -167,6 +188,26 @@ data class CastUi(
     val connectedName: String? = null,
     val connecting: Boolean = false,
 )
+
+/** One rung of the session ceiling the player's quality list offers. */
+enum class SessionQuality { AUTO, LOW, MEDIUM, HIGH, LOSSLESS }
+
+/**
+ * What the player's origin line says about the audio in flight.
+ *
+ * [label] is what is actually playing, never the setting: "256 kbps · YouTube"
+ * on a track served by YouTube at 256, "Auto · 256 kbps" when the session is
+ * following Settings and that is what Settings chose.
+ */
+data class LiveQuality(
+    val label: String = "",
+    /** The bitrate an upgrade is heading for, while one is running. */
+    val upgradingTo: String? = null,
+    /** No source could serve the track. */
+    val unavailable: Boolean = false,
+)
+
+private val NoLiveQuality = MutableStateFlow(LiveQuality())
 
 /** Where the installed [PlayerHost] lives. */
 object PlayerPlatform {
