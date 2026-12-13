@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -254,10 +255,9 @@ internal fun DialCollageArt(
                 for (row in 0 until 2) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         for (col in 0 until 2) {
-                            AsyncImage(
-                                model = images[row * 2 + col].artworkAt(cellPx),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                            CollageCell(
+                                url = images[row * 2 + col],
+                                px = cellPx,
                                 modifier = Modifier.weight(1f).fillMaxSize(),
                             )
                         }
@@ -269,6 +269,42 @@ internal fun DialCollageArt(
             // Random Daily: a "?" over a darkened collage of real covers.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
                 Text("?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 44.sp)
+            }
+        }
+    }
+}
+
+/**
+ * One quarter of a collage: its own cover, fetched at its own size, with one
+ * retry.
+ *
+ * A cell that failed used to leave a hole in the artwork, because nothing
+ * listened for the error at all. It now asks once more after a short wait — a
+ * cover that dropped on a bad connection usually arrives on the second ask —
+ * and then settles into the flat tone instead of retrying forever.
+ */
+@Composable
+private fun CollageCell(url: String?, px: Int, modifier: Modifier = Modifier) {
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    var gaveUp by remember(url) { mutableStateOf(false) }
+    var retryPending by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(retryPending) {
+        if (retryPending) {
+            delay(700L)
+            attempt += 1
+            retryPending = false
+        }
+    }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (url != null && !gaveUp) {
+            key(attempt) {
+                AsyncImage(
+                    model = url.artworkAt(px),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    onError = { if (attempt == 0) retryPending = true else gaveUp = true },
+                )
             }
         }
     }
