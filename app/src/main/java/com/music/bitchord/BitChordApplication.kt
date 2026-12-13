@@ -252,8 +252,15 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))
             }
             .memoryCache {
+                // An explicit ceiling, not a share of the heap. Coil's 20%
+                // default is about 100MB on a 512MB device, and a cache that
+                // large is a GC pause rather than a saving: the bitmap that
+                // pushes it over gets freed while it is still being drawn.
+                // Covers are now fetched at the size they draw (see
+                // artworkPxFor), so 48MB holds a full Listen screen at 3x with
+                // room to spare, and the 100MB disk cache below covers the rest.
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.20)
+                    .maxSizeBytes(48L * 1024 * 1024)
                     .build()
             }
             .diskCache {
