@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -164,6 +165,9 @@ internal fun TopPicksShelf(
         SectionHeader(stringResource(Res.string.top_picks_for_you))
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth)
+            // What the card's artwork box draws, so its cover is fetched at that
+            // size instead of at the header constant it used to share.
+            val cardPx = artworkPxFor(cardWidth.value, LocalDensity.current.density)
             PausedWhileScrolling(rowState) {
                 ShelfRow(
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -180,6 +184,7 @@ internal fun TopPicksShelf(
                             TopPickCard(
                                 pick = pick,
                                 listenerName = listenerName,
+                                cardPx = cardPx,
                                 onClick = onClick,
                                 onLongPress = onLongPress?.takeIf { pick.kind == TopPickKind.LATEST_RELEASE },
                                 modifier = Modifier.width(cardWidth),
@@ -328,6 +333,8 @@ internal fun cardText(pick: TopPick, listenerName: String?): CardText {
 private fun TopPickCard(
     pick: TopPick,
     listenerName: String?,
+    /** Pixels the card's artwork box draws. */
+    cardPx: Int,
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
@@ -348,7 +355,7 @@ private fun TopPickCard(
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             when (pick.kind) {
                 TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION -> {
-                    StationQueueArt(pick.images, Modifier.fillMaxSize())
+                    StationQueueArt(pick.images, Modifier.fillMaxSize(), px = cardPx)
                 }
                 TopPickKind.MOOD -> {
                     MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, Modifier.fillMaxSize())
@@ -360,14 +367,20 @@ private fun TopPickCard(
                     ReleaseArt(
                         pick.images.firstOrNull(),
                         Modifier.fillMaxSize(),
+                        px = cardPx,
                     )
                 }
                 TopPickKind.DAILY, TopPickKind.RANDOM_DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY -> {
-                    DialCollageArt(pick.images, Modifier.fillMaxSize(), question = pick.kind == TopPickKind.RANDOM_DAILY)
+                    DialCollageArt(
+                        pick.images,
+                        Modifier.fillMaxSize(),
+                        question = pick.kind == TopPickKind.RANDOM_DAILY,
+                        cellPx = cardPx / 2,
+                    )
                 }
                 TopPickKind.FEATURED_ARTIST -> {
                     AsyncImage(
-                        model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
+                        model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -449,7 +462,7 @@ private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
  * once found, dissolving into the still the same way the still does.
  */
 @Composable
-private fun ReleaseArt(url: String?, modifier: Modifier) {
+private fun ReleaseArt(url: String?, modifier: Modifier, px: Int = HEADER_ART_PX) {
     // How much of the still the clip has covered. Two faded layers stacked
     // would leave the still showing through the clip's own fade, so the still
     // steps out as the clip comes in.
@@ -466,7 +479,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier) {
                 ),
         )
         AsyncImage(
-            model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
+            model = url.croppedAt(px).whenArtworkReady(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
