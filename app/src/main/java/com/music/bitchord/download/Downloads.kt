@@ -1090,7 +1090,15 @@ object Downloads {
      */
     internal fun settleAbandoned(videoIds: Collection<String>) {
         val saved = _saved.value
-        videoIds.filterNot { it in saved }.forEach { fail(it, STOPPED_REFUSAL) }
+        // Finished means finished wherever that is recorded. [_saved] is this
+        // object's own set, written when a download completes; the manager's
+        // row is written too, and a track whose row already says Done must not
+        // be told it was stopped before it finished — that turns a completed
+        // download into a red row the listener retries for nothing.
+        val alreadyDone = DownloadSession.state.value.items
+            .filter { it.progress == DownloadProgress.Done }
+            .mapTo(mutableSetOf()) { it.videoId }
+        videoIds.filterNot { it in saved || it in alreadyDone }.forEach { fail(it, STOPPED_REFUSAL) }
     }
 
     /**
