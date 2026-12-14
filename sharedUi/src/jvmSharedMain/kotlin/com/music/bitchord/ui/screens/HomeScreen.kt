@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.music.bitchord.data.LoadMarks
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -694,6 +696,12 @@ private fun MadeForTonight(
         // for as long as something is playing.
         val playingKey = if (currentSong != null) LastMixTap.key else null
         BoxWithConstraints(Modifier.padding(horizontal = PAGE_GUTTER)) {
+            // Two of the five load measurements start here: the page being
+            // composed, and the covers the tiles draw. Nothing is drawn for
+            // either of them.
+            val covers = remember { CoverRun() }
+            LaunchedEffect(Unit) { LoadMarks.begin("listen.compose") }
+            var laidOut by remember { mutableStateOf(false) }
             // The pixels a tile draws, measured once here rather than guessed
             // by a constant: the column width less the two gaps, over three,
             // times the screen's density. Each cell of a four-way collage asks
@@ -710,7 +718,17 @@ private fun MadeForTonight(
                 userScrollEnabled = false,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth().height(tileDp * 3 + 24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(tileDp * 3 + 24.dp)
+                    .onGloballyPositioned {
+                        // The first row is laid out: the layout half of the
+                        // page is done, whatever the covers are still doing.
+                        if (!laidOut) {
+                            laidOut = true
+                            LoadMarks.end("listen.compose", "listen.layout")
+                        }
+                    },
             ) {
                 items(count = dials.size) { index ->
                     val pick = dials[index]
@@ -721,6 +739,7 @@ private fun MadeForTonight(
                         nowPlaying = dialPinKey(pick) == playingKey,
                         soundOn = isPlaying,
                         tilePx = tilePx,
+                        covers = covers,
                         onClick = { tapped, title ->
                             LastMixTap.key = dialPinKey(tapped)
                             onClick(tapped, title)
@@ -754,6 +773,8 @@ private fun SpeedDialTile(
     soundOn: Boolean,
     /** Pixels this tile draws, measured by the grid that lays it out. */
     tilePx: Int,
+    /** The page's cover timing, when the caller is measuring one. */
+    covers: CoverRun? = null,
     onClick: (TopPick, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -782,20 +803,25 @@ private fun SpeedDialTile(
         when {
             pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
                 pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2)
+                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2, covers = covers)
             pick.mood != null && pick.images.isEmpty() ->
-                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx)
+                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx, covers = covers)
             pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
-                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx)
+                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx, covers = covers)
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
-            else ->
+            else -> {
+                val url = pick.images.firstOrNull()?.artworkAt(tilePx)
+                LaunchedEffect(url) { covers?.request(url) }
                 AsyncImage(
-                    model = pick.images.firstOrNull().artworkAt(tilePx),
+                    model = url,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                    onSuccess = { covers?.settled() },
+                    onError = { covers?.settled() },
                 )
+            }
         }
         // The dark fade the text sits on. Strong at the bottom so white type
         // stays readable on a bright cover.

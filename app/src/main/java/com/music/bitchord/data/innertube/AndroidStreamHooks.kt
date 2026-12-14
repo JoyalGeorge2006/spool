@@ -38,7 +38,10 @@ object AndroidStreamHooks {
             // A release build keeps warnings and errors in a small file as well,
             // so a crash or a stop that cannot be reproduced leaves something to read.
             TrackLog.echo = { level, tag, message, error ->
-                if (level == 'W' || level == 'E') {
+                // Warnings and errors always; and the load measurements, which
+                // are INFO lines under one tag and are the only reason a build
+                // in his hands can report its own timings without a debugger.
+                if (level == 'W' || level == 'E' || tag == com.music.bitchord.data.LoadMarks.TAG) {
                     com.music.bitchord.diagnostics.CrashLog.note(level, tag, message, error)
                 }
             }

@@ -443,6 +443,15 @@ class MainActivity : AppCompatActivity() {
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         com.music.bitchord.data.UpdateNavigation.consume(intent)
+        // Measurement 1: process start to the first frame of this activity.
+        // One draw, then the listener takes itself off; nothing is drawn for it.
+        window.decorView.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                val since = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+                com.music.bitchord.data.LoadMarks.emit("cold.start", since)
+                window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
+            }
+        })
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()

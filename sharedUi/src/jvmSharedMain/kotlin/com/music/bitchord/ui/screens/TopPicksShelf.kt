@@ -246,10 +246,12 @@ internal fun DialCollageArt(
     question: Boolean = false,
     /** Pixels one of the four cells draws. Each cell asks for its own. */
     cellPx: Int = CARD_ART_PX,
+    /** The page's cover timing, when the caller is measuring one. */
+    covers: CoverRun? = null,
 ) {
     Box(modifier) {
         if (images.size < 4) {
-            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx)
+            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx, covers = covers)
         } else {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 for (row in 0 until 2) {
@@ -258,6 +260,7 @@ internal fun DialCollageArt(
                             CollageCell(
                                 url = images[row * 2 + col],
                                 px = cellPx,
+                                covers = covers,
                                 modifier = Modifier.weight(1f).fillMaxSize(),
                             )
                         }
@@ -284,7 +287,12 @@ internal fun DialCollageArt(
  * and then settles into the flat tone instead of retrying forever.
  */
 @Composable
-private fun CollageCell(url: String?, px: Int, modifier: Modifier = Modifier) {
+private fun CollageCell(
+    url: String?,
+    px: Int,
+    covers: CoverRun? = null,
+    modifier: Modifier = Modifier,
+) {
     var attempt by remember(url) { mutableIntStateOf(0) }
     var gaveUp by remember(url) { mutableStateOf(false) }
     var retryPending by remember(url) { mutableStateOf(false) }
@@ -298,12 +306,21 @@ private fun CollageCell(url: String?, px: Int, modifier: Modifier = Modifier) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (url != null && !gaveUp) {
             key(attempt) {
+                LaunchedEffect(url, attempt) { if (attempt == 0) covers?.request(url) }
                 AsyncImage(
                     model = url.artworkAt(px),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
-                    onError = { if (attempt == 0) retryPending = true else gaveUp = true },
+                    onSuccess = { covers?.settled() },
+                    onError = {
+                        if (attempt == 0) {
+                            retryPending = true
+                        } else {
+                            gaveUp = true
+                            covers?.settled()
+                        }
+                    },
                 )
             }
         }
@@ -694,6 +711,8 @@ internal fun StationQueueArt(
     modifier: Modifier = Modifier,
     /** Pixels this box draws, when the caller has already measured it. */
     px: Int? = null,
+    /** The page's cover timing, when the caller is measuring one. */
+    covers: CoverRun? = null,
 ) {
     var index by remember(images) { mutableIntStateOf(0) }
     var loaded by remember(images, index) { mutableStateOf(false) }
@@ -718,12 +737,13 @@ internal fun StationQueueArt(
             Text("♪", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.headlineMedium)
         }
+        LaunchedEffect(url) { if (url != null) covers?.request(url) }
         if (url != null) AsyncImage(
             model = url.artworkAt(requestPx), contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
-            onSuccess = { loaded = true },
-            onError = { index++ },
+            onSuccess = { loaded = true; covers?.settled() },
+            onError = { index++; covers?.settled() },
         )
     }
 }

@@ -1045,11 +1045,14 @@ class PlaybackService : MediaLibraryService() {
             // background for tracks nobody was waiting on.
             if (isPlaying) {
                 trackSelectedAt?.let {
+                    val waited = SystemClock.elapsedRealtime() - it
                     TrackLog.d(
                         "BitChord",
-                        "TIMING first audio: ${SystemClock.elapsedRealtime() - it}ms since track selected",
+                        "TIMING first audio: ${waited}ms since track selected",
                         about = exoPlayer.currentMediaItem?.mediaId,
                     )
+                    // Measurement 5, in the one form a release build keeps.
+                    com.music.bitchord.data.LoadMarks.emit("play.firstAudio", waited)
                     trackSelectedAt = null
                 }
                 // Sound is out of the speaker, so whatever happens to this track
