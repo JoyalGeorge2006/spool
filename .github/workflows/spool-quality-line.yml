@@ -20,6 +20,10 @@ on:
         description: 'Build run whose release artifact the crash capture installs'
         required: false
         default: '49233803201'
+      api_level:
+        description: 'Emulator API level (34 for Android 14, 36 for Android 16)'
+        required: false
+        default: '34'
       fixed_run_id:
         description: 'Optional second build run: its release artifact is installed after the first, to see whether it opens'
         required: false
@@ -410,7 +414,7 @@ jobs:
     - name: Boot the emulator, install, launch and keep the crash
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 34
+        api-level: ${{ inputs.api_level }}
         target: default
         arch: x86_64
         disable-animations: true
@@ -418,34 +422,35 @@ jobs:
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
         script: |
           set -x
-          adb install -r apk/app-prod-x86_64-release.apk || echo "INSTALL FAILED"
-          adb shell pm list packages | grep app.spool.music || echo "package not installed"
+          echo "=== api level"; adb shell getprop ro.build.version.sdk; adb shell getprop ro.build.version.release
+          echo "=== install the first build (test1, the one that installs on his phone)"
+          adb install -r apk/app-prod-x86_64-release.apk || echo "INSTALL 1 FAILED"
+          echo "=== install the second build over it, the update path he is on"
+          adb logcat -c || true
+          adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 2 FAILED"
+          sleep 3
+          adb logcat -d -v threadtime > /tmp/logcat-install2.txt || true
+          echo "=== installer lines for the update"
+          grep -iE "PackageManager|PackageInstaller|installd|PackageManagerShell|Failure|INSTALL_FAILED|INSTALL_PARSE|Error" /tmp/logcat-install2.txt | tail -80 || true
+          echo "=== then a fresh install of the second build"
+          adb uninstall app.spool.music || true
+          adb logcat -c || true
+          adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 3 FAILED"
+          sleep 3
+          adb logcat -d -v threadtime > /tmp/logcat-install3.txt || true
+          echo "=== installer lines for the fresh install"
+          grep -iE "PackageManager|PackageInstaller|installd|Failure|INSTALL_FAILED|INSTALL_PARSE" /tmp/logcat-install3.txt | tail -60 || true
+          echo "=== launch the second build"
           adb logcat -c || true
           adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
-          sleep 40
+          sleep 45
           adb shell pidof app.spool.music || echo "process not running after launch"
           adb logcat -b crash -d -v threadtime > /tmp/logcat-crash.txt || true
           adb logcat -d -v threadtime > /tmp/logcat-full.txt || true
-          echo "=== crash buffer"
-          head -200 /tmp/logcat-crash.txt || true
           echo "=== AndroidRuntime"
           grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -160 || true
-          echo "=== FATAL and exception lines"
-          grep -iE "FATAL|beginning of crash|ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Exception|UnsatisfiedLink" /tmp/logcat-full.txt | head -100 || true
-          echo "=== the fixed build, same test"
-          test -f apk2/app-prod-x86_64-release.apk || echo "NO SECOND APK, skipping the fixed-build test"
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb uninstall app.spool.music; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 2 FAILED"; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb logcat -c; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH 2 FAILED"; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then sleep 40; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb shell pidof app.spool.music || echo "process not running after the second launch"; fi
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb logcat -d -v threadtime > /tmp/logcat-fixed.txt; fi
-          echo "=== fixed build: AndroidRuntime"
-          grep -A 60 "AndroidRuntime" /tmp/logcat-fixed.txt | head -160 || true
-          echo "=== fixed build: pid and process list"
-          adb shell pidof app.spool.music || true
-          adb logcat -d -v threadtime | grep -iE "spool|bitchord" | tail -40 || true
+          echo "=== app lines"
+          grep -iE "spool|bitchord" /tmp/logcat-full.txt | tail -40 || true
     - name: Upload the captured logcat
       if: always()
       uses: actions/upload-artifact@v4
@@ -454,6 +459,7 @@ jobs:
         path: |
           /tmp/logcat-full.txt
           /tmp/logcat-crash.txt
-          /tmp/logcat-fixed.txt
+          /tmp/logcat-install2.txt
+          /tmp/logcat-install3.txt
         if-no-files-found: warn
         retention-days: 14
