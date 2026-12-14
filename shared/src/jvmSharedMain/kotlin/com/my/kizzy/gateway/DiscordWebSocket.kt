@@ -439,7 +439,19 @@ open class DiscordWebSocket(
                     return@launch
                 }
                 awaitingAck = true
-                sendHeartBeat()
+                // A write to a socket the peer has closed throws, and a
+                // heartbeat loop that dies quietly leaves a connection nobody
+                // is watching: the ack watchdog lives in this loop, so it stops
+                // too. Dropping the socket hands it back to the connection
+                // loop, which is the only thing that rebuilds it.
+                try {
+                    sendHeartBeat()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    dropSocket("heartbeat send failed: ${failure.message}")
+                    return@launch
+                }
                 delay(interval)
             }
         }
