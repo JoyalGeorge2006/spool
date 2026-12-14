@@ -142,6 +142,30 @@ def seed(playing, track=0):
     print(f"  seeded track {track} ({TRACKS[track][1]}), playing = {playing}")
 
 
+def wait_ready(limit=40):
+    """The package service comes up minutes after boot on an emulated CPU."""
+    for i in range(limit):
+        r = subprocess.run("adb shell cmd package list packages", shell=True,
+                           capture_output=True, text=True)
+        if r.returncode == 0 and "package:" in r.stdout:
+            print(f"  package service up after about {i * 10}s")
+            return True
+        time.sleep(10)
+    print("  PACKAGE SERVICE NEVER CAME UP")
+    return False
+
+
+def install(apk):
+    for attempt in range(3):
+        r = subprocess.run(f"adb install -r {apk}", shell=True, capture_output=True, text=True)
+        out = (r.stdout + r.stderr).strip()
+        print(f"  install attempt {attempt + 1}: {out[:400]}")
+        if r.returncode == 0 and "Success" in r.stdout:
+            return True
+        time.sleep(30)
+    return False
+
+
 def widget_count():
     """How many widget instances the system currently has bound."""
     out = adb("shell dumpsys appwidget")
@@ -255,11 +279,17 @@ def main():
     print("screen", W, H)
     os.makedirs(OUT, exist_ok=True)
 
+    if not wait_ready():
+        return 1
     adb("root")
-    time.sleep(3)
+    time.sleep(5)
     adb("wait-for-device")
     print("whoami:", adb("shell whoami"))
+    if not install("apk/target.apk"):
+        print("INSTALL FAILED")
+        return 1
     print("packages:", adb(f"shell pm path {PKG}"))
+    print("version:", adb(f"shell dumpsys package {PKG} | grep -E 'versionCode|versionName' | head -2"))
 
     seed(False, 0)
     placed = place_widgets()
@@ -291,7 +321,8 @@ def main():
         time.sleep(6)
         shot("15-after-tap")
     print("done")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)

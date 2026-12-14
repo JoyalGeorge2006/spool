@@ -530,26 +530,16 @@ jobs:
         disable-animations: true
         emulator-boot-timeout: 2700
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        # One command per line: the runner executes each line on its own, so a
+        # multi-line loop or an if-block is a syntax error rather than a slow
+        # step. The waiting and the install retries live in tools/widget-proof.py,
+        # which is allowed to be multi-line.
         script: |
           set -x
           adb wait-for-device
-          N=0
-          until adb shell cmd package list packages >/dev/null 2>&1; do
-            N=$((N+1)); echo "waiting for the package service ($N)"
-            if [ "$N" -gt 60 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi
-            sleep 10
-          done
-          sleep 20
-          adb root || true
-          sleep 5
-          adb wait-for-device
-          adb install -r apk/target.apk || (sleep 30; adb install -r apk/target.apk) || echo "INSTALL FAILED"
-          adb shell pm path app.spool.music
-          adb shell dumpsys package app.spool.music | grep -E "versionCode|versionName" | head -4
           python3 tools/widget-proof.py || echo "PROOF SCRIPT FAILED"
           adb logcat -d -v threadtime > proof/logcat.txt || true
-          echo "=== widget lines in logcat"
-          grep -iE "widget|RemoteViews|hardware bitmap|IllegalArgument" proof/logcat.txt | tail -60 || true
+          grep -icE "hardware bitmap|IllegalArgument" proof/logcat.txt || true
     - name: Upload the proof
       if: always()
       uses: actions/upload-artifact@v4
