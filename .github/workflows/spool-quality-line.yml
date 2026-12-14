@@ -423,27 +423,30 @@ jobs:
         script: |
           set -x
           echo "=== api level"; adb shell getprop ro.build.version.sdk; adb shell getprop ro.build.version.release
+          adb wait-for-device
+          until adb shell cmd package list packages >/dev/null 2>&1; do echo "waiting for the package service"; sleep 15; done
+          sleep 30
           echo "=== install the first build (test1, the one that installs on his phone)"
-          adb install -r apk/app-prod-x86_64-release.apk || echo "INSTALL 1 FAILED"
-          echo "=== install the second build over it, the update path he is on"
+          adb install -r apk/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk/app-prod-x86_64-release.apk) || echo "INSTALL 1 FAILED"
           adb logcat -c || true
-          adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 2 FAILED"
-          sleep 3
+          echo "=== install the second build over it, the update path he is on"
+          adb install -r apk2/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk2/app-prod-x86_64-release.apk) || echo "INSTALL 2 FAILED"
+          sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install2.txt || true
           echo "=== installer lines for the update"
-          grep -iE "PackageManager|PackageInstaller|installd|PackageManagerShell|Failure|INSTALL_FAILED|INSTALL_PARSE|Error" /tmp/logcat-install2.txt | tail -80 || true
+          grep -iE "PackageManager|PackageInstaller|installd|Failure|INSTALL_FAILED|INSTALL_PARSE" /tmp/logcat-install2.txt | tail -80 || true
           echo "=== then a fresh install of the second build"
           adb uninstall app.spool.music || true
           adb logcat -c || true
-          adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 3 FAILED"
-          sleep 3
+          adb install -r apk2/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk2/app-prod-x86_64-release.apk) || echo "INSTALL 3 FAILED"
+          sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install3.txt || true
           echo "=== installer lines for the fresh install"
           grep -iE "PackageManager|PackageInstaller|installd|Failure|INSTALL_FAILED|INSTALL_PARSE" /tmp/logcat-install3.txt | tail -60 || true
           echo "=== launch the second build"
           adb logcat -c || true
           adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
-          sleep 45
+          sleep 60
           adb shell pidof app.spool.music || echo "process not running after launch"
           adb logcat -b crash -d -v threadtime > /tmp/logcat-crash.txt || true
           adb logcat -d -v threadtime > /tmp/logcat-full.txt || true
