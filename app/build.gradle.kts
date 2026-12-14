@@ -270,6 +270,11 @@ android {
         // Only the three built/tested ABIs ship. Dependency-only x86 is incomplete:
         // there are no x86 builds of Spool's audio JNI or FFmpeg in this project.
         jniLibs.excludes += "lib/x86/**"
+        // FFmpeg's JNI is 2.3MB and exists for what the phone cannot decode
+        // itself: ALAC, AC-4, E-AC-3, TrueHD, DTS. x86_64 is the emulator ABI,
+        // and an emulator has no licensed decoder to beat either way, so the
+        // copy there is 2.3MB in every APK for nothing a phone uses.
+        jniLibs.excludes += "lib/x86_64/libffmpegJNI.so"
         resources {
             // SMBJ's BouncyCastle and jspecify both ship this descriptor.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"

@@ -2881,114 +2881,125 @@ class PlaybackService : MediaLibraryService() {
             // time, as the web player's watchdog does.
             var seedBack = 0
             while (isActive) {
-                val activePlayer = player ?: return@launch
-                val activeParty = ListenTogether.state.value
-                if (listenerGeneration != com.music.bitchord.data.innertube.Innertube.listenerGeneration ||
-                    !autoplayEnabled(activeParty) ||
-                    activePlayer.repeatMode == Player.REPEAT_MODE_ALL ||
-                    activePlayer.currentMediaItem?.mediaId != current.videoId ||
-                    (activeParty.inParty && autoplaySupplierId(activeParty) != activeParty.you?.memberId)
-                ) {
-                    return@launch
-                }
-                val queueSongs = (0 until activePlayer.mediaItemCount)
-                    .map { activePlayer.getMediaItemAt(it).toSong() } +
-                    activeParty.queue.items.takeIf { activeParty.inParty }.orEmpty().map { it.toSong() }
-                val existing = if (AppSettings.dontRepeatSuggestions.value) {
-                    queueSongs + sessionSongHistory
-                } else {
-                    queueSongs
-                }
-                val seedSong = if (seedBack == 0) {
-                    current
-                } else {
-                    val at = activePlayer.currentMediaItemIndex - seedBack
-                    if (at >= 0) activePlayer.getMediaItemAt(at).toSong() else current
-                }
-                val result = loadAutoplayTracks(
-                    existing, seedSong, remaining,
-                    excludedIds = com.music.bitchord.data.TopPicks.moodAutoplayDislikedIds(current, activeParty.inParty),
-                )
-                val resolved = result.getOrElse {
-                    TrackLog.w(
-                        "BitChord",
-                        "notification autoplay failed: ${it.message}",
-                        about = current.videoId,
-                    )
-                    emptyList()
-                }
-                val latestPlayer = player ?: return@launch
-                val latestParty = ListenTogether.state.value
-                if (listenerGeneration != com.music.bitchord.data.innertube.Innertube.listenerGeneration ||
-                    !autoplayEnabled(latestParty) ||
-                    latestPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
-                    latestPlayer.currentMediaItem?.mediaId != current.videoId ||
-                    (latestParty.inParty && autoplaySupplierId(latestParty) != latestParty.you?.memberId)
-                ) {
-                    return@launch
-                }
-                if (resolved.isNotEmpty()) {
-                    if (latestParty.inParty) {
-                        // Do not mutate ExoPlayer directly here. The server's
-                        // state broadcast reconciles every device atomically,
-                        // including this one, and keeps the AutoPlay section
-                        // identical for all listeners.
-                        val landed = topUpPartyAutoplay(current.videoId, resolved)
-                        if (!landed) {
-                            TrackLog.w(
-                                "BitChord",
-                                "party did not take AutoPlay's tracks; releasing the seed to retry",
-                                about = current.videoId,
-                            )
-                            // Nothing was queued, so these are still unheard and
-                            // must not be written off as already suggested.
-                            autoplaySeed = null
-                            return@launch
-                        }
-                    } else {
-                        // The queue may have changed while the radio request
-                        // was out — a station landing behind it is the usual
-                        // case — so check against what is queued now, not the
-                        // snapshot the batch was picked against.
-                        val queuedNow = (0 until latestPlayer.mediaItemCount)
-                            .map { latestPlayer.getMediaItemAt(it).toSong() }
-                        val room = MAX_QUEUED_AUTOPLAY -
-                            (latestPlayer.currentMediaItemIndex + 1 until latestPlayer.mediaItemCount)
-                                .count { latestPlayer.getMediaItemAt(it).fromAutoplay }
-                        // Ratings can change while the request is in flight.
-                        val excludedNow = com.music.bitchord.data.TopPicks.moodAutoplayDislikedIds(
-                            latestPlayer.currentMediaItem!!.toSong(), inParty = false,
-                        )
-                        val fresh = resolved
-                            .filterNot { it.videoId in excludedNow }
-                            .filterNot { song -> queuedNow.any { QueueBuilder.isSameRecording(it, song) } }
-                            .take(room.coerceAtLeast(0))
-                        if (fresh.isNotEmpty()) latestPlayer.addMediaItems(fresh.map { it.toMediaItem() })
+                // One failed tick must not end the radio: this loop is the only
+                // thing that keeps AutoPlay filling, and nothing restarts it.
+                try {
+                    val activePlayer = player ?: return@launch
+                    val activeParty = ListenTogether.state.value
+                    if (listenerGeneration != com.music.bitchord.data.innertube.Innertube.listenerGeneration ||
+                        !autoplayEnabled(activeParty) ||
+                        activePlayer.repeatMode == Player.REPEAT_MODE_ALL ||
+                        activePlayer.currentMediaItem?.mediaId != current.videoId ||
+                        (activeParty.inParty && autoplaySupplierId(activeParty) != activeParty.you?.memberId)
+                    ) {
+                        return@launch
                     }
-                    if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory += resolved
-                    return@launch
-                }
+                    val queueSongs = (0 until activePlayer.mediaItemCount)
+                        .map { activePlayer.getMediaItemAt(it).toSong() } +
+                        activeParty.queue.items.takeIf { activeParty.inParty }.orEmpty().map { it.toSong() }
+                    val existing = if (AppSettings.dontRepeatSuggestions.value) {
+                        queueSongs + sessionSongHistory
+                    } else {
+                        queueSongs
+                    }
+                    val seedSong = if (seedBack == 0) {
+                        current
+                    } else {
+                        val at = activePlayer.currentMediaItemIndex - seedBack
+                        if (at >= 0) activePlayer.getMediaItemAt(at).toSong() else current
+                    }
+                    val result = loadAutoplayTracks(
+                        existing, seedSong, remaining,
+                        excludedIds = com.music.bitchord.data.TopPicks.moodAutoplayDislikedIds(current, activeParty.inParty),
+                    )
+                    val resolved = result.getOrElse {
+                        TrackLog.w(
+                            "BitChord",
+                            "notification autoplay failed: ${it.message}",
+                            about = current.videoId,
+                        )
+                        emptyList()
+                    }
+                    val latestPlayer = player ?: return@launch
+                    val latestParty = ListenTogether.state.value
+                    if (listenerGeneration != com.music.bitchord.data.innertube.Innertube.listenerGeneration ||
+                        !autoplayEnabled(latestParty) ||
+                        latestPlayer.repeatMode == Player.REPEAT_MODE_ALL ||
+                        latestPlayer.currentMediaItem?.mediaId != current.videoId ||
+                        (latestParty.inParty && autoplaySupplierId(latestParty) != latestParty.you?.memberId)
+                    ) {
+                        return@launch
+                    }
+                    if (resolved.isNotEmpty()) {
+                        if (latestParty.inParty) {
+                            // Do not mutate ExoPlayer directly here. The server's
+                            // state broadcast reconciles every device atomically,
+                            // including this one, and keeps the AutoPlay section
+                            // identical for all listeners.
+                            val landed = topUpPartyAutoplay(current.videoId, resolved)
+                            if (!landed) {
+                                TrackLog.w(
+                                    "BitChord",
+                                    "party did not take AutoPlay's tracks; releasing the seed to retry",
+                                    about = current.videoId,
+                                )
+                                // Nothing was queued, so these are still unheard and
+                                // must not be written off as already suggested.
+                                autoplaySeed = null
+                                return@launch
+                            }
+                        } else {
+                            // The queue may have changed while the radio request
+                            // was out — a station landing behind it is the usual
+                            // case — so check against what is queued now, not the
+                            // snapshot the batch was picked against.
+                            val queuedNow = (0 until latestPlayer.mediaItemCount)
+                                .map { latestPlayer.getMediaItemAt(it).toSong() }
+                            val room = MAX_QUEUED_AUTOPLAY -
+                                (latestPlayer.currentMediaItemIndex + 1 until latestPlayer.mediaItemCount)
+                                    .count { latestPlayer.getMediaItemAt(it).fromAutoplay }
+                            // Ratings can change while the request is in flight.
+                            val excludedNow = com.music.bitchord.data.TopPicks.moodAutoplayDislikedIds(
+                                latestPlayer.currentMediaItem!!.toSong(), inParty = false,
+                            )
+                            val fresh = resolved
+                                .filterNot { it.videoId in excludedNow }
+                                .filterNot { song -> queuedNow.any { QueueBuilder.isSameRecording(it, song) } }
+                                .take(room.coerceAtLeast(0))
+                            if (fresh.isNotEmpty()) latestPlayer.addMediaItems(fresh.map { it.toMediaItem() })
+                        }
+                        if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory += resolved
+                        return@launch
+                    }
 
-                // Empty and failed responses used to leave [autoplaySeed]
-                // latched to this track, suppressing every later callback and
-                // leaving AutoPlay visibly on with no queue. While the current
-                // item is genuinely the end of the queue, make a delayed fresh
-                // request. Keep it bounded: a radio with no usable unique songs
-                // must not turn into a permanent background polling loop: it
-                // asks again every [AUTOPLAY_WATCHDOG_MS] only while this song
-                // plays at the end of the queue, and stops with it.
-                val at = latestPlayer.currentMediaItemIndex
-                if (at < 0 || at != latestPlayer.mediaItemCount - 1) return@launch
-                if (emptyRefreshesRemaining-- > 0) {
-                    delay(AUTOPLAY_EMPTY_REFRESH_DELAY_MS)
-                } else {
+                    // Empty and failed responses used to leave [autoplaySeed]
+                    // latched to this track, suppressing every later callback and
+                    // leaving AutoPlay visibly on with no queue. While the current
+                    // item is genuinely the end of the queue, make a delayed fresh
+                    // request. Keep it bounded: a radio with no usable unique songs
+                    // must not turn into a permanent background polling loop: it
+                    // asks again every [AUTOPLAY_WATCHDOG_MS] only while this song
+                    // plays at the end of the queue, and stops with it.
+                    val at = latestPlayer.currentMediaItemIndex
+                    if (at < 0 || at != latestPlayer.mediaItemCount - 1) return@launch
+                    if (emptyRefreshesRemaining-- > 0) {
+                        delay(AUTOPLAY_EMPTY_REFRESH_DELAY_MS)
+                    } else {
+                        delay(AUTOPLAY_WATCHDOG_MS)
+                        // Paused: wait for play rather than asking on behalf of nobody.
+                        while (isActive && player?.playWhenReady == false) delay(AUTOPLAY_WATCHDOG_MS)
+                        // This song's radio came back with nothing new: seed from an earlier one.
+                        seedBack = if (at - (seedBack + 1) >= 0) seedBack + 1 else 0
+                    }
+                    remaining = MAX_QUEUED_AUTOPLAY
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    TrackLog.w("BitChord", "autoplay load failed: ${failure.message}", failure)
+                    // Never spin: a failure that returns at once would ask
+                    // again with no gap at all.
                     delay(AUTOPLAY_WATCHDOG_MS)
-                    // Paused: wait for play rather than asking on behalf of nobody.
-                    while (isActive && player?.playWhenReady == false) delay(AUTOPLAY_WATCHDOG_MS)
-                    // This song's radio came back with nothing new: seed from an earlier one.
-                    seedBack = if (at - (seedBack + 1) >= 0) seedBack + 1 else 0
                 }
-                remaining = MAX_QUEUED_AUTOPLAY
             }
         }
     }
@@ -7673,7 +7684,15 @@ class PlaybackService : MediaLibraryService() {
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
-                updateLyricSubtitle()
+                // One bad tick must not end the subtitle for the rest of the
+                // session: nothing restarts this loop.
+                try {
+                    updateLyricSubtitle()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    TrackLog.w("BitChord", "lyric subtitle tick failed: ${failure.message}", failure)
+                }
                 delay(500L)
             }
         }
