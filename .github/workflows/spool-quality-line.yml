@@ -447,7 +447,10 @@ jobs:
           unzip -l apk2/target.apk 'lib/arm64-v8a/*.so' || true
           for f in $(unzip -Z1 apk2/target.apk 'lib/arm64-v8a/*.so'); do echo "$f $(unzip -p apk2/target.apk "$f" | wc -c) bytes $(unzip -p apk2/target.apk "$f" | od -An -tx1 -N20 | tr -d ' ')"; done
           adb wait-for-device
-          until adb shell cmd package list packages >/dev/null 2>&1; do echo "waiting for the package service"; sleep 15; done
+          # Bounded, because an unbounded wait here is what left this job sitting
+          # for two hours on a package service that never answered. One line, and
+          # quoted, because the runner executes each line on its own.
+          sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; echo "waiting for the package service ($n)"; sleep 15; done'
           sleep 30
           echo "=== install the first build (test1, the one that installs on his phone)"
           adb install --abi arm64-v8a -r apk/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk/target.apk) || echo "INSTALL 1 FAILED"
