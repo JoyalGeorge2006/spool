@@ -101,12 +101,17 @@ def drag(x1, y1, x2, y2, ms=1500):
     time.sleep(2.0)
 
 
+TRACKS = [
+    ("dQw4w9WgXcQ", "Never Gonna Give You Up", "Rick Astley"),
+    ("djV11Xbc914", "Take On Me", "a-ha"),
+]
+
 SEED = """<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
-    <string name="media_id">dQw4w9WgXcQ</string>
-    <string name="title">Never Gonna Give You Up</string>
-    <string name="artist">Rick Astley</string>
-    <string name="artwork">https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg</string>
+    <string name="media_id">{video_id}</string>
+    <string name="title">{title}</string>
+    <string name="artist">{artist}</string>
+    <string name="artwork">https://i.ytimg.com/vi/{video_id}/hqdefault.jpg</string>
     <boolean name="playing" value="{playing}" />
     <boolean name="has_previous" value="true" />
     <boolean name="has_next" value="true" />
@@ -120,9 +125,13 @@ PKG = "app.spool.music"
 PREFS = f"/data/data/{PKG}/shared_prefs/bitchord_widget.xml"
 
 
-def seed(playing):
+def seed(playing, track=0):
+    video_id, title, artist = TRACKS[track]
     local = "/tmp/bitchord_widget.xml"
-    open(local, "w").write(SEED.format(playing="true" if playing else "false"))
+    open(local, "w").write(SEED.format(
+        video_id=video_id, title=title, artist=artist,
+        playing="true" if playing else "false",
+    ))
     adb(f"push {local} /data/local/tmp/bitchord_widget.xml")
     adb(f"shell mkdir -p /data/data/{PKG}/shared_prefs")
     adb(f"shell 'cat /data/local/tmp/bitchord_widget.xml > {PREFS}'")
@@ -130,7 +139,13 @@ def seed(playing):
     adb(f"shell chmod 771 /data/data/{PKG}/shared_prefs")
     adb(f"shell chmod 660 {PREFS}")
     adb(f"shell restorecon -R /data/data/{PKG}/shared_prefs")
-    print("  seeded playing =", playing)
+    print(f"  seeded track {track} ({TRACKS[track][1]}), playing = {playing}")
+
+
+def widget_count():
+    """How many widget instances the system currently has bound."""
+    out = adb("shell dumpsys appwidget")
+    return out.count("appWidgetId=") or out.count("appWidgetId")
 
 
 def refresh_all():
@@ -209,13 +224,25 @@ def place_widgets():
             for n in nodes[:60]:
                 print("   ", n["label"][:60], n["cx"], n["cy"])
             continue
+        before = widget_count()
+        # Some launchers add the widget on a tap; most want a drag. Try the tap
+        # first because it cannot leave a widget half-placed.
+        tap(target["cx"], target["cy"])
+        time.sleep(2)
+        if widget_count() > before:
+            placed += 1
+            shot(f"07-placed-{want}")
+            adb("shell input keyevent KEYCODE_HOME")
+            time.sleep(2)
+            continue
         long_press(target["cx"], target["cy"])
         shot(f"06-dragging-{want}")
         drag(target["cx"], target["cy"], drop[0], drop[1])
-        placed += 1
+        if widget_count() > before:
+            placed += 1
         shot(f"07-placed-{want}")
         time.sleep(1)
-    print("  placed", placed, "widgets")
+    print("  placed", placed, "widgets; the system counts", widget_count())
     return placed > 0
 
 
@@ -234,18 +261,24 @@ def main():
     print("whoami:", adb("shell whoami"))
     print("packages:", adb(f"shell pm path {PKG}"))
 
-    seed(False)
+    seed(False, 0)
     placed = place_widgets()
     refresh_all()
-    shot("10-all-three-paused")
+    shot("10-paused-track-one")
 
-    seed(True)
+    seed(True, 0)
     refresh_all()
-    shot("11-all-three-playing")
+    shot("11-playing-track-one")
 
-    seed(False)
+    # A different track, still playing: every instance has to move to it, or one
+    # of them is left showing the track before.
+    seed(True, 1)
     refresh_all()
-    shot("12-all-three-paused-again")
+    shot("12-playing-track-two")
+
+    seed(False, 1)
+    refresh_all()
+    shot("13-paused-track-two")
 
     print("=== widget instances the system knows about")
     print(adb("shell dumpsys appwidget | grep -E 'provider=|appWidgetId|package' | head -40"))
@@ -253,11 +286,10 @@ def main():
     if placed:
         # One tap on one widget: the widget binds the session and the service
         # republishes, which is the path that has to move all three.
-        nodes = dump("13-after")
-        shot("13-before-tap")
-        tap(int(W * 0.5), int(H * 0.72))
+        shot("14-before-tap")
+        tap(int(W * 0.5), int(H * 0.62))
         time.sleep(6)
-        shot("14-after-tap")
+        shot("15-after-tap")
     print("done")
 
 
