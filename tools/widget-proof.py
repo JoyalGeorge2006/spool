@@ -52,35 +52,37 @@ def shot(name):
 
 
 def dump(name):
-    """The launcher's view hierarchy, saved and returned as (text, bounds) nodes."""
-    said = adb("shell uiautomator dump /sdcard/ui.xml")
-    if "dumped" not in said.lower():
-        print("  uiautomator said:", said.strip()[:300])
-        time.sleep(3)
+    """The launcher's view hierarchy, saved and returned as (text, bounds) nodes.
+
+    Read on stdout rather than through a file and a pull: on this image the file
+    route produced no output at all, and a silent empty dump is worse than a
+    loud one.
+    """
+    xml = adb("exec-out uiautomator dump /dev/tty")
+    if "<hierarchy" not in xml:
+        print("  uiautomator said:", xml.strip()[:300])
         said = adb("shell uiautomator dump /sdcard/ui.xml")
-        if "dumped" not in said.lower():
-            print("  uiautomator said again:", said.strip()[:300])
-    adb(f"pull /sdcard/ui.xml {OUT}/{name}.xml")
-    path = f"{OUT}/{name}.xml"
-    if not os.path.exists(path):
-        print("  no dump for", name)
+        print("  file route said:", said.strip()[:300])
+        xml = adb("exec-out cat /sdcard/ui.xml")
+    if "<hierarchy" not in xml:
+        print("  no hierarchy at all; first 300 characters:", xml.strip()[:300])
         return []
-    raw = open(path, encoding="utf-8", errors="replace").read()
+    open(f"{OUT}/{name}.xml", "w").write(xml)
     nodes = []
     try:
-        root = ET.fromstring(raw)
-    except ET.ParseError:
-        print("  dump did not parse:", raw[:200])
+        root = ET.fromstring(xml[xml.index("<"):])
+    except ET.ParseError as e:
+        print("  dump did not parse:", e)
         return []
     for n in root.iter("node"):
         label = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
-        bounds = n.get("bounds") or ""
-        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
         if not m:
             continue
         x1, y1, x2, y2 = map(int, m.groups())
         nodes.append({"label": label, "cx": (x1 + x2) // 2, "cy": (y1 + y2) // 2,
                       "w": x2 - x1, "h": y2 - y1})
+    print(f"  {name}: {len(nodes)} nodes")
     return nodes
 
 
@@ -211,6 +213,13 @@ def place_widgets():
     adb("shell input keyevent KEYCODE_HOME")
     time.sleep(3)
     shot("00-home-empty")
+    time.sleep(3)
+    shot("00b-home-again")
+    a = os.path.getsize(f"{OUT}/00-home-empty.png") if os.path.exists(f"{OUT}/00-home-empty.png") else 0
+    b = os.path.getsize(f"{OUT}/00b-home-again.png") if os.path.exists(f"{OUT}/00b-home-again.png") else 0
+    print(f"  framebuffer: {a} bytes then {b} bytes")
+    if a == b and a < 30000:
+        print("  SCREEN IS STATIC — the display is almost certainly off or blank")
 
     nodes = dump("01-home")
     print("  home nodes:", len(nodes))
@@ -308,6 +317,12 @@ def main():
     adb("shell wm size 1080x2400")
     adb("shell wm density 420")
     time.sleep(5)
+    # The screen has to be on and stay on: a black framebuffer cannot be aimed
+    # at, and every screenshot would be the same solid frame.
+    adb("shell svc power stayon true")
+    adb("shell settings put system screen_off_timeout 2147483647")
+    adb("shell input keyevent 224")
+    print("  power:", adb("shell dumpsys power | grep -E 'mWakefulness|Display Power' | head -3"))
     adb("shell input keyevent KEYCODE_WAKEUP")
     adb("shell wm dismiss-keyguard")
     adb("shell input keyevent KEYCODE_HOME")
