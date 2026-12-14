@@ -349,7 +349,13 @@ jobs:
   crash-capture:
     if: github.event_name == 'workflow_dispatch' && inputs.capture_crash == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+    # This runner has no KVM, so the emulator refuses to start with hardware
+    # acceleration off. TCG (pure software CPU emulation) is the only way it
+    # runs here at all; it is slow, so the boot timeout is long. Diagnostic
+    # only: nothing is built, published, tagged or sent from this job.
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
     - uses: actions/checkout@v4
     - name: Enable KVM
@@ -378,27 +384,34 @@ jobs:
         target: default
         arch: x86_64
         disable-animations: true
+        emulator-boot-timeout: 2700
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
         script: |
           set -x
           adb install -r apk/app-prod-x86_64-release.apk || echo "INSTALL FAILED"
           adb shell pm list packages | grep spool || echo "package not installed"
           adb logcat -c || true
-          adb shell monkey -p app.spool.music -c android.intent.category.LAUNCHER 1 || echo "LAUNCH FAILED"
-          sleep 25
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+            -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
+          sleep 40
           adb shell pidof app.spool.music || echo "process not running after launch"
+          adb logcat -b crash -d -v threadtime > /tmp/logcat-crash.txt || true
           adb logcat -d -v threadtime > /tmp/logcat-full.txt || true
+          echo "=== crash buffer"
+          cat /tmp/logcat-crash.txt | head -200 || true
           echo "=== AndroidRuntime"
-          grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -140 || true
+          grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -160 || true
           echo "=== app tagged lines"
-          grep -iE "spool|bitchord" /tmp/logcat-full.txt | tail -100 || true
+          grep -iE "spool|bitchord" /tmp/logcat-full.txt | tail -120 || true
           echo "=== FATAL and exception lines"
-          grep -iE "FATAL|beginning of crash|ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Exception" /tmp/logcat-full.txt | head -80 || true
+          grep -iE "FATAL|beginning of crash|ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Exception|UnsatisfiedLink" /tmp/logcat-full.txt | head -100 || true
     - name: Upload the captured logcat
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: spool-crash-logcat-${{ github.run_id }}
-        path: /tmp/logcat-full.txt
+        path: |
+          /tmp/logcat-full.txt
+          /tmp/logcat-crash.txt
         if-no-files-found: warn
         retention-days: 14
