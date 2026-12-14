@@ -27,7 +27,7 @@ on:
       test_apk_url:
         description: 'URL of the APK under test (blank: arm64 release artifact of fixed_run_id)'
         required: false
-        default: 'https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.15-test3/app-prod-arm64-v8a-release.apk'
+        default: 'https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.15-test3/Spool-2.1.15-universal.apk'
       api_level:
         description: 'Emulator API level (34 for Android 14, 36 for Android 16)'
         required: false
@@ -424,7 +424,7 @@ jobs:
             --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
           test -n "$AID"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk2/artifact.zip
-          cd apk2 && unzip -o -q artifact.zip && mv app-prod-arm64-v8a-release.apk target.apk
+          cd apk2 && unzip -o -q artifact.zip && mv app-prod-universal-release.apk target.apk
         fi
         ls -l apk2/target.apk && sha256sum apk2/target.apk
     - name: Boot the emulator, install, launch and keep the crash
@@ -449,7 +449,7 @@ jobs:
           adb install --abi arm64-v8a -r apk/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk/target.apk) || echo "INSTALL 1 FAILED"
           adb logcat -c || true
           echo "=== install the second build over it, the update path he is on"
-          adb install --abi arm64-v8a -r apk2/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk2/target.apk) || echo "INSTALL 2 FAILED"
+          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 2 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install2.txt || true
           echo "=== installer lines for the update"
@@ -457,11 +457,15 @@ jobs:
           echo "=== then a fresh install of the second build"
           adb uninstall app.spool.music || true
           adb logcat -c || true
-          adb install --abi arm64-v8a -r apk2/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk2/target.apk) || echo "INSTALL 3 FAILED"
+          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 3 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install3.txt || true
           echo "=== installer lines for the fresh install"
           grep -iE "PackageManager|PackageInstaller|installd|Failure|INSTALL_FAILED|INSTALL_PARSE" /tmp/logcat-install3.txt | tail -60 || true
+          echo "=== launch it"
+          adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
+          sleep 45
+          adb shell pidof app.spool.music || echo "process not running after launch"
           echo "=== is it installed, and as which ABI"
           adb shell pm path app.spool.music || echo "NOT INSTALLED"
           adb shell dumpsys package app.spool.music | grep -E "versionCode|versionName|primaryCpuAbi|codePath|nativeLibrary" | head -12 || true
