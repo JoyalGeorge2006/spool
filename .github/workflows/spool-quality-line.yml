@@ -20,6 +20,14 @@ on:
         description: 'Build run whose release artifact the crash capture installs'
         required: false
         default: '49233803201'
+      base_apk_url:
+        description: 'URL of the APK to install first (blank: arm64 release artifact of run_id)'
+        required: false
+        default: 'https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.15-test1/app-prod-arm64-v8a-release.apk'
+      test_apk_url:
+        description: 'URL of the APK under test (blank: arm64 release artifact of fixed_run_id)'
+        required: false
+        default: 'https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.15-test3/app-prod-arm64-v8a-release.apk'
       api_level:
         description: 'Emulator API level (34 for Android 14, 36 for Android 16)'
         required: false
@@ -383,34 +391,42 @@ jobs:
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
-    - name: Fetch the APK to test from the build run
+    - name: Fetch the first APK to install
       env:
         GH_TOKEN: ${{ github.token }}
         RUN_ID: ${{ inputs.run_id }}
+        URL: ${{ inputs.base_apk_url }}
       run: |
         set -euo pipefail
         mkdir -p apk
-        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
-          --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
-        echo "artifact id: $AID"
-        test -n "$AID"
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
-        cd apk && unzip -o -q artifact.zip && ls -l
-        test -f app-prod-x86_64-release.apk
-    - name: Fetch the fixed APK too, when a second run is named
-      if: inputs.fixed_run_id != ''
+        if [ -n "$URL" ]; then
+          curl -fsSL -o apk/target.apk "$URL"
+        else
+          AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
+          test -n "$AID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
+          cd apk && unzip -o -q artifact.zip && mv app-prod-arm64-v8a-release.apk target.apk
+        fi
+        ls -l apk/target.apk && sha256sum apk/target.apk
+    - name: Fetch the APK under test
       env:
         GH_TOKEN: ${{ github.token }}
         RUN_ID: ${{ inputs.fixed_run_id }}
+        URL: ${{ inputs.test_apk_url }}
       run: |
         set -euo pipefail
         mkdir -p apk2
-        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
-          --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
-        test -n "$AID"
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk2/artifact.zip
-        cd apk2 && unzip -o -q artifact.zip && ls -l
-        test -f app-prod-x86_64-release.apk
+        if [ -n "$URL" ]; then
+          curl -fsSL -o apk2/target.apk "$URL"
+        else
+          AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
+          test -n "$AID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk2/artifact.zip
+          cd apk2 && unzip -o -q artifact.zip && mv app-prod-arm64-v8a-release.apk target.apk
+        fi
+        ls -l apk2/target.apk && sha256sum apk2/target.apk
     - name: Boot the emulator, install, launch and keep the crash
       uses: reactivecircus/android-emulator-runner@v2
       with:
@@ -422,15 +438,18 @@ jobs:
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
         script: |
           set -x
-          echo "=== api level"; adb shell getprop ro.build.version.sdk; adb shell getprop ro.build.version.release
+          echo "=== api level"; adb shell getprop ro.build.version.sdk; adb shell getprop ro.build.version.release; adb shell getprop ro.product.cpu.abilist
+          echo "=== the arm64 libraries in the APK under test"
+          unzip -l apk2/target.apk 'lib/arm64-v8a/*.so' || true
+          for f in $(unzip -Z1 apk2/target.apk 'lib/arm64-v8a/*.so'); do echo "$f $(unzip -p apk2/target.apk "$f" | wc -c) bytes $(unzip -p apk2/target.apk "$f" | od -An -tx1 -N20 | tr -d ' ')"; done
           adb wait-for-device
           until adb shell cmd package list packages >/dev/null 2>&1; do echo "waiting for the package service"; sleep 15; done
           sleep 30
           echo "=== install the first build (test1, the one that installs on his phone)"
-          adb install -r apk/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk/app-prod-x86_64-release.apk) || echo "INSTALL 1 FAILED"
+          adb install -r apk/target.apk || (sleep 30; adb install -r apk/target.apk) || echo "INSTALL 1 FAILED"
           adb logcat -c || true
           echo "=== install the second build over it, the update path he is on"
-          adb install -r apk2/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk2/app-prod-x86_64-release.apk) || echo "INSTALL 2 FAILED"
+          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 2 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install2.txt || true
           echo "=== installer lines for the update"
@@ -438,7 +457,7 @@ jobs:
           echo "=== then a fresh install of the second build"
           adb uninstall app.spool.music || true
           adb logcat -c || true
-          adb install -r apk2/app-prod-x86_64-release.apk || (sleep 30; adb install -r apk2/app-prod-x86_64-release.apk) || echo "INSTALL 3 FAILED"
+          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 3 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install3.txt || true
           echo "=== installer lines for the fresh install"
