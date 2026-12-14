@@ -20,6 +20,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.NOTIFICATION_ART_PX
@@ -65,17 +66,23 @@ internal object MediaWidgetArt {
         val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx) }
 
         val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
+        val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(composed)
+        // A cover that cannot be drawn is no better than one that never
+        // arrived, and the fallback has to be the placeholder rather than an
+        // exception: this runs inside a widget update, where a throw means the
+        // provider never pushes its second frame and the widget keeps the
+        // art-less one it showed while the cover was still being fetched.
+        val drawn = cover != null && runCatching { canvas.fillCentreCropped(cover) }.isSuccess
+        if (!drawn) canvas.fillPlaceholder()
         // A cover that was asked for and didn't arrive is a failure, not an
         // answer. The composite is still drawn — the caller has a widget to
         // fill either way — but it must not be remembered, or one dropped
         // connection would pin the placeholder to this track for as long as the
         // process lives and no amount of reconnecting would shift it. See the
         // `put` at the end.
-        val failed = cover == null && !artworkUrl.isNullOrBlank()
+        val failed = !drawn && !artworkUrl.isNullOrBlank()
         if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
-        val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(composed)
-        if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder()
 
         // Flat: no baked blur under the transport — a plain scrim band carries
         // it, the way the in-app mini player carries its controls on a slab.
@@ -117,7 +124,13 @@ internal object MediaWidgetArt {
             return null
         }
         val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        Canvas(square).fillCentreCropped(cover)
+        // Same rule as [render]: a cover that will not draw leaves the layout's
+        // own placeholder disc showing rather than throwing out of the update.
+        if (!runCatching { Canvas(square).fillCentreCropped(cover) }.isSuccess) {
+            square.recycle()
+            if (!artworkUrl.isNullOrBlank()) failures[key] = SystemClock.elapsedRealtime()
+            return null
+        }
         val round = square.withRoundedCorners(sizePx / 2f)
         square.recycle()
         composites.put(circleKey(key, sizePx), round)
@@ -140,14 +153,12 @@ internal object MediaWidgetArt {
     suspend fun pill(context: Context, artworkUrl: String?, widthPx: Int, heightPx: Int, key: String?): Bitmap {
         key?.let { peekPill(it, widthPx, heightPx) }?.let { return it }
         val cover = if (key == null || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
-        val failed = cover == null && !artworkUrl.isNullOrBlank()
-        if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
-
         val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(composed)
-        if (cover == null) {
-            canvas.fillPlaceholder()
-        } else {
+        // Wrapped because a cover that will not draw must leave the placeholder
+        // rather than throw out of the update — see [render]. A half-drawn
+        // canvas is no loss: the fallback paints every pixel.
+        val drawn = cover != null && runCatching {
             val workW = PILL_WORKING_WIDTH_PX
             val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
             // Cropped at 4× the working size and halved down, so the reduction
@@ -167,7 +178,10 @@ internal object MediaWidgetArt {
                 Paint().apply { isFilterBitmap = true },
             )
             small.recycle()
-        }
+        }.isSuccess
+        if (!drawn) canvas.fillPlaceholder()
+        val failed = !drawn && !artworkUrl.isNullOrBlank()
+        if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
         // Heavier than the player's 6–30%: that backdrop carries large type,
         // this one a 16sp title and thin glyphs, over sleeves that can be white.
         canvas.drawRect(
@@ -256,9 +270,29 @@ internal object MediaWidgetArt {
             // hint and passes through untouched.
             .data(url.artworkAt(px) ?: url)
             .size(px)
+            // The cover is drawn into a software Canvas below, and a software
+            // Canvas cannot take a hardware bitmap: drawBitmap throws
+            // IllegalArgumentException and the widget is left with no artwork at
+            // all. Coil's answer here is the app-wide one — see
+            // BitChordApplication.newImageLoader — and on any phone with a real
+            // GPU that answer is "yes, hardware", so this has to be said per
+            // request. An emulator hides the bug, because there the app-wide
+            // answer is already no.
+            .allowHardware(false)
             .build()
-        val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
-        return (result as? SuccessResult)?.image?.toBitmap()
+        val result = runCatching { SingletonImageLoader.get(context).execute(request) }
+            // Swallowed silently until now, which is why a widget with no
+            // artwork had nothing to say for itself.
+            .onFailure { TrackLog.w("BitChord", "Widget artwork failed: ${it.message}", about = url) }
+            .getOrNull()
+        val bitmap = (result as? SuccessResult)?.image?.toBitmap() ?: return null
+        // Belt and braces: a memory-cache hit can hand back a bitmap decoded for
+        // another surface, and the draw above would throw on it just the same.
+        return if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            bitmap
+        }
     }
 
     /**

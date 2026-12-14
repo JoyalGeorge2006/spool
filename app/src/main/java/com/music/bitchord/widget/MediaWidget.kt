@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -52,7 +54,7 @@ abstract class MediaWidget : AppWidgetProvider() {
     protected abstract val fallbackWidthDp: Int
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        renderAsync(context, ids)
+        renderAsync(context)
     }
 
     /** Fires on every resize, which is a re-render: the bitmap is size-specific. */
@@ -62,7 +64,7 @@ abstract class MediaWidget : AppWidgetProvider() {
         id: Int,
         newOptions: Bundle?,
     ) {
-        renderAsync(context, intArrayOf(id))
+        renderAsync(context)
     }
 
     /** A widget that has been dragged off the home screen has no last cover. */
@@ -84,13 +86,12 @@ abstract class MediaWidget : AppWidgetProvider() {
      * broadcast gets; past it the widget keeps whatever it last drew, which is
      * a better outcome than an ANR.
      */
-    private fun renderAsync(context: Context, ids: IntArray) {
+    private fun renderAsync(context: Context) {
         val pending = goAsync()
         val app = context.applicationContext
-        val fallback = fallbackWidthDp
         scope.launch {
             try {
-                render(app, ids, fallback, SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS)
+                renderAll(app, SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS)
             } finally {
                 runCatching { pending.finish() }
             }
@@ -129,54 +130,97 @@ abstract class MediaWidget : AppWidgetProvider() {
          */
         fun refresh(context: Context) {
             val app = context.applicationContext
-            MediaWidgetPill.refresh(app)
+            // One pass at a time, and the pass that runs last reads the newest
+            // state. Two overlapping passes used to race: each walked the
+            // providers in turn with up to eight seconds of cover fetching per
+            // instance, so the slower pass could push an older track, or an
+            // older play glyph, over the newer one on whichever instance it
+            // reached last. That is a home screen whose widgets disagree.
             scope.launch {
-                val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
-                for ((provider, fallbackWidthDp) in PROVIDERS) {
-                    val ids = runCatching {
-                        manager.getAppWidgetIds(ComponentName(app, provider))
-                    }.getOrNull()
-                    if (ids == null || ids.isEmpty()) continue
-                    // No deadline: nothing is being held open here. This is the
-                    // hot path — it runs on every track change, play and pause —
-                    // so it is also the one where starving the second widget of
-                    // its render would be noticed most.
-                    render(app, ids, fallbackWidthDp, deadline = null)
-                }
+                refreshMutex.withLock { renderAll(app, deadline = null) }
             }
         }
 
         /**
-         * Redraws [ids], each within its own [RENDER_TIMEOUT_MS].
+         * Brings every instance of all three widgets up to the current state.
          *
-         * Per widget rather than across all of them, because these renders are
-         * mostly network waits and one slow cover used to spend the whole budget
-         * — leaving every widget after it in the list unrendered. [deadline], for
-         * the [goAsync] path only, caps the total: the broadcast has a window it
-         * must finish inside, and a per-widget timeout can outrun it.
+         * Two passes, and that is the point of it. The state goes to every
+         * instance first, carrying whatever artwork each already holds: pushing
+         * a RemoteViews is cheap and needs no network. Only then is each cover
+         * drawn at that instance's own size. One pass used to do both, so a
+         * slow cover on the first widget spent the budget and the instances
+         * after it kept a stale glyph — a pause in one place left another
+         * showing pause.
+         *
+         * The snapshot is read once for the whole pass, so two providers can
+         * never draw two different states in the same update.
          */
-        private suspend fun render(
-            context: Context,
-            ids: IntArray,
-            fallbackWidthDp: Int,
-            deadline: Long?,
-        ) {
+        internal suspend fun renderAll(context: Context, deadline: Long?) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+            val squareIds = idsOf(context, manager, MediaWidgetSquare::class.java)
+            val wideIds = idsOf(context, manager, MediaWidgetWide::class.java)
+            val pillIds = idsOf(context, manager, MediaWidgetPill::class.java)
+            if (squareIds.isEmpty() && wideIds.isEmpty() && pillIds.isEmpty()) return
+
             val snapshot = MediaWidgetSnapshot.load(context)
             // Keyed on the artwork rather than the track: two tracks off one
             // album are one picture, so moving through an album redraws nothing.
             val key = snapshot.artworkUrl ?: KEY_NO_ARTWORK
-            for (id in ids) {
-                val budget = when (deadline) {
-                    null -> RENDER_TIMEOUT_MS
-                    else -> minOf(RENDER_TIMEOUT_MS, deadline - SystemClock.elapsedRealtime())
-                }
-                // Out of time. The widgets left keep what they are already
-                // showing, which is the same thing they would keep if their
-                // render had timed out.
-                if (budget <= 0L) return
-                withTimeoutOrNull(budget) { render(context, manager, id, snapshot, key, fallbackWidthDp) }
+
+            for (id in squareIds) pushState(context, manager, id, snapshot, SQUARE_WIDTH_DP)
+            for (id in wideIds) pushState(context, manager, id, snapshot, WIDE_WIDTH_DP)
+            MediaWidgetPill.pushState(context, manager, pillIds, snapshot)
+
+            for (id in squareIds) {
+                renderArt(context, manager, id, snapshot, key, SQUARE_WIDTH_DP, deadline)
             }
+            for (id in wideIds) {
+                renderArt(context, manager, id, snapshot, key, WIDE_WIDTH_DP, deadline)
+            }
+            MediaWidgetPill.renderArt(context, manager, pillIds, snapshot, key, deadline)
+        }
+
+        private fun idsOf(context: Context, manager: AppWidgetManager, provider: Class<*>): IntArray =
+            runCatching { manager.getAppWidgetIds(ComponentName(context, provider)) }
+                .getOrNull()
+                ?: IntArray(0)
+
+        /**
+         * One instance's state, with the artwork it already has.
+         *
+         * The first frame of [renderAll]: this is what makes a tap answer on
+         * every widget at once, before any cover has been looked at.
+         */
+        private fun pushState(
+            context: Context,
+            manager: AppWidgetManager,
+            id: Int,
+            snapshot: MediaWidgetSnapshot,
+            fallbackWidthDp: Int,
+        ) {
+            val size = measure(context, manager, id, fallbackWidthDp)
+            manager.push(id, views(context, snapshot, size, lastArt[id]))
+        }
+
+        /** Draws this instance's cover within its own [RENDER_TIMEOUT_MS]. */
+        private suspend fun renderArt(
+            context: Context,
+            manager: AppWidgetManager,
+            id: Int,
+            snapshot: MediaWidgetSnapshot,
+            key: String,
+            fallbackWidthDp: Int,
+            deadline: Long?,
+        ) {
+            val budget = when (deadline) {
+                null -> RENDER_TIMEOUT_MS
+                else -> minOf(RENDER_TIMEOUT_MS, deadline - SystemClock.elapsedRealtime())
+            }
+            // Out of time. This instance keeps the state it was just given and
+            // the cover it already had, which is what it would keep if its own
+            // render had timed out.
+            if (budget <= 0L) return
+            withTimeoutOrNull(budget) { render(context, manager, id, snapshot, key, fallbackWidthDp) }
         }
 
         private suspend fun render(
@@ -188,24 +232,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             fallbackWidthDp: Int,
         ) {
             val size = measure(context, manager, id, fallbackWidthDp)
+            // The state, and the cover this instance last drew, went out in
+            // [pushState] already; this pass is only the picture.
             val cached = MediaWidgetArt.peek(key, size.widthPx, size.heightPx, size.bandPx)
-            if (cached == null) {
-                // The picture still has to be drawn, and that can mean a network
-                // fetch. Push the transport now so a tap is answered in a frame;
-                // the artwork catches up below.
-                //
-                // With the cover this widget last drew, not with nothing. A
-                // RemoteViews replaces the whole tree, so leaving widget_art
-                // unset does not leave it alone — it clears it, and the layout's
-                // placeholder background shows through. That is only correct if
-                // the render below then succeeds; when it fails, or times out, or
-                // never gets a turn, the wipe is all that happens and the widget
-                // sits on a gradient until something else refreshes it. Holding
-                // the old cover for the fraction of a second the new one takes is
-                // the smaller wrong: it is briefly the wrong picture rather than
-                // durably no picture.
-                manager.push(id, views(context, snapshot, size, lastArt[id]))
-            }
             val art = cached ?: MediaWidgetArt.render(
                 context = context,
                 artworkUrl = snapshot.artworkUrl,
@@ -414,11 +443,6 @@ abstract class MediaWidget : AppWidgetProvider() {
 
         // ---- constants ----
 
-        private val PROVIDERS = listOf(
-            MediaWidgetSquare::class.java to SQUARE_WIDTH_DP,
-            MediaWidgetWide::class.java to WIDE_WIDTH_DP,
-        )
-
         private val TRANSPORT =
             intArrayOf(R.id.widget_previous, R.id.widget_toggle, R.id.widget_next)
 
@@ -428,6 +452,9 @@ abstract class MediaWidget : AppWidgetProvider() {
          * [refresh] is not called from a receiver at all.
          */
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + com.music.bitchord.data.LoggedCoroutineFailures)
+
+        /** Serialises refresh passes. @see refresh */
+        private val refreshMutex = Mutex()
 
         /** How long any one widget's artwork may take before it is given up on. */
         private const val RENDER_TIMEOUT_MS = 8_000L

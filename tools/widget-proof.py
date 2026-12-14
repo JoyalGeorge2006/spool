@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Drives the widget proof on a booted emulator.
+
+What it does, in order, and it prints each step so a failed run still says where
+it stopped:
+
+  1. seeds the widget's stored playback state, so the widgets have a track and a
+     real cover URL to draw without needing a signed-in account or a working
+     stream;
+  2. puts all three widgets on the home screen through the launcher's own widget
+     picker, the way a person does;
+  3. screenshots all three with the track loaded (this is the cover fix);
+  4. changes the state and screenshots all three again after each change, so the
+     three can be compared for the same glyph at the same moment;
+  5. taps the play/pause control on one widget and screenshots the rest, to see
+     whether one tap moves all of them.
+
+Every screenshot and every UI dump is kept under proof/ so the run leaves its own
+evidence behind.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+OUT = "proof"
+W, H = 1080, 2400  # replaced from `wm size` at start
+
+
+def run(cmd, check=False, quiet=True):
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    if not quiet:
+        print("$", cmd)
+        print(r.stdout[-4000:], r.stderr[-2000:])
+    if check and r.returncode != 0:
+        print("FAILED:", cmd, r.returncode, r.stderr[-800:])
+        raise SystemExit(1)
+    return r.stdout.strip()
+
+
+def adb(cmd, check=False):
+    return run("adb " + cmd, check=check)
+
+
+def shot(name):
+    path = f"{OUT}/{name}.png"
+    adb(f"exec-out screencap -p > {path}")
+    print("  shot:", path, os.path.getsize(path) if os.path.exists(path) else "MISSING")
+
+
+def dump(name):
+    """The launcher's view hierarchy, saved and returned as (text, bounds) nodes."""
+    adb("shell uiautomator dump /sdcard/ui.xml", quiet=True)
+    adb(f"pull /sdcard/ui.xml {OUT}/{name}.xml")
+    path = f"{OUT}/{name}.xml"
+    if not os.path.exists(path):
+        print("  no dump for", name)
+        return []
+    raw = open(path, encoding="utf-8", errors="replace").read()
+    nodes = []
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        print("  dump did not parse:", raw[:200])
+        return []
+    for n in root.iter("node"):
+        label = (n.get("text") or "") + "|" + (n.get("content-desc") or "")
+        bounds = n.get("bounds") or ""
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        nodes.append({"label": label, "cx": (x1 + x2) // 2, "cy": (y1 + y2) // 2,
+                      "w": x2 - x1, "h": y2 - y1})
+    return nodes
+
+
+def find(nodes, needle, min_size=0):
+    needle = needle.lower()
+    for n in nodes:
+        if needle in n["label"].lower() and n["w"] >= min_size and n["h"] >= min_size:
+            return n
+    return None
+
+
+def tap(x, y):
+    adb(f"shell input tap {x} {y}")
+    time.sleep(1.5)
+
+
+def long_press(x, y, ms=1200):
+    adb(f"shell input swipe {x} {y} {x} {y} {ms}")
+    time.sleep(1.5)
+
+
+def drag(x1, y1, x2, y2, ms=1500):
+    adb(f"shell input draganddrop {x1} {y1} {x2} {y2} {ms}")
+    time.sleep(2.0)
+
+
+SEED = """<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="media_id">dQw4w9WgXcQ</string>
+    <string name="title">Never Gonna Give You Up</string>
+    <string name="artist">Rick Astley</string>
+    <string name="artwork">https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg</string>
+    <boolean name="playing" value="{playing}" />
+    <boolean name="has_previous" value="true" />
+    <boolean name="has_next" value="true" />
+    <boolean name="liked" value="false" />
+    <boolean name="can_like" value="true" />
+    <boolean name="shuffle" value="false" />
+</map>
+"""
+
+PKG = "app.spool.music"
+PREFS = f"/data/data/{PKG}/shared_prefs/bitchord_widget.xml"
+
+
+def seed(playing):
+    local = "/tmp/bitchord_widget.xml"
+    open(local, "w").write(SEED.format(playing="true" if playing else "false"))
+    adb(f"push {local} /data/local/tmp/bitchord_widget.xml")
+    adb(f"shell mkdir -p /data/data/{PKG}/shared_prefs")
+    adb(f"shell 'cat /data/local/tmp/bitchord_widget.xml > {PREFS}'")
+    adb(f"shell 'chown $(stat -c %u:%g /data/data/{PKG}) /data/data/{PKG}/shared_prefs {PREFS}'")
+    adb(f"shell chmod 771 /data/data/{PKG}/shared_prefs")
+    adb(f"shell chmod 660 {PREFS}")
+    adb(f"shell restorecon -R /data/data/{PKG}/shared_prefs")
+    print("  seeded playing =", playing)
+
+
+def refresh_all():
+    """Asks each provider to redraw, which is what a state change does.
+
+    Sent as root, which is allowed to reach a provider that is not exported —
+    the launcher is the only other thing that may.
+    """
+    for provider in ("MediaWidgetSquare", "MediaWidgetWide", "MediaWidgetPill"):
+        adb(f"shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE "
+            f"-n {PKG}/com.music.bitchord.widget.{provider} --user 0")
+    time.sleep(4)
+
+
+def place_widgets():
+    """All three, through the launcher's widget picker."""
+    adb("shell input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    shot("00-home-empty")
+
+    nodes = dump("01-home")
+    print("  home nodes:", len(nodes))
+    long_press(W // 2, H // 2)
+    shot("02-home-longpress")
+    nodes = dump("02-home-longpress")
+    widgets = find(nodes, "widget")
+    if not widgets:
+        print("  no Widgets entry; dumping labels:")
+        for n in nodes[:40]:
+            print("   ", n["label"][:60], n["cx"], n["cy"])
+        return False
+    tap(widgets["cx"], widgets["cy"])
+    time.sleep(2)
+    shot("03-widget-picker")
+    nodes = dump("03-widget-picker")
+
+    spool = find(nodes, "spool")
+    if not spool:
+        # The picker lists apps; scroll down looking for Spool.
+        for i in range(6):
+            adb(f"shell input swipe {W // 2} {int(H * 0.75)} {W // 2} {int(H * 0.35)} 400")
+            time.sleep(1.2)
+            nodes = dump(f"03-widget-picker-{i}")
+            spool = find(nodes, "spool")
+            if spool:
+                break
+    if not spool:
+        print("  Spool not in the picker; labels were:")
+        for n in nodes[:60]:
+            print("   ", n["label"][:60], n["cx"], n["cy"])
+        shot("03-widget-picker-missing")
+        return False
+    tap(spool["cx"], spool["cy"])
+    time.sleep(2)
+    shot("04-spool-widgets")
+    nodes = dump("04-spool-widgets")
+
+    placed = 0
+    for want, drop in (("4x2", (int(W * 0.5), int(H * 0.30))),
+                       ("2x2", (int(W * 0.25), int(H * 0.55))),
+                       ("4x1", (int(W * 0.5), int(H * 0.72)))):
+        nodes = dump(f"05-before-{want}")
+        target = None
+        for n in nodes:
+            label = n["label"].lower()
+            if "now playing" in label and want.replace("x", "") in label.replace("×", "").replace("x", ""):
+                target = n
+                break
+        if not target:
+            for n in nodes:
+                if "now playing" in n["label"].lower():
+                    target = n
+                    break
+        if not target:
+            print(f"  no preview for {want}; labels were:")
+            for n in nodes[:60]:
+                print("   ", n["label"][:60], n["cx"], n["cy"])
+            continue
+        long_press(target["cx"], target["cy"])
+        shot(f"06-dragging-{want}")
+        drag(target["cx"], target["cy"], drop[0], drop[1])
+        placed += 1
+        shot(f"07-placed-{want}")
+        time.sleep(1)
+    print("  placed", placed, "widgets")
+    return placed > 0
+
+
+def main():
+    global W, H
+    size = adb("shell wm size")
+    m = re.search(r"(\d+)x(\d+)", size)
+    if m:
+        W, H = int(m.group(1)), int(m.group(2))
+    print("screen", W, H)
+    os.makedirs(OUT, exist_ok=True)
+
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    print("whoami:", adb("shell whoami"))
+    print("packages:", adb(f"shell pm path {PKG}"))
+
+    seed(False)
+    placed = place_widgets()
+    refresh_all()
+    shot("10-all-three-paused")
+
+    seed(True)
+    refresh_all()
+    shot("11-all-three-playing")
+
+    seed(False)
+    refresh_all()
+    shot("12-all-three-paused-again")
+
+    print("=== widget instances the system knows about")
+    print(adb("shell dumpsys appwidget | grep -E 'provider=|appWidgetId|package' | head -40"))
+
+    if placed:
+        # One tap on one widget: the widget binds the session and the service
+        # republishes, which is the path that has to move all three.
+        nodes = dump("13-after")
+        shot("13-before-tap")
+        tap(int(W * 0.5), int(H * 0.72))
+        time.sleep(6)
+        shot("14-after-tap")
+    print("done")
+
+
+if __name__ == "__main__":
+    main()

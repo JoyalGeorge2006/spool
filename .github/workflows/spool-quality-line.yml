@@ -36,6 +36,10 @@ on:
         description: 'Optional second build run: its release artifact is installed after the first, to see whether it opens'
         required: false
         default: ''
+      widget_proof:
+        description: 'Place all three widgets on an emulator home screen and photograph them (needs fixed_run_id)'
+        required: false
+        default: 'false'
   push:
     branches: [quality-line]
 
@@ -485,3 +489,70 @@ jobs:
           /tmp/logcat-install3.txt
         if-no-files-found: warn
         retention-days: 14
+
+  # Diagnostic only, like crash-capture: nothing is built, published or tagged
+  # here. It puts all three home-screen widgets on an emulator and photographs
+  # them, so the artwork and the state they show can be looked at rather than
+  # claimed. See tools/widget-proof.py.
+  widget-proof:
+    if: github.event_name == 'workflow_dispatch' && inputs.widget_proof == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
+    steps:
+    - uses: actions/checkout@v4
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Fetch the universal APK under test
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ inputs.fixed_run_id }}
+      run: |
+        set -euo pipefail
+        mkdir -p apk
+        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+          --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
+        test -n "$AID"
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
+        cd apk && unzip -o -q artifact.zip && ls -l
+        mv app-prod-universal-release.apk target.apk
+        sha256sum target.apk
+    - name: Boot the emulator, place the widgets and photograph them
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 36
+        target: default
+        arch: x86_64
+        disable-animations: true
+        emulator-boot-timeout: 2700
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        script: |
+          set -x
+          adb wait-for-device
+          N=0
+          until adb shell cmd package list packages >/dev/null 2>&1; do
+            N=$((N+1)); echo "waiting for the package service ($N)"
+            if [ "$N" -gt 60 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi
+            sleep 10
+          done
+          sleep 20
+          adb root || true
+          sleep 5
+          adb wait-for-device
+          adb install -r apk/target.apk || (sleep 30; adb install -r apk/target.apk) || echo "INSTALL FAILED"
+          adb shell pm path app.spool.music
+          adb shell dumpsys package app.spool.music | grep -E "versionCode|versionName" | head -4
+          python3 tools/widget-proof.py || echo "PROOF SCRIPT FAILED"
+          adb logcat -d -v threadtime > proof/logcat.txt || true
+          echo "=== widget lines in logcat"
+          grep -iE "widget|RemoteViews|hardware bitmap|IllegalArgument" proof/logcat.txt | tail -60 || true
+    - name: Upload the proof
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spool-widget-proof-${{ github.run_id }}
+        path: proof/
