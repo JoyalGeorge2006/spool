@@ -1,0 +1,86 @@
+name: Spool quality-line test APK (no release, no OTA, no tag)
+
+# A test build of the branch and nothing else: no release, no OTA file, no tag,
+# no signing secrets beyond what a debug build needs. Modelled on
+# spool-219-candidate.yml for the SDK setup, which is the part that has to match
+# the project (platform 37.0, build-tools 35, NDK 27, the compileSdk remap).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [quality-line]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: spool-quality-line-test-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Record exact source identity
+      run: |
+        set -euo pipefail
+        git rev-parse HEAD | tee /tmp/source-commit.txt
+        test -z "$(git status --porcelain)"
+
+    # 21 rather than the 17 the older workflows pin: this branch moved Kotlin to
+    # 2.5.0 and Gradle to 8.14, which is the toolchain the shared modules were
+    # compiled with locally on 21.
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Prepare exact compatible Android SDK
+      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+
+    - name: Write bounded JVM init script
+      run: |
+        cat > /tmp/platform.gradle <<'EOF'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        EOF
+
+    - name: Build the dev debug APK
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
+
+    - name: Stage the APKs
+      run: |
+        set -euo pipefail
+        mkdir -p test-apk
+        find app/build/outputs/apk -name '*.apk' -print -exec cp {} test-apk/ \;
+        ls -l test-apk
+        test -n "$(ls -A test-apk)"
+        cd test-apk && sha256sum *.apk | tee SHA256SUMS.txt
+        echo "commit $(cat /tmp/source-commit.txt)" > BUILD.txt
+        echo "run ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}" >> BUILD.txt
+
+    - name: Upload the test APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: spool-quality-line-${{ github.run_id }}-${{ github.run_attempt }}
+        path: test-apk/
+        if-no-files-found: error
+        retention-days: 14
