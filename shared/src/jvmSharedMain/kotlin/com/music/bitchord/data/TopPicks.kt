@@ -323,7 +323,15 @@ object TopPicks {
             val lead = pick.images.first()
             when {
                 used.add(lead) -> pick
-                pick.kind.isSpeedDialQueue -> if (borrowed) pick.copy(images = emptyList()) else pick
+                // A speed-dial tile that borrowed all four is a collage made
+                // entirely of the pool. Give it covers nobody has taken yet
+                // rather than blanking it: a blank tile is the first thing the
+                // listener sees, and the pool usually has one going spare.
+                pick.kind.isSpeedDialQueue -> if (!borrowed) pick else {
+                    val free = pool.filter { it !in used }.distinct().take(4)
+                    free.forEach { used += it }
+                    if (free.isEmpty()) pick.copy(images = emptyList()) else pick.copy(images = free)
+                }
                 else -> {
                     val unused = pool.firstOrNull { it !in used }
                     when {
@@ -551,10 +559,22 @@ object TopPicks {
     private suspend fun dialQueue(pick: TopPick): Result<List<Song>> {
         val result: Result<List<Song>> = when (pick.kind) {
             TopPickKind.DAILY -> {
-                dialSource(pick).map { mix ->
-                    // The same day always shuffles the same way: one set per day.
-                    notDisliked(mix).distinctBy { it.videoId }
+                // The same day always shuffles the same way: one set per day.
+                val songs = notDisliked(dialSource(pick).getOrNull().orEmpty())
+                    .distinctBy { it.videoId }
+                    .shuffled(Random(todaySeed())).take(STATION_SIZE)
+                if (songs.size >= MIN_FILTERED_QUEUE) Result.success(songs) else {
+                    // Its own queue came back short or empty — a signed-in
+                    // account's station is one request that can answer with
+                    // little or nothing. Top it up from the feel-good playlist,
+                    // the way Replay Daily does, instead of leaving this the one
+                    // tile that dies with "could not load these tracks".
+                    val topUp = runCatching { moodQueue(moodStation(TopPickMood.FEEL_GOOD)) }
+                        .getOrNull()?.getOrNull().orEmpty()
+                    val all = notDisliked(songs + topUp).distinctBy { it.videoId }
                         .shuffled(Random(todaySeed())).take(STATION_SIZE)
+                    if (all.size >= MIN_FILTERED_QUEUE) Result.success(all)
+                    else Result.failure(IllegalStateException("DAILY found too few songs"))
                 }
             }
             TopPickKind.RANDOM_DAILY -> {

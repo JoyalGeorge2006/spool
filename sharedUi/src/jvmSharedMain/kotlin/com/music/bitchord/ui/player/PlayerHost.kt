@@ -240,8 +240,20 @@ object SessionQualityChoice {
     private val _value = MutableStateFlow<SessionQuality?>(null)
     val value: StateFlow<SessionQuality?> = _value.asStateFlow()
 
+    /**
+     * Told after the rung changes, with the rung now in force.
+     *
+     * The sheet can only set the value; what the value *means* is playback's
+     * business — the ceiling the resolver reads, and re-preparing the item that
+     * is already playing. This is how that side hears about it without the UI
+     * module knowing anything about the player's service.
+     */
+    var onChanged: ((SessionQuality?) -> Unit)? = null
+
     fun set(quality: SessionQuality?) {
+        val previous = _value.value
         _value.value = quality
+        if (previous != quality) onChanged?.invoke(quality)
     }
 }
 

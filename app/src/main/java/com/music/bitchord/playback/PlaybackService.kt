@@ -1470,6 +1470,17 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
+        // A session rung that asks for more is a listener asking for a better
+        // copy of what is playing right now, which is exactly the manual
+        // upgrade path: re-resolve this item under the new ceiling instead of
+        // waiting for the next track. A rung that caps lower cannot un-download
+        // what is already playing, so it only governs what comes next.
+        com.music.bitchord.ui.player.SessionQualityChoice.onChanged = { rung ->
+            val asksForMore = rung == com.music.bitchord.ui.player.SessionQuality.LOSSLESS ||
+                rung == com.music.bitchord.ui.player.SessionQuality.HIGH
+            if (asksForMore) scope.launch(Dispatchers.Main) { upgradeQualityNow() }
+        }
+
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
         }

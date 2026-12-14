@@ -56,7 +56,20 @@ object AndroidStreamHooks {
                 "device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
             )
         }
-        StreamResolver.maxKbps = { AppSettings.effectiveAudioQuality.maxKbps }
+        // The session rung wins while it is set, and Auto (null) hands the
+        // stored per-connection ceiling back. Same numbers as the stored
+        // AudioQuality rungs, so a session pick cannot ask for more than a
+        // stored pick of the same name would.
+        StreamResolver.maxKbps = {
+            when (com.music.bitchord.ui.player.SessionQualityChoice.value.value) {
+                null -> AppSettings.effectiveAudioQuality.maxKbps
+                com.music.bitchord.ui.player.SessionQuality.AUTO -> AppSettings.effectiveAudioQuality.maxKbps
+                com.music.bitchord.ui.player.SessionQuality.LOW -> 64
+                com.music.bitchord.ui.player.SessionQuality.MEDIUM -> Int.MAX_VALUE
+                com.music.bitchord.ui.player.SessionQuality.HIGH -> Int.MAX_VALUE
+                com.music.bitchord.ui.player.SessionQuality.LOSSLESS -> Int.MAX_VALUE
+            }
+        }
         InnerTubeXResolver.debugLogging = BuildConfig.DEBUG
     }
 
