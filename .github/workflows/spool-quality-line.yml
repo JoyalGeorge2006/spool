@@ -446,10 +446,10 @@ jobs:
           until adb shell cmd package list packages >/dev/null 2>&1; do echo "waiting for the package service"; sleep 15; done
           sleep 30
           echo "=== install the first build (test1, the one that installs on his phone)"
-          adb install -r apk/target.apk || (sleep 30; adb install -r apk/target.apk) || echo "INSTALL 1 FAILED"
+          adb install --abi arm64-v8a -r apk/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk/target.apk) || echo "INSTALL 1 FAILED"
           adb logcat -c || true
           echo "=== install the second build over it, the update path he is on"
-          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 2 FAILED"
+          adb install --abi arm64-v8a -r apk2/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk2/target.apk) || echo "INSTALL 2 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install2.txt || true
           echo "=== installer lines for the update"
@@ -457,22 +457,18 @@ jobs:
           echo "=== then a fresh install of the second build"
           adb uninstall app.spool.music || true
           adb logcat -c || true
-          adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 3 FAILED"
+          adb install --abi arm64-v8a -r apk2/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk2/target.apk) || echo "INSTALL 3 FAILED"
           sleep 5
           adb logcat -d -v threadtime > /tmp/logcat-install3.txt || true
           echo "=== installer lines for the fresh install"
           grep -iE "PackageManager|PackageInstaller|installd|Failure|INSTALL_FAILED|INSTALL_PARSE" /tmp/logcat-install3.txt | tail -60 || true
-          echo "=== launch the second build"
-          adb logcat -c || true
-          adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
-          sleep 60
-          adb shell pidof app.spool.music || echo "process not running after launch"
+          echo "=== is it installed, and as which ABI"
+          adb shell pm path app.spool.music || echo "NOT INSTALLED"
+          adb shell dumpsys package app.spool.music | grep -E "versionCode|versionName|primaryCpuAbi|codePath|nativeLibrary" | head -12 || true
           adb logcat -b crash -d -v threadtime > /tmp/logcat-crash.txt || true
           adb logcat -d -v threadtime > /tmp/logcat-full.txt || true
           echo "=== AndroidRuntime"
-          grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -160 || true
-          echo "=== app lines"
-          grep -iE "spool|bitchord" /tmp/logcat-full.txt | tail -40 || true
+          grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -80 || true
     - name: Upload the captured logcat
       if: always()
       uses: actions/upload-artifact@v4
