@@ -214,6 +214,11 @@ jobs:
         python3 - <<'PY'
         import json, os, pathlib, re, subprocess
         CERT = 'a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee'
+        # The version this build is meant to carry, read from the one place it is
+        # declared. A literal here goes stale the moment the version moves, and
+        # then the build fails on a correct APK.
+        EXPECTED = int(re.search(r'bitchordVersionCode"\] = (\d+)',
+                                 pathlib.Path('build.gradle.kts').read_text()).group(1))
         def cmd(*a):
             return subprocess.check_output([str(x) for x in a], text=True, stderr=subprocess.STDOUT)
         tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
@@ -233,7 +238,7 @@ jobs:
             assert digests == [CERT], (apk.name, digests)
             badging = cmd(tools / 'aapt', 'dump', 'badging', apk)
             m = re.search(r"versionCode='(\d+)'", badging)
-            assert m and int(m.group(1)) == 74, (apk.name, m and m.group(1))
+            assert m and int(m.group(1)) == EXPECTED, (apk.name, m and m.group(1), EXPECTED)
             print(apk.name, 'certificate ok, versionCode', m.group(1), 'bytes', apk.stat().st_size)
             (out / apk.name).write_bytes(apk.read_bytes())
         PY
@@ -313,6 +318,11 @@ jobs:
         python3 - <<'PY'
         import json, os, pathlib, re, subprocess
         CERT = 'a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee'
+        # The version this build is meant to carry, read from the one place it is
+        # declared. A literal here goes stale the moment the version moves, and
+        # then the build fails on a correct APK.
+        EXPECTED = int(re.search(r'bitchordVersionCode"\] = (\d+)',
+                                 pathlib.Path('build.gradle.kts').read_text()).group(1))
         def cmd(*a):
             return subprocess.check_output([str(x) for x in a], text=True, stderr=subprocess.STDOUT)
         tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
@@ -332,7 +342,7 @@ jobs:
             assert digests == [CERT], (apk.name, digests)
             badging = cmd(tools / 'aapt', 'dump', 'badging', apk)
             m = re.search(r"versionCode='(\d+)'", badging)
-            assert m and int(m.group(1)) == 75, (apk.name, m and m.group(1))
+            assert m and int(m.group(1)) == EXPECTED, (apk.name, m and m.group(1), EXPECTED)
             print(apk.name, 'certificate ok, versionCode', m.group(1), 'bytes', apk.stat().st_size)
             (out / apk.name).write_bytes(apk.read_bytes())
         PY
