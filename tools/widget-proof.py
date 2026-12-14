@@ -53,7 +53,7 @@ def shot(name):
 
 def dump(name):
     """The launcher's view hierarchy, saved and returned as (text, bounds) nodes."""
-    adb("shell uiautomator dump /sdcard/ui.xml", quiet=True)
+    adb("shell uiautomator dump /sdcard/ui.xml")
     adb(f"pull /sdcard/ui.xml {OUT}/{name}.xml")
     path = f"{OUT}/{name}.xml"
     if not os.path.exists(path):
@@ -281,6 +281,11 @@ def main():
 
     if not wait_ready():
         return 1
+    # The default AOSP image boots at 320x640, which has no room for a 4x2
+    # widget. Ask for a phone-sized screen before anything is placed.
+    adb("shell wm size 1080x2400")
+    adb("shell wm density 420")
+    time.sleep(5)
     adb("root")
     time.sleep(5)
     adb("wait-for-device")
