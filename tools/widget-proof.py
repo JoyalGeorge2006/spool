@@ -53,7 +53,13 @@ def shot(name):
 
 def dump(name):
     """The launcher's view hierarchy, saved and returned as (text, bounds) nodes."""
-    adb("shell uiautomator dump /sdcard/ui.xml")
+    said = adb("shell uiautomator dump /sdcard/ui.xml")
+    if "dumped" not in said.lower():
+        print("  uiautomator said:", said.strip()[:300])
+        time.sleep(3)
+        said = adb("shell uiautomator dump /sdcard/ui.xml")
+        if "dumped" not in said.lower():
+            print("  uiautomator said again:", said.strip()[:300])
     adb(f"pull /sdcard/ui.xml {OUT}/{name}.xml")
     path = f"{OUT}/{name}.xml"
     if not os.path.exists(path):
@@ -140,6 +146,22 @@ def seed(playing, track=0):
     adb(f"shell chmod 660 {PREFS}")
     adb(f"shell restorecon -R /data/data/{PKG}/shared_prefs")
     print(f"  seeded track {track} ({TRACKS[track][1]}), playing = {playing}")
+
+
+def wait_for_launcher(limit=12):
+    """The emulator boots to a blank or locked screen; nothing is placed until
+    the launcher itself is the focused window."""
+    for i in range(limit):
+        focus = adb("shell dumpsys window | grep -E 'mCurrentFocus' | head -1")
+        print(f"  focus {i}: {focus.strip()[:120]}")
+        if "launcher" in focus.lower():
+            return True
+        adb("shell input keyevent KEYCODE_WAKEUP")
+        adb("shell wm dismiss-keyguard")
+        adb("shell input keyevent KEYCODE_HOME")
+        time.sleep(5)
+    print("  THE LAUNCHER NEVER CAME UP")
+    return False
 
 
 def wait_ready(limit=40):
@@ -286,6 +308,13 @@ def main():
     adb("shell wm size 1080x2400")
     adb("shell wm density 420")
     time.sleep(5)
+    adb("shell input keyevent KEYCODE_WAKEUP")
+    adb("shell wm dismiss-keyguard")
+    adb("shell input keyevent KEYCODE_HOME")
+    time.sleep(5)
+    if not wait_for_launcher():
+        print("LAUNCHER NEVER CAME UP")
+        return 1
     adb("root")
     time.sleep(5)
     adb("wait-for-device")
