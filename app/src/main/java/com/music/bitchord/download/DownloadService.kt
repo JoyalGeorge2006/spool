@@ -135,7 +135,10 @@ class DownloadService : Service() {
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
             job.join()
-            Downloads.onIdle(song.videoId)
+            // With the job it was given: a report from a worker this service has
+            // already been told to give up on must not release a claim the
+            // restarted queue has made on the same track.
+            Downloads.onIdle(song.videoId, job)
         }
     }
 

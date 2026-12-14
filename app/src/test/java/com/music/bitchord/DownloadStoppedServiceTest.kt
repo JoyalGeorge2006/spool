@@ -8,6 +8,7 @@ import com.music.bitchord.download.DownloadProgress
 import com.music.bitchord.download.DownloadSession
 import com.music.bitchord.download.DownloadState
 import com.music.bitchord.download.Downloads
+import kotlinx.coroutines.Job
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,10 +115,34 @@ class DownloadStoppedServiceTest {
         // The old worker's own report, arriving after the queue has already been
         // given up on. Its claim is gone, so there is nothing for it to release
         // and nothing on screen for it to overwrite.
-        Downloads.onIdle("svc-a")
+        Downloads.onIdle("svc-a", Job())
 
         assertEquals(settled, DownloadSession.state.value.items.single().progress)
         assertEquals(DownloadState.Failed(Downloads.STOPPED_REFUSAL), Downloads.active.value["svc-a"])
+        assertFalse(Downloads.busy())
+    }
+
+    @Test
+    fun `an old worker's report cannot release the claim a restart has already made`() {
+        val oldJob = Job()
+        Downloads.enqueue(context, song("svc-a"))
+        Downloads.takeNext()
+        Downloads.onStopped()
+
+        // The listener taps Retry and the restarted service claims the same
+        // track before the old worker gets a word in.
+        Downloads.enqueue(context, song("svc-a"))
+        Downloads.takeNext()
+        assertTrue(Downloads.busy())
+
+        Downloads.onIdle("svc-a", oldJob)
+
+        assertTrue("the fresh claim is still held", Downloads.busy())
+        // And it is still a working claim, not a stuck one: the new worker can
+        // attach to it and give it back.
+        val freshJob = Job()
+        Downloads.onRunning("svc-a", freshJob)
+        Downloads.onIdle("svc-a", freshJob)
         assertFalse(Downloads.busy())
     }
 
@@ -129,7 +154,7 @@ class DownloadStoppedServiceTest {
         // As a completed download leaves it: done in the manager, out of the
         // queue, its file recorded under its own id.
         DownloadSession.done("svc-a")
-        Downloads.onIdle("svc-a")
+        Downloads.onIdle("svc-a", Job())
 
         Downloads.onStopped()
 

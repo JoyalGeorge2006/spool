@@ -345,6 +345,10 @@ object Downloads {
             if (from != null) enqueuedFrom[song.videoId] = from
         }
         val slots = Semaphore(BATCH_WORKERS)
+        // The job each claimed track got, so the batch can give back its claim
+        // with the job that held it — see [onIdle]. Absent for a track the
+        // connection refused before it ever started.
+        val claimedJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
         try {
             coroutineScope {
                 claimed.forEach { song ->
@@ -357,6 +361,7 @@ object Downloads {
                             }
                             if (!AppSettings.downloadsAllowedNow) return@withPermit
                             val job = launch { run(context, song) }
+                            claimedJobs[id] = job
                             onRunning(id, job)
                             job.join()
                             val calledOff = synchronized(lock) { id !in running }
@@ -368,7 +373,7 @@ object Downloads {
         } finally {
             claimed.forEach { song ->
                 val id = song.videoId
-                onIdle(id)
+                onIdle(id, claimedJobs[id])
                 // A failure stays up to be read; a track this batch never got
                 // to the end of has nothing to report.
                 val state = _active.value[id]
@@ -1018,9 +1023,25 @@ object Downloads {
         if (cancelled) job.cancel()
     }
 
-    /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
+    /**
+     * [videoId] is finished, one way or another, and no longer holds a worker.
+     *
+     * [job] is the claim the caller is giving back, and it is checked before
+     * anything is released. A worker the service has already been told to give
+     * up on can report after the queue has restarted and the same track has been
+     * asked for again — the listener tapping Retry — and its report must not
+     * release the claim the new worker is now holding. Without the check that
+     * row is treated as called off, the new job is cancelled on arrival and the
+     * track is left with no claim at all, which reads as a download that does
+     * nothing.
+     *
+     * Null means "whatever claim this id holds": the batch path claims a track
+     * before it has a job to claim it with, and has to be able to give back the
+     * ones it never started.
+     */
+    internal fun onIdle(videoId: String, job: Job? = null) {
         synchronized(lock) {
+            if (job != null && running[videoId] !== job) return
             running.remove(videoId)
             serviceClaimed.remove(videoId)
         }
