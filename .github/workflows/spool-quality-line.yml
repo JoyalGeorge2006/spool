@@ -198,8 +198,11 @@ jobs:
         def cmd(*a):
             return subprocess.check_output([str(x) for x in a], text=True, stderr=subprocess.STDOUT)
         tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
-        metas = [p for p in pathlib.Path('app/build').rglob('output-metadata.json')
-                 if json.loads(p.read_text()).get('variantName') == 'prodRelease']
+        def is_apk_output(path):
+            meta = json.loads(path.read_text())
+            return meta.get('variantName') == 'prodRelease' \
+                and meta.get('artifactType', {}).get('type') == 'APK'
+        metas = [p for p in pathlib.Path('app/build').rglob('output-metadata.json') if is_apk_output(p)]
         assert len(metas) == 1, metas
         apks = sorted(metas[0].parent.glob('*.apk'))
         assert apks, 'no release APKs built'
