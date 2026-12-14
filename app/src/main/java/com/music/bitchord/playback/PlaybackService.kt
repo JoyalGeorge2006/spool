@@ -6166,6 +6166,25 @@ class PlaybackService : MediaLibraryService() {
             if (preferredPrefetchRequest != null) cancelPrefetch()
             return
         }
+        // Read-ahead waits for the track in front to be fed.
+        //
+        // The queue's read-ahead is the app's largest bandwidth consumer, and
+        // on a slow link it used to run while the playing track was still
+        // waiting for its own bytes: the fetch meant to prevent the gap between
+        // songs was competing for the bandwidth that keeps the current one
+        // fed. It now waits until the player holds [HEALTHY_BUFFER_MS] of audio
+        // ahead, or until the playing track is complete on disk and there is
+        // nothing left to compete with. The tick in [watchDirectWindow] asks
+        // again, so a held read-ahead starts as soon as the buffer fills.
+        val durationNow = player.duration
+        val bufferedAheadMs = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)
+        val currentComplete = durationNow != C.TIME_UNSET && durationNow > 0L &&
+            player.totalBufferedDuration >= durationNow - player.currentPosition
+        if (!currentComplete && bufferedAheadMs < HEALTHY_BUFFER_MS) {
+            prefetchWaitingForBuffer = true
+            return
+        }
+        prefetchWaitingForBuffer = false
         val nextIndex = player.nextMediaItemIndex
         val upcomingSongs = if (nextIndex != C.INDEX_UNSET) {
             val end = (nextIndex + AudioCache.QUEUE_DEPTH - 1).coerceAtMost(player.mediaItemCount - 1)
@@ -6279,6 +6298,12 @@ class PlaybackService : MediaLibraryService() {
     /** When the listener last seeked, so [driveDirectWindow] can tell a scrub from playback. */
     private var lastSeekAt = 0L
 
+    /**
+     * Set while the queue's read-ahead is held back because the track in front
+     * is not fed yet. [watchDirectWindow]'s tick picks it up once it is.
+     */
+    private var prefetchWaitingForBuffer = false
+
     /** Ticks [driveDirectWindow] for as long as the service runs. */
     private fun watchDirectWindow() {
         scope.launch {
@@ -6286,6 +6311,9 @@ class PlaybackService : MediaLibraryService() {
                 // One failed tick must not end the loop: nothing restarts it.
                 try {
                     driveDirectWindow()
+                    // Read-ahead held back for want of buffer gets its chance
+                    // here, on the same tick, rather than on the next track.
+                    if (prefetchWaitingForBuffer) player?.let { prefetchAround(it) }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -9310,8 +9338,21 @@ class PlaybackService : MediaLibraryService() {
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
 
-        /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
-        const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
+        /**
+         * How much audio ahead of the playhead counts as "the current track is
+         * fed", which is what lets the queue's read-ahead start. Twenty seconds
+         * is several times the resume threshold, so a link that is merely slow
+         * still reads ahead once it has caught up, while one that is
+         * struggling keeps its bandwidth for the track being heard.
+         */
+        const val HEALTHY_BUFFER_MS = 20_000L
+
+        /**
+         * ~3.5 minutes at 160kbps, down from 8MB's seven. Eight megabytes was
+         * a whole track and the start of the next one held in memory, pulled
+         * ahead over the same link the playing track was still waiting on.
+         */
+        const val FAR_BUFFER_BYTES = 4 * 1024 * 1024
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling
