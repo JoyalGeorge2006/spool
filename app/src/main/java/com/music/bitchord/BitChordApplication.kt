@@ -143,21 +143,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         AppSettings.init(this, authStore)
         com.music.bitchord.ui.SpoolMotionPolicy.install(this)
-        // Restores the addon token, so the first search after a process restart
-        // doesn't have to attest the device again.
-        com.music.bitchord.data.sources.addon.AddonAuth.init(this)
-        // Before anything resolves a track: an addon with `checkValidLossless`
-        // is gated on this, and the gate reads "no" until it has looked.
-        com.music.bitchord.playback.audio.LosslessOutput.init(this)
         // Restores a party this device is still a member of, so a process death
         // mid-session is something the rest of the party never sees. The socket
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
-        SearchHistory.init(this)
         LastPlayed.init(this)
-        BoundedContextPersistence.init(this)
-        com.music.bitchord.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
@@ -165,22 +156,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // What's already saved to Downloads, so the song menu can say so
         // without a media-store query per row.
         Downloads.init(this)
-        // After both of the things a check reads: the setting and the record.
-        PlaylistSync.init(this)
-        // The device's own listening record. Opened here rather than in
-        // PlaybackService because the Replay page reads it from the UI side and
-        // both live in this process — one owner, one directory.
-        ListeningStats.init(this)
-        // After AppSettings, whose switch decides whether half of it runs.
-        ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)
-        // The offscreen WebView that mints a Spotify access token from the
-        // listener's own session cookie needs a Context, and nothing in the
-        // suspend call chain that reaches it (a track's canvas lookup) has
-        // one to hand — see SpotifyToken's doc for why.
-        SpotifyToken.init(this)
         // A sideloaded update is just a new APK over the old one, so app data —
         // including whatever the old build left in the image cache — survives
         // it untouched. Wipe that on the first launch of a higher versionCode so
@@ -197,8 +175,27 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 loader.diskCache?.clear()
             }
         }
-        // Initialize LastFM with saved settings if available
-        initLastfm()
+        // Everything below that the first frame does not read is opened on a
+        // lane nobody waits for. These were all on the main thread, and the
+        // join at the end of onCreate made the first frame pay for them
+        // whether or not the listener ever opened the screen that needed them.
+        // Each one is opened by a later action: a search (the addon token), a
+        // play (the lossless gate), the Replay page (listening stats), the
+        // artist row (facts), the sync job (playlists), a canvas lookup
+        // (Spotify). Started after AppSettings and Downloads, which two of
+        // them read.
+        thread(name = "startup-later") {
+            com.music.bitchord.data.sources.addon.AddonAuth.init(this)
+            com.music.bitchord.playback.audio.LosslessOutput.init(this)
+            SearchHistory.init(this)
+            BoundedContextPersistence.init(this)
+            com.music.bitchord.playback.PartyPersonalQueueStash.init(this)
+            PlaylistSync.init(this)
+            ListeningStats.init(this)
+            ArtistFacts.init(this)
+            SpotifyToken.init(this)
+            initLastfm()
+        }
         backgroundInit.join()
     }
 
