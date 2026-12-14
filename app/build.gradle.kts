@@ -237,8 +237,12 @@ android {
              * code, which is where the time goes. Checked on a device through the
              * `benchmark` build type below before it ships.
              */
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // A switch, because one install of an unminified build is what
+            // tells us whether R8 is what broke the app: -Pbitchord.noMinify=true.
+            // Shrinking needs minifying, so both move together.
+            val noMinify = (project.findProperty("bitchord.noMinify") as String?)?.toBoolean() == true
+            isMinifyEnabled = !noMinify
+            isShrinkResources = !noMinify
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
