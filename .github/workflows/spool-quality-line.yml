@@ -12,6 +12,14 @@ on:
         description: 'Build the release variant minified (true) or unminified (false)'
         required: false
         default: 'true'
+      capture_crash:
+        description: 'Boot an emulator, install a release APK from run_id and keep the crash log'
+        required: false
+        default: 'false'
+      run_id:
+        description: 'Build run whose release artifact the crash capture installs'
+        required: false
+        default: '49233803201'
   push:
     branches: [quality-line]
 
@@ -333,3 +341,64 @@ jobs:
     - name: Clean up signing material even on failure
       if: always()
       run: rm -f spool-debug.keystore keystore.properties
+
+  # Turns "the app will not open" into a stack trace, on a runner rather than on
+  # his phone. Boots an Android 34 x86_64 emulator, installs the prod release APK
+  # from a named build run, launches it, and keeps the whole logcat with the
+  # AndroidRuntime section printed into this log. Diagnostic only.
+  crash-capture:
+    if: github.event_name == 'workflow_dispatch' && inputs.capture_crash == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Fetch the APK to test from the build run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ inputs.run_id }}
+      run: |
+        set -euo pipefail
+        mkdir -p apk
+        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+          --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
+        echo "artifact id: $AID"
+        test -n "$AID"
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
+        cd apk && unzip -o -q artifact.zip && ls -l
+        test -f app-prod-x86_64-release.apk
+    - name: Boot the emulator, install, launch and keep the crash
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        target: default
+        arch: x86_64
+        disable-animations: true
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        script: |
+          set -x
+          adb install -r apk/app-prod-x86_64-release.apk || echo "INSTALL FAILED"
+          adb shell pm list packages | grep spool || echo "package not installed"
+          adb logcat -c || true
+          adb shell monkey -p app.spool.music -c android.intent.category.LAUNCHER 1 || echo "LAUNCH FAILED"
+          sleep 25
+          adb shell pidof app.spool.music || echo "process not running after launch"
+          adb logcat -d -v threadtime > /tmp/logcat-full.txt || true
+          echo "=== AndroidRuntime"
+          grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -140 || true
+          echo "=== app tagged lines"
+          grep -iE "spool|bitchord" /tmp/logcat-full.txt | tail -100 || true
+          echo "=== FATAL and exception lines"
+          grep -iE "FATAL|beginning of crash|ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Exception" /tmp/logcat-full.txt | head -80 || true
+    - name: Upload the captured logcat
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spool-crash-logcat-${{ github.run_id }}
+        path: /tmp/logcat-full.txt
+        if-no-files-found: warn
+        retention-days: 14
