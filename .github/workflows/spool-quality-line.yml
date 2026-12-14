@@ -432,18 +432,20 @@ jobs:
           grep -A 60 "AndroidRuntime" /tmp/logcat-full.txt | head -160 || true
           echo "=== FATAL and exception lines"
           grep -iE "FATAL|beginning of crash|ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Exception|UnsatisfiedLink" /tmp/logcat-full.txt | head -100 || true
-          if [ -f apk2/app-prod-x86_64-release.apk ]; then
-            echo "=== the fixed build, same test"
-            adb uninstall app.spool.music || true
-            adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 2 FAILED"
-            adb logcat -c || true
-            adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH 2 FAILED"
-            sleep 40
-            adb shell pidof app.spool.music || echo "process not running after the second launch"
-            adb logcat -d -v threadtime > /tmp/logcat-fixed.txt || true
-            echo "=== fixed build: AndroidRuntime"
-            grep -A 60 "AndroidRuntime" /tmp/logcat-fixed.txt | head -160 || true
-          fi
+          echo "=== the fixed build, same test"
+          test -f apk2/app-prod-x86_64-release.apk || echo "NO SECOND APK, skipping the fixed-build test"
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb uninstall app.spool.music; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb install -r apk2/app-prod-x86_64-release.apk || echo "INSTALL 2 FAILED"; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb logcat -c; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH 2 FAILED"; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then sleep 40; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb shell pidof app.spool.music || echo "process not running after the second launch"; fi
+          if [ -f apk2/app-prod-x86_64-release.apk ]; then adb logcat -d -v threadtime > /tmp/logcat-fixed.txt; fi
+          echo "=== fixed build: AndroidRuntime"
+          grep -A 60 "AndroidRuntime" /tmp/logcat-fixed.txt | head -160 || true
+          echo "=== fixed build: pid and process list"
+          adb shell pidof app.spool.music || true
+          adb logcat -d -v threadtime | grep -iE "spool|bitchord" | tail -40 || true
     - name: Upload the captured logcat
       if: always()
       uses: actions/upload-artifact@v4
