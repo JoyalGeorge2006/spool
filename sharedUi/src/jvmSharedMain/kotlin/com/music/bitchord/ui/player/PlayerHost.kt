@@ -74,6 +74,13 @@ interface PlayerHost {
     val liveQuality: StateFlow<LiveQuality> get() = NoLiveQuality
 
     /**
+     * The track the player could not play, if there is one. Defaulted to the
+     * process-wide holder, so a host says nothing and the line behaves as it
+     * did before.
+     */
+    val unavailable: StateFlow<UnavailableTrackUi> get() = PlaybackUnavailable.state
+
+    /**
      * Sets the ceiling for this session only. Null clears it, which is what the
      * list's Auto entry does: follow the stored per-connection ceiling again.
      *

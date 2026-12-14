@@ -180,7 +180,13 @@ internal fun PlaybackOriginCaption(
     // What is actually playing, when the host can say. Empty leaves the line
     // exactly as it was: no chevron, no spinner, just the origin.
     val live by PlayerPlatform.host.liveQuality.collectAsStateWithLifecycle()
-    val inkColor = if (live.unavailable) {
+    // A track the player could not play at all takes the line over: the same
+    // 12.5sp line, in the same place, saying so, with Retry as part of it.
+    // Nothing is added to the screen, which is the shape he approved.
+    val unavailable by PlayerPlatform.host.unavailable.collectAsStateWithLifecycle()
+    val inkColor = if (unavailable.active) {
+        MaterialTheme.colorScheme.error
+    } else if (live.unavailable) {
         MaterialTheme.colorScheme.error
     } else if (ink) {
         chromeWhite(0.6f)
@@ -188,6 +194,7 @@ internal fun PlaybackOriginCaption(
         chromeWhite(if (chrome) CHROME_FULL_ALPHA else 1f)
     }
     val line = when {
+        unavailable.active -> "Can't play this track"
         live.unavailable -> "Not available"
         live.upgradingTo != null -> "Upgrading to ${live.upgradingTo}"
         live.label.isNotEmpty() -> "$text · ${live.label}"
@@ -198,7 +205,7 @@ internal fun PlaybackOriginCaption(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .additiveChrome(chrome)
-            .clickable(onClick = onClick)
+            .clickable(onClick = { if (unavailable.active) PlaybackUnavailable.requestRetry() else onClick() })
             .padding(contentPadding),
     ) {
         Text(
@@ -222,7 +229,24 @@ internal fun PlaybackOriginCaption(
         // The chevron says the line is a control; while an upgrade runs the
         // same slot carries a spinner instead, so the row never grows a second
         // piece of chrome to say what it is doing.
-        if (live.upgradingTo != null) {
+        if (unavailable.active) {
+            // Retry is a word on the line, not a control beside it.
+            Spacer(Modifier.width(4.dp))
+            if (unavailable.retrying) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(9.dp),
+                    strokeWidth = 1.dp,
+                    color = chromeWhite(0.6f),
+                )
+            } else {
+                Text(
+                    text = "\u00b7 Retry",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.5.sp),
+                    color = if (ink) chromeWhite(0.6f) else chromeWhite(if (chrome) CHROME_FULL_ALPHA else 1f),
+                    maxLines = 1,
+                )
+            }
+        } else if (live.upgradingTo != null) {
             Spacer(Modifier.width(4.dp))
             CircularProgressIndicator(
                 modifier = Modifier.size(9.dp),

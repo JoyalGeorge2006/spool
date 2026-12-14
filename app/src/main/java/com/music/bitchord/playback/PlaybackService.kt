@@ -186,6 +186,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import java.util.Locale
 import java.util.UUID
+import com.music.bitchord.ui.player.PlaybackUnavailable
 
 
 /** Session command used by both the player UI and the media notification. */
@@ -1056,6 +1057,7 @@ class PlaybackService : MediaLibraryService() {
                 // say the queue is not simply unplayable end to end.
                 audibleMediaId = exoPlayer.currentMediaItem?.mediaId
                 consecutiveErrorSkips = 0
+                PlaybackUnavailable.clear()
             }
             if (isPlaying) registerCurrentPlay()
             // Nothing to read ahead for while paused, and a pause is often
@@ -1469,6 +1471,25 @@ class PlaybackService : MediaLibraryService() {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
         }
 
+        // The retry the player's own line offers: same track, from the start,
+        // with its attempt budget cleared so the resolver is asked again
+        // instead of instantly failing on a spent count.
+        scope.launch {
+            var seen = PlaybackUnavailable.retries.value
+            PlaybackUnavailable.retries.collect { ticks ->
+                if (ticks == seen) return@collect
+                seen = ticks
+                withContext(Dispatchers.Main) {
+                    val exoPlayer = player ?: return@withContext
+                    val item = exoPlayer.currentMediaItem ?: return@withContext
+                    recoveries.remove(item.mediaId)
+                    PlaybackUnavailable.clear()
+                    retryingMediaId = item.mediaId
+                    exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, 0L)
+                    exoPlayer.prepare()
+                }
+            }
+        }
         // First, because everything below assumes it is standing up fresh and
         // one of the two ways this service starts does not give it that.
         //
@@ -3483,6 +3504,7 @@ class PlaybackService : MediaLibraryService() {
             // advance would leave every track looking like it never started.
             audibleMediaId = mediaItem?.mediaId
             consecutiveErrorSkips = 0
+            PlaybackUnavailable.clear()
         }
         // And the same instant on the wall clock, which is the one
         // logcat stamps its lines with — see [TrackLog].
@@ -3895,7 +3917,17 @@ class PlaybackService : MediaLibraryService() {
                 // is what the report describes and what "it was stuck on my
                 // phone too" means. Moving on is the only honest answer.
                 skipReason(verdict, error, neverStarted, attempts)?.let { reason ->
+                    // The line says so before the queue moves: if the skip
+                    // succeeds this is cleared by the next track becoming
+                    // current, and if it cannot skip it is the only thing on
+                    // screen that explains a player sitting at 0:00.
+                    PlaybackUnavailable.mark(item.toSong().title)
                     withContext(Dispatchers.Main) { skipPastUnplayable(mediaId, reason) }
+                } ?: run {
+                    // Nothing after it in the queue, or the queue itself is
+                    // failing: the player stays where it is, so this is the one
+                    // state the listener has to be able to see and act on.
+                    PlaybackUnavailable.mark(item.toSong().title)
                 }
                 return@launch
             }
