@@ -963,13 +963,21 @@ object AppSettings {
      */
     val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
 
+    /**
+     * The ceiling the listener picked from the player's own quality list, for
+     * this session only. Null means Auto: follow the stored per-connection
+     * choice. Never persisted, and it outranks [streamCeilingOverride] while it
+     * is set, because the listener just said what they want.
+     */
+    val sessionCeiling = MutableStateFlow<AudioQuality?>(null)
+
     /** The ceiling that applies to a stream started right now. */
     val effectiveAudioQuality: AudioQuality
         get() = ceilingFor(
             wifi = audioQualityWifi.value,
             cellular = audioQualityCellular.value,
             metered = meteredConnection.value,
-            override = streamCeilingOverride.value,
+            override = sessionCeiling.value ?: streamCeilingOverride.value,
         )
 
     /**

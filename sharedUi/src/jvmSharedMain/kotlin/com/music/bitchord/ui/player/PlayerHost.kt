@@ -18,6 +18,7 @@ import com.music.bitchord.data.settings.TransitionWindow
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Everything the player takes from the application it is drawn in.
@@ -88,7 +89,19 @@ interface PlayerHost {
      * mobile-data choices from a tap would be the same mistake as a silent
      * downgrade.
      */
-    fun setSessionQuality(quality: SessionQuality?) {}
+    val sessionQuality: StateFlow<SessionQuality?> get() = SessionQualityChoice.value
+
+    /**
+     * Sets the ceiling for this session only. Null clears it, which is what the
+     * list's Auto entry does: follow the stored per-connection ceiling again.
+     *
+     * Never the stored setting. A player that rewrote the listener's Wi-Fi and
+     * mobile-data choices from a tap would be the same mistake as a silent
+     * downgrade.
+     */
+    fun setSessionQuality(quality: SessionQuality?) {
+        SessionQualityChoice.set(quality)
+    }
 
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
@@ -215,6 +228,22 @@ data class LiveQuality(
 )
 
 private val NoLiveQuality = MutableStateFlow(LiveQuality())
+
+/**
+ * The session's own ceiling, for as long as the player is open.
+ *
+ * Not a setting: it is never written to the listener's Wi-Fi or mobile-data
+ * choice, and Auto clears it so the stored choice applies again. Process-wide
+ * rather than per-host because the sheet and the host are the same player.
+ */
+object SessionQualityChoice {
+    private val _value = MutableStateFlow<SessionQuality?>(null)
+    val value: StateFlow<SessionQuality?> = _value.asStateFlow()
+
+    fun set(quality: SessionQuality?) {
+        _value.value = quality
+    }
+}
 
 /** Where the installed [PlayerHost] lives. */
 object PlayerPlatform {

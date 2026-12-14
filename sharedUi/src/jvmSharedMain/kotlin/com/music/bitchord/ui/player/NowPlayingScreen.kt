@@ -790,6 +790,8 @@ fun NowPlayingScreen(
     var showAudioPipeline by remember { mutableStateOf(false) }
     var showCast by remember { mutableStateOf(false) }
     var showAudioOutput by remember { mutableStateOf(false) }
+    // The quality line's own list, raised by tapping the meta line.
+    var showQualityLine by remember { mutableStateOf(false) }
     var showLyricsProviders by remember { mutableStateOf(false) }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
@@ -1467,6 +1469,14 @@ fun NowPlayingScreen(
     // whichever layout is on screen, by [FrostedPlayerFrame] — they are
     // overlays over the player, not part of any shape of it.
     val playerOverlays: @Composable () -> Unit = {
+        if (showQualityLine) {
+            QualityLineSheet(
+                hazeState = playerHaze,
+                originText = playbackOriginText(song, playedBy),
+                onOpenOrigin = openPlaybackOrigin,
+                onDismiss = { showQualityLine = false },
+            )
+        }
         if (showAudioOutput) {
             AudioOutputSheet(
                 hazeState = playerHaze,
@@ -2125,7 +2135,10 @@ fun NowPlayingScreen(
                             WhileShown({ !collapseAlmostDone }) {
                                 PlaybackOriginCaption(
                                     text = playbackOriginText(song, playedBy),
-                                    onClick = openPlaybackOrigin,
+                                    // The line is the control: it opens the
+                                    // quality list, whose first row keeps the
+                                    // old destination one tap away.
+                                    onClick = { showQualityLine = true },
                                     textAlign = TextAlign.Center,
                                     contentPadding = PaddingValues(
                                         start = if (flatPlayer) 0.dp else PLAYER_GUTTER,

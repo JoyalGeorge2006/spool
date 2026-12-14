@@ -984,7 +984,8 @@ private fun BitChordApp(
         wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
         cellular = AppSettings.audioQualityCellular.collectAsStateWithLifecycle().value,
         metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
-        override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
+        override = AppSettings.sessionCeiling.collectAsStateWithLifecycle().value
+            ?: AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val homeSignInBannerDismissed by AppSettings.homeSignInBannerDismissed.collectAsStateWithLifecycle()

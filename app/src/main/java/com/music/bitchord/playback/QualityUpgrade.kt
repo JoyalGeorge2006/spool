@@ -123,12 +123,24 @@ object QualityUpgrade {
      */
     private val auditioning = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
+    /**
+     * The media id being auditioned right now, for the player's own line.
+     *
+     * A flow rather than the set above because the line has to say "upgrading"
+     * while it happens and stop saying it when the audition ends, and the set is
+     * written from the playback thread while the line is drawn on the main one.
+     */
+    private val _upgrading = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val upgrading: kotlinx.coroutines.flow.StateFlow<String?> = _upgrading
+
     fun beginAudition(mediaId: String) {
         auditioning += mediaId
+        _upgrading.value = mediaId
     }
 
     fun endAudition(mediaId: String) {
         auditioning -= mediaId
+        if (_upgrading.value == mediaId) _upgrading.value = null
     }
 
     /** Whether the fetch about to happen for [videoId] is an audition, not playback. */

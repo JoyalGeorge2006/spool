@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.NerdStats
+import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.playback.QualityUpgrade
 import com.music.bitchord.wear.WearBridge
 import android.content.Context
 import android.database.ContentObserver
@@ -176,6 +179,41 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         // watch picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         WearBridge.selectWatchOutput()
+    }
+
+    /**
+     * What the player's meta line says about the audio in flight: the bitrate
+     * that actually arrived, and whether a better copy is being tried.
+     *
+     * Read off [NerdStats.current], which is published by the decoder path
+     * rather than guessed from the setting, so the line describes what is
+     * playing and not what was asked for.
+     */
+    override val liveQuality: StateFlow<LiveQuality> by lazy {
+        combine(NerdStats.current, QualityUpgrade.upgrading) { snapshot, upgradingTo ->
+            val kbps = snapshot?.bitrateKbps?.takeIf { it > 0 }
+            LiveQuality(
+                label = kbps?.let { "$it kbps" }.orEmpty(),
+                upgradingTo = upgradingTo?.let { "a better copy" },
+            )
+        }.stateIn(scope, SharingStarted.Eagerly, LiveQuality())
+    }
+
+    /**
+     * A ceiling for this session only: the choice is held in the shared holder
+     * the sheet ticks, and mirrored into [AppSettings.sessionCeiling], which is
+     * what the resolver reads. The stored Wi-Fi and mobile-data choices are
+     * never touched.
+     */
+    override fun setSessionQuality(quality: SessionQuality?) {
+        super.setSessionQuality(quality)
+        AppSettings.sessionCeiling.value = when (quality) {
+            null, SessionQuality.AUTO -> null
+            SessionQuality.LOW -> AudioQuality.LOW
+            SessionQuality.MEDIUM -> AudioQuality.MEDIUM
+            SessionQuality.HIGH -> AudioQuality.HIGH
+            SessionQuality.LOSSLESS -> AudioQuality.LOSSLESS
+        }
     }
 
     override val outputFormat: StateFlow<OutputFormatUi> by lazy {
