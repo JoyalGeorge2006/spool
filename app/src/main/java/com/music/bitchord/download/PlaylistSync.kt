@@ -101,11 +101,21 @@ object PlaylistSync {
                     wasOn = on
                 }
         }
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                if (AppSettings.syncDownloadedPlaylists.value && catchUpDue(app)) checkNow(app)
-            }
-        })
+        // On the main thread, always: LifecycleRegistry refuses addObserver from
+        // any other thread ("Method addObserver must be called on the main
+        // thread"), and init is now opened from the startup lane rather than
+        // from onCreate on the main thread. Posting costs nothing — the observer
+        // only has to be in place before the process next comes to the
+        // foreground, which is later than this.
+        ContextCompat.getMainExecutor(app).execute {
+            runCatching {
+                ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                    override fun onStart(owner: LifecycleOwner) {
+                        if (AppSettings.syncDownloadedPlaylists.value && catchUpDue(app)) checkNow(app)
+                    }
+                })
+            }.onFailure { Log.w(TAG, "playlist sync could not watch the process lifecycle", it) }
+        }
     }
 
     /**

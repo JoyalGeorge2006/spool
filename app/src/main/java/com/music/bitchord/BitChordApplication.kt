@@ -184,19 +184,38 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // artist row (facts), the sync job (playlists), a canvas lookup
         // (Spotify). Started after AppSettings and Downloads, which two of
         // them read.
-        thread(name = "startup-later") {
-            com.music.bitchord.data.sources.addon.AddonAuth.init(this)
-            com.music.bitchord.playback.audio.LosslessOutput.init(this)
-            SearchHistory.init(this)
-            BoundedContextPersistence.init(this)
-            com.music.bitchord.playback.PartyPersonalQueueStash.init(this)
-            PlaylistSync.init(this)
-            ListeningStats.init(this)
-            ArtistFacts.init(this)
-            SpotifyToken.init(this)
-            initLastfm()
-        }
+        // One failure in here must not take the process down: an uncaught
+        // exception on any thread ends the app, and none of these is worth
+        // that. It is logged instead, and the store simply stays shut until
+        // the screen that needs it asks again.
         backgroundInit.join()
+        thread(name = "startup-later") {
+            // One failure in here must not take the process down, and must not
+            // skip the rest either: an uncaught exception on any thread ends the
+            // app, and each of these is opened separately so a broken one leaves
+            // the other nine working.
+            fun lane(what: String, block: () -> Unit) {
+                runCatching(block).onFailure {
+                    com.music.bitchord.data.TrackLog.w("BitChord", "startup: $what did not open", it)
+                }
+            }
+            lane("the addon session") { com.music.bitchord.data.sources.addon.AddonAuth.init(this) }
+            lane("the lossless output gate") { com.music.bitchord.playback.audio.LosslessOutput.init(this) }
+            lane("search history") { SearchHistory.init(this) }
+            lane("the bounded context store") { BoundedContextPersistence.init(this) }
+            lane("the party queue stash") { com.music.bitchord.playback.PartyPersonalQueueStash.init(this) }
+            lane("playlist sync") { PlaylistSync.init(this) }
+            lane("listening stats") { ListeningStats.init(this) }
+            lane("artist facts") { ArtistFacts.init(this) }
+            lane("the Spotify token") { SpotifyToken.init(this) }
+            lane("Last.fm") { initLastfm() }
+        }
+        // Joined first, then the later lane: SourceRegistry and the InnerTubeX
+        // hooks create the keystore master key, and a second thread opening an
+        // encrypted store while that is being created is the race the comment
+        // above warns about. Starting after the join costs nothing the first
+        // frame can feel, because the main thread was waiting for these two
+        // either way.
     }
 
     /**
