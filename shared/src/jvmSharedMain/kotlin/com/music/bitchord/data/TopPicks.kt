@@ -20,6 +20,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 import com.music.bitchord.data.model.normalizedArtistName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,6 +48,12 @@ import kotlin.random.Random
  * placeholder. Queues are fetched only on tap.
  */
 object TopPicks {
+
+    /** How long a prepared station's covers are reused before asking again. */
+    private val PREPARED_COVERS_TTL = 10.minutes
+
+    /** Two stations are prepared at a time; the map only ever needs a few entries. */
+    private const val MAX_PREPARED_COVERS = 8
 
     private const val TAG = "BitChord"
 
@@ -396,14 +404,44 @@ object TopPicks {
         return grid
     }
 
+    /**
+     * Station artwork prepared recently, keyed by the station.
+     *
+     * A rebuild of the feed makes fresh cards with no covers, so every refresh
+     * asked YouTube for the same stations' queues again just to take four
+     * thumbnails out of them. The covers are decorative and the station behind
+     * them has not changed, so an answer is reused for [PREPARED_COVERS_TTL].
+     * Written only after the fan-out below has finished, so the map is never
+     * touched from two coroutines at once.
+     */
+    private val preparedCovers = mutableMapOf<String, Pair<TimeSource.Monotonic.ValueTimeMark, TopPick>>()
+
+    private fun stationKey(pick: TopPick): String =
+        "${pick.kind.name}:${pick.watch?.playlistId ?: pick.title}"
+
     /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
     suspend fun prepareStations(picks: List<TopPick>): List<TopPick> = coroutineScope {
-        picks.map { pick -> async {
-            if (!pick.isPreparedStation || pick.preparedSongs.isNotEmpty()) pick else {
-                withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
+        val fresh = picks.map { pick ->
+            preparedCovers[stationKey(pick)]
+                ?.takeIf { (marked, cached) -> cached.images.isNotEmpty() && marked.elapsedNow() < PREPARED_COVERS_TTL }
+                ?.second
+        }
+        val prepared = picks.mapIndexed { index, pick -> async {
+            val hit = fresh[index]
+            when {
+                hit != null -> pick.copy(images = hit.images, preparedSongs = hit.preparedSongs)
+                !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
+                else -> withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
                     ?: pick.copy(images = emptyList())
             }
-        } }.awaitAll().let(::distinctCovers)
+        } }.awaitAll()
+        prepared.forEachIndexed { index, pick ->
+            if (pick !== picks[index] && pick.images.isNotEmpty()) {
+                if (preparedCovers.size >= MAX_PREPARED_COVERS) preparedCovers.clear()
+                preparedCovers[stationKey(pick)] = TimeSource.Monotonic.markNow() to pick
+            }
+        }
+        prepared.let(::distinctCovers)
     }
 
     /**
