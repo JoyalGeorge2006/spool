@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,14 +120,19 @@ class LibraryHeatMapScreenshotTest {
         month: YearMonth,
         days: Map<Int, Long>,
         cards: List<ReplayHeroCard>,
+        scrolledToEnd: Boolean = false,
     ) {
         val haze = remember { dev.chrisbanes.haze.HazeState() }
+        val listState = rememberLazyListState()
+        if (scrolledToEnd) {
+            LaunchedEffect(Unit) { listState.scrollToItem(Int.MAX_VALUE) }
+        }
         val song = remember { Song(videoId = "t1", title = "Parayuvaan", artist = "Jakes Bejoy, Sid Sriram, Neha S. Nair", thumbnailUrl = null) }
         Box(Modifier.fillMaxSize()) {
             LibraryScreen(
                 signedIn = true,
                 state = state,
-                listState = rememberLazyListState(),
+                listState = listState,
                 onShelfItemClick = {},
                 onShelfItemLongPress = {},
                 onNewPlaylist = {},
@@ -146,9 +152,10 @@ class LibraryHeatMapScreenshotTest {
                 refreshing = false,
                 onRefresh = {},
                 pullState = rememberPullToRefreshState(),
-                // The bars float over the page; the real screen pads its list
-                // by their height, so the fixture does too.
-                contentPadding = PaddingValues(bottom = 150.dp),
+                // The bars float over the page. The app pads this list by
+                // maxOf(210.dp while a song is playing, the measured bar
+                // height); the fixture plays a song, so it uses the same 210.
+                contentPadding = PaddingValues(bottom = 210.dp),
                 floatingTitle = true,
                 links = listOf(
                     LibraryLink(ShelfItem("Downloads", "Downloaded songs", null, null, "local:downloads"), Icons.Rounded.Download),
@@ -213,7 +220,13 @@ class LibraryHeatMapScreenshotTest {
      * one as well as the coloured one: Astryx is the app's default and Material
      * You is what his phone runs.
      */
-    private fun case(base: String, state: UiState<LibraryPage>, quiet: Boolean, empty: Boolean = false) {
+    private fun case(
+        base: String,
+        state: UiState<LibraryPage>,
+        quiet: Boolean,
+        empty: Boolean = false,
+        scrolledToEnd: Boolean = false,
+    ) {
         val month = YearMonth.now().let { if (quiet) it.minusMonths(3) else it }
         val days = when {
             empty -> emptyMap()
@@ -231,7 +244,13 @@ class LibraryHeatMapScreenshotTest {
             val paletteName = if (palette == com.music.bitchord.data.settings.PaletteMode.MATERIAL_YOU) "_materialyou" else ""
             for (dark in listOf(false, true)) {
                 shot("${base}${paletteName}_${if (dark) "dark" else "light"}", dark, palette) {
-                    Library(state = state, month = month, days = days, cards = cards)
+                    Library(
+                        state = state,
+                        month = month,
+                        days = days,
+                        cards = cards,
+                        scrolledToEnd = scrolledToEnd,
+                    )
                 }
             }
         }
@@ -241,4 +260,8 @@ class LibraryHeatMapScreenshotTest {
     @Test fun month_quiet() = case("library_month_quiet", UiState.Success(page(true)), true)
     @Test fun library_empty() = case("library_empty", UiState.Success(page(false)), false, empty = true)
     @Test fun library_error() = case("library_error", UiState.Error("HTTP 500"), false)
+
+    /** The same page scrolled to its end: the last row clears the player. */
+    @Test fun month_current_bottom() =
+        case("library_month_current_bottom", UiState.Success(page(true)), false, scrolledToEnd = true)
 }
