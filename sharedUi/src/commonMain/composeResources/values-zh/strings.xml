@@ -231,4 +231,11 @@
     <string name="mix_overview_close">关闭 Automix</string>
     <string name="mix_overview_out">出</string>
     <string name="mix_overview_in">入</string>
+    <string name="library_empty_title">还没有保存任何内容</string>
+    <string name="library_empty_body">你喜欢的歌曲、保存的专辑和创建的播放列表会显示在这里。</string>
+    <string name="library_find_music">寻找音乐</string>
+    <string name="library_error_title">无法加载音乐库</string>
+    <string name="library_error_body">音乐库没有返回。你保存的内容还在。</string>
+    <string name="listening_minutes_short">%1$s 分钟</string>
+    <string name="less">少</string>
 </resources>

@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Đóng Automix</string>
     <string name="mix_overview_out">RA</string>
     <string name="mix_overview_in">VÀO</string>
+    <string name="library_empty_title">Chưa lưu gì</string>
+    <string name="library_empty_body">Bài hát bạn thích, album bạn lưu và danh sách phát bạn tạo sẽ xuất hiện ở đây.</string>
+    <string name="library_find_music">Tìm nhạc</string>
+    <string name="library_error_title">Không tải được thư viện</string>
+    <string name="library_error_body">Thư viện không tải về. Những gì bạn đã lưu vẫn còn đó.</string>
+    <string name="listening_minutes_short">%1$s phút</string>
+    <string name="less">Ít</string>
 </resources>

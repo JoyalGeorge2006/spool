@@ -231,4 +231,11 @@
     <string name="mix_overview_close">סגירת Automix</string>
     <string name="mix_overview_out">יוצא</string>
     <string name="mix_overview_in">נכנס</string>
+    <string name="library_empty_title">עדיין לא נשמר דבר</string>
+    <string name="library_empty_body">שירים שאתם אוהבים, אלבומים שאתם שומרים ופלייליסטים שאתם יוצרים יופיעו כאן.</string>
+    <string name="library_find_music">מצא מוזיקה</string>
+    <string name="library_error_title">לא ניתן לטעון את הספרייה</string>
+    <string name="library_error_body">הספרייה לא חזרה. מה ששמרתם עדיין שם.</string>
+    <string name="listening_minutes_short">%1$s דק'</string>
+    <string name="less">פחות</string>
 </resources>

@@ -328,4 +328,11 @@
     <string name="mix_overview_close">Automix അടയ്ക്കുക</string>
     <string name="mix_overview_out">ഔട്ട്</string>
     <string name="mix_overview_in">ഇൻ</string>
+    <string name="library_empty_title">ഇതുവരെ ഒന്നും സേവ് ചെയ്തിട്ടില്ല</string>
+    <string name="library_empty_body">നിങ്ങൾ ഇഷ്ടപ്പെടുന്ന പാട്ടുകളും സേവ് ചെയ്യുന്ന ആൽബങ്ങളും ഉണ്ടാക്കുന്ന പ്ലേലിസ്റ്റുകളും ഇവിടെ കാണാം.</string>
+    <string name="library_find_music">സംഗീതം കണ്ടെത്തുക</string>
+    <string name="library_error_title">ലൈബ്രറി ലോഡ് ചെയ്യാനായില്ല</string>
+    <string name="library_error_body">ലൈബ്രറി വന്നില്ല. നിങ്ങൾ സേവ് ചെയ്തത് അവിടെത്തന്നെയുണ്ട്.</string>
+    <string name="listening_minutes_short">%1$s മിനിറ്റ്</string>
+    <string name="less">കുറവ്</string>
 </resources>

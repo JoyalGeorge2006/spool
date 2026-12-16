@@ -306,4 +306,11 @@
     <string name="mix_overview_close">Automix 닫기</string>
     <string name="mix_overview_out">아웃</string>
     <string name="mix_overview_in">인</string>
+    <string name="library_empty_title">아직 저장된 항목이 없습니다</string>
+    <string name="library_empty_body">좋아하는 곡, 저장한 앨범, 만든 재생목록이 여기에 표시됩니다.</string>
+    <string name="library_find_music">음악 찾기</string>
+    <string name="library_error_title">라이브러리를 불러오지 못했습니다</string>
+    <string name="library_error_body">라이브러리가 돌아오지 않았습니다. 저장한 항목은 그대로 있습니다.</string>
+    <string name="listening_minutes_short">%1$s분</string>
+    <string name="less">적음</string>
 </resources>

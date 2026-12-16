@@ -418,6 +418,19 @@ object ListeningStats {
         }.sorted()
     }
 
+    /**
+     * Milliseconds played on each day of [month], keyed by day of month.
+     *
+     * Each month file already carries this per-day total (see [StoredBucket.days]),
+     * so the heat map reads one small file instead of folding every track's own
+     * daily breakdown. Months written before that field existed come back empty,
+     * which is the honest answer: day-level history was not kept then.
+     */
+    suspend fun days(month: YearMonth): Map<Int, Long> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyMap()
+        read(month.toString())?.days ?: emptyMap()
+    }
+
     private fun read(key: String): StoredBucket? {
         val file = File(directory, "$key.json")
         if (!file.exists()) return null

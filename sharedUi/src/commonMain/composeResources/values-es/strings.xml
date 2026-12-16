@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Cerrar Automix</string>
     <string name="mix_overview_out">SALIDA</string>
     <string name="mix_overview_in">ENTRADA</string>
+    <string name="library_empty_title">Nada guardado todavía</string>
+    <string name="library_empty_body">Las canciones que te gustan, los álbumes que guardas y las listas que creas aparecerán aquí.</string>
+    <string name="library_find_music">Buscar música</string>
+    <string name="library_error_title">No se pudo cargar tu biblioteca</string>
+    <string name="library_error_body">La biblioteca no volvió. Lo que guardaste sigue ahí.</string>
+    <string name="listening_minutes_short">%1$s min</string>
+    <string name="less">Menos</string>
 </resources>

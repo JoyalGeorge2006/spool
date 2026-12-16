@@ -328,4 +328,11 @@
     <string name="mix_overview_close">Close Automix</string>
     <string name="mix_overview_out">OUT</string>
     <string name="mix_overview_in">IN</string>
+    <string name="library_empty_title">Nothing saved yet</string>
+    <string name="library_empty_body">Songs you like, albums you save and playlists you make will show up here.</string>
+    <string name="library_find_music">Find music</string>
+    <string name="library_error_title">Couldn't load your library</string>
+    <string name="library_error_body">The library didn't come back. What you saved is still there.</string>
+    <string name="listening_minutes_short">%1$s min</string>
+    <string name="less">Less</string>
 </resources>

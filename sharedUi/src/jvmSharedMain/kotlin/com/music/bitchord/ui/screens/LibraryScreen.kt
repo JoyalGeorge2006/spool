@@ -118,6 +118,14 @@ fun LibraryScreen(
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     floatingTitle: Boolean = false,
+    /**
+     * This device's listening, drawn under the Replay cards. A slot rather than
+     * a component because the map reads the phone's own stats files, which the
+     * shared layer has no business knowing about.
+     */
+    listening: @Composable () -> Unit = {},
+    /** The empty library's one action: finding something to save. */
+    onFindMusic: () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -146,6 +154,7 @@ fun LibraryScreen(
                 }
             }
             item(key = "replay") { replay() }
+            item(key = "listening") { listening() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
@@ -184,7 +193,16 @@ fun LibraryScreen(
             when (state) {
                 is UiState.Loading -> librarySkeleton()
                 is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    // A failure says so, in its own words, and keeps Retry. It is
+                    // never dressed as an empty library: the reason a failed load
+                    // is dangerous is that "nothing saved" is the one thing a
+                    // reader would believe and act on, so they would never retry.
+                    MessageState(
+                        title = stringResource(Res.string.library_error_title),
+                        message = stringResource(Res.string.library_error_body),
+                        actionLabel = stringResource(Res.string.retry),
+                        onAction = onRetry,
+                    )
                 }
                 is UiState.Success -> {
                     // A fresh account has no Playlists shelf at all, and that
@@ -226,6 +244,18 @@ fun LibraryScreen(
                                     onShowAll = { onShowAll(shelf) },
                                 )
                             }
+                        }
+                    }
+                    // Signed in, loaded, and genuinely nothing saved: say what
+                    // will appear here and offer the way to put something there.
+                    if (shelves.isEmpty()) {
+                        item(key = "library-empty") {
+                            MessageState(
+                                title = stringResource(Res.string.library_empty_title),
+                                message = stringResource(Res.string.library_empty_body),
+                                actionLabel = stringResource(Res.string.library_find_music),
+                                onAction = onFindMusic,
+                            )
                         }
                     }
                 }

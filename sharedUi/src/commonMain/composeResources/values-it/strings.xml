@@ -232,4 +232,11 @@
     <string name="mix_overview_close">Chiudi Automix</string>
     <string name="mix_overview_out">USCITA</string>
     <string name="mix_overview_in">ENTRATA</string>
+    <string name="library_empty_title">Niente di salvato</string>
+    <string name="library_empty_body">I brani che ti piacciono, gli album che salvi e le playlist che crei appariranno qui.</string>
+    <string name="library_find_music">Trova musica</string>
+    <string name="library_error_title">Impossibile caricare la libreria</string>
+    <string name="library_error_body">La libreria non è tornata. Quello che hai salvato è ancora lì.</string>
+    <string name="listening_minutes_short">%1$s min</string>
+    <string name="less">Meno</string>
 </resources>

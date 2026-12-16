@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Automix schließen</string>
     <string name="mix_overview_out">AUS</string>
     <string name="mix_overview_in">EIN</string>
+    <string name="library_empty_title">Noch nichts gespeichert</string>
+    <string name="library_empty_body">Songs, die dir gefallen, Alben, die du speicherst, und Playlists, die du erstellst, erscheinen hier.</string>
+    <string name="library_find_music">Musik finden</string>
+    <string name="library_error_title">Bibliothek konnte nicht geladen werden</string>
+    <string name="library_error_body">Die Bibliothek ist nicht gekommen. Was du gespeichert hast, ist noch da.</string>
+    <string name="listening_minutes_short">%1$s Min.</string>
+    <string name="less">Weniger</string>
 </resources>

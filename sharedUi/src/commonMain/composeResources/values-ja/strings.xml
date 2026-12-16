@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Automixを閉じる</string>
     <string name="mix_overview_out">アウト</string>
     <string name="mix_overview_in">イン</string>
+    <string name="library_empty_title">まだ保存されたものはありません</string>
+    <string name="library_empty_body">お気に入りの曲、保存したアルバム、作成したプレイリストがここに表示されます。</string>
+    <string name="library_find_music">音楽を探す</string>
+    <string name="library_error_title">ライブラリを読み込めませんでした</string>
+    <string name="library_error_body">ライブラリが戻りませんでした。保存したものは残っています。</string>
+    <string name="listening_minutes_short">%1$s 分</string>
+    <string name="less">少</string>
 </resources>
