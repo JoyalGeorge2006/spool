@@ -226,11 +226,15 @@ class LibraryHeatMapScreenshotTest {
         quiet: Boolean,
         empty: Boolean = false,
         scrolledToEnd: Boolean = false,
+        todayOnly: Boolean = false,
     ) {
         val month = YearMonth.now().let { if (quiet) it.minusMonths(3) else it }
         val days = when {
             empty -> emptyMap()
             quiet -> ms(mapOf(4 to 1, 21 to 1))
+            // Only today, at 41 minutes: the top step below a heavy day, so the
+            // cell the live redraw fills is the one thing on the month.
+            todayOnly -> mapOf(java.time.LocalDate.now().dayOfMonth to 41L * 60_000L)
             else -> ms(decemberPlan)
         }
         // A fresh account has nothing to headline; his does.
@@ -260,6 +264,10 @@ class LibraryHeatMapScreenshotTest {
     @Test fun month_quiet() = case("library_month_quiet", UiState.Success(page(true)), true)
     @Test fun library_empty() = case("library_empty", UiState.Success(page(false)), false, empty = true)
     @Test fun library_error() = case("library_error", UiState.Error("HTTP 500"), false)
+
+    /** Today alone, so the cell the live redraw fills can be read on its own. */
+    @Test fun month_today() =
+        case("library_month_today", UiState.Success(page(true)), false, todayOnly = true)
 
     /** The same page scrolled to its end: the last row clears the player. */
     @Test fun month_current_bottom() =
