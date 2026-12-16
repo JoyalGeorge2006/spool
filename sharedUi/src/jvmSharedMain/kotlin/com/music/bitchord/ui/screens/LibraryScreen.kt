@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -153,6 +154,29 @@ fun LibraryScreen(
                     if (floatingTitle) Spacer(Modifier.height(20.dp))
                 }
             }
+            // A brand new account gets the message and its one action, centred
+            // on the page, and nothing else: no calendar, no folders, no empty
+            // shelf rows. Anything else drawn above it pushes the only thing
+            // worth reading below the fold.
+            val loadedShelves = (state as? UiState.Success)?.data?.shelves.orEmpty()
+            if (signedIn && state is UiState.Success && loadedShelves.all { it.items.isEmpty() }) {
+                item(key = "library-empty") {
+                    Box(
+                        modifier = Modifier
+                            .fillParentMaxWidth()
+                            .fillParentMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MessageState(
+                            title = stringResource(Res.string.library_empty_title),
+                            message = stringResource(Res.string.library_empty_body),
+                            actionLabel = stringResource(Res.string.library_find_music),
+                            onAction = onFindMusic,
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
             item(key = "replay") { replay() }
             item(key = "listening") { listening() }
             if (links.isNotEmpty()) {
@@ -244,18 +268,6 @@ fun LibraryScreen(
                                     onShowAll = { onShowAll(shelf) },
                                 )
                             }
-                        }
-                    }
-                    // Signed in, loaded, and genuinely nothing saved: say what
-                    // will appear here and offer the way to put something there.
-                    if (shelves.isEmpty()) {
-                        item(key = "library-empty") {
-                            MessageState(
-                                title = stringResource(Res.string.library_empty_title),
-                                message = stringResource(Res.string.library_empty_body),
-                                actionLabel = stringResource(Res.string.library_find_music),
-                                onAction = onFindMusic,
-                            )
                         }
                     }
                 }
