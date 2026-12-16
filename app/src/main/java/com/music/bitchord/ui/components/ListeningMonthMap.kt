@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -222,6 +227,29 @@ fun ListeningMonthMap(
  * moves backwards in time must show what that month actually held.
  */
 @Composable
+/**
+ * How often the current day's cell may be re-read while music plays.
+ *
+ * The sampler records a sample every few seconds; redrawing on each one would
+ * re-read and re-parse the month that often for a cell that has four states.
+ * A minute is the shortest interval at which the cell can honestly change.
+ */
+internal const val LIVE_MINUTES_MS = 60_000L
+
+/**
+ * [revision]'s samples, reduced to at most one every [intervalMs].
+ *
+ * The first value is dropped: it is the counter as it stood when collection
+ * began, and the caller has just read the month for itself. Values that arrive
+ * while a read is being waited out collapse into the next one, so a burst of
+ * samples costs a single redraw and never a queue of them.
+ */
+internal fun Flow<Long>.liveMinutes(intervalMs: Long = LIVE_MINUTES_MS): Flow<Unit> =
+    drop(1).conflate().map {
+        delay(intervalMs)
+        Unit
+    }
+
 fun LibraryListeningMap(modifier: Modifier = Modifier) {
     val current = remember { YearMonth.now() }
     var monthKey by rememberSaveable { mutableStateOf(current.toString()) }
@@ -229,6 +257,13 @@ fun LibraryListeningMap(modifier: Modifier = Modifier) {
     var days by remember(month) { mutableStateOf<Map<Int, Long>>(emptyMap()) }
     LaunchedEffect(month) {
         days = ListeningStats.days(month)
+        // Only the month being listened to moves. A month he has swiped back to
+        // is history and is read once; today keeps following the clock.
+        if (month == current) {
+            ListeningStats.revision.liveMinutes().collect {
+                days = ListeningStats.daysWritten(month)
+            }
+        }
     }
     ListeningMonthMap(
         month = month,

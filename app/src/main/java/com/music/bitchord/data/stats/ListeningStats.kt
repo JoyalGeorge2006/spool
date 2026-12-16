@@ -6,6 +6,7 @@ import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -86,6 +87,17 @@ object ListeningStats {
      * at once.
      */
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
+
+    /**
+     * Bumped every time a sample lands in the current month.
+     *
+     * The Library's month map draws today's cell, and a screen that only reads
+     * the month when it opens leaves that cell as it was when the screen
+     * appeared. Watching this instead lets the map redraw just that cell while
+     * the music plays. It carries no data — a counter, not the numbers — so a
+     * reader that misses values loses nothing but a redraw.
+     */
+    val revision = MutableStateFlow(0L)
     private val writeLock = Mutex()
     @Volatile private var storageGeneration = 0L
     // Snapshots are registered before a coroutine is scheduled, so a restore
@@ -238,6 +250,10 @@ object ListeningStats {
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
         }
+        // Outside the lock: a reader only needs to know that something moved,
+        // and holding the month's lock to hand out a counter would put the
+        // Library's redraw in front of the next sample.
+        revision.value = revision.value + 1
     }
 
     /**
@@ -429,6 +445,19 @@ object ListeningStats {
     suspend fun days(month: YearMonth): Map<Int, Long> = withContext(Dispatchers.IO) {
         if (!ready) return@withContext emptyMap()
         read(month.toString())?.days ?: emptyMap()
+    }
+
+    /**
+     * [days] for a caller drawing the month that is still being written to.
+     *
+     * [days] reads the file, and the open month is written on a cadence, so a
+     * live redraw would otherwise show the numbers from up to half a minute ago
+     * and then stop moving. Writing the open month first is what makes the
+     * cell the listener is filling in the one they see.
+     */
+    suspend fun daysWritten(month: YearMonth): Map<Int, Long> {
+        flushAndAwait()
+        return days(month)
     }
 
     private fun read(key: String): StoredBucket? {
