@@ -42,7 +42,7 @@ buildscript {
  * release tag's alone.
  */
 extra["bitchordVersionCode"] = 78
-extra["bitchordVersionName"] = "2.1.15-test5"
+extra["bitchordVersionName"] = "2.1.15"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
