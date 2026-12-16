@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Закрыть Automix</string>
     <string name="mix_overview_out">ВЫХОД</string>
     <string name="mix_overview_in">ВХОД</string>
+    <string name="library_empty_title">Пока ничего не сохранено</string>
+    <string name="library_empty_body">Песни, которые вам нравятся, альбомы, которые вы сохраняете, и созданные плейлисты появятся здесь.</string>
+    <string name="library_find_music">Найти музыку</string>
+    <string name="library_error_title">Не удалось загрузить медиатеку</string>
+    <string name="library_error_body">Медиатека не загрузилась. Сохранённое осталось на месте.</string>
+    <string name="listening_minutes_short">%1$s мин</string>
+    <string name="less">Меньше</string>
 </resources>

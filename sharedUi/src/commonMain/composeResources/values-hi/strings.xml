@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Automix बंद करें</string>
     <string name="mix_overview_out">बाहर</string>
     <string name="mix_overview_in">अंदर</string>
+    <string name="library_empty_title">अभी तक कुछ सहेजा नहीं गया</string>
+    <string name="library_empty_body">जो गाने आपको पसंद हैं, जो एल्बम आप सहेजते हैं और जो प्लेलिस्ट बनाते हैं, वे यहाँ दिखेंगे।</string>
+    <string name="library_find_music">संगीत खोजें</string>
+    <string name="library_error_title">आपकी लाइब्रेरी लोड नहीं हो सकी</string>
+    <string name="library_error_body">लाइब्रेरी नहीं आई। आपने जो सहेजा है वह अब भी मौजूद है।</string>
+    <string name="listening_minutes_short">%1$s मिनट</string>
+    <string name="less">कम</string>
 </resources>

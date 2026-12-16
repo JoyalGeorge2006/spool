@@ -232,4 +232,11 @@
     <string name="mix_overview_close">Automix’i kapat</string>
     <string name="mix_overview_out">ÇIKIŞ</string>
     <string name="mix_overview_in">GİRİŞ</string>
+    <string name="library_empty_title">Henüz bir şey kaydedilmedi</string>
+    <string name="library_empty_body">Beğendiğin şarkılar, kaydettiğin albümler ve oluşturduğun çalma listeleri burada görünecek.</string>
+    <string name="library_find_music">Müzik bul</string>
+    <string name="library_error_title">Kitaplığın yüklenemedi</string>
+    <string name="library_error_body">Kitaplık gelmedi. Kaydettiklerin hâlâ orada.</string>
+    <string name="listening_minutes_short">%1$s dk</string>
+    <string name="less">Az</string>
 </resources>

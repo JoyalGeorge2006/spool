@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -118,6 +119,14 @@ fun LibraryScreen(
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     floatingTitle: Boolean = false,
+    /**
+     * This device's listening, drawn under the Replay cards. A slot rather than
+     * a component because the map reads the phone's own stats files, which the
+     * shared layer has no business knowing about.
+     */
+    listening: @Composable () -> Unit = {},
+    /** The empty library's one action: finding something to save. */
+    onFindMusic: () -> Unit = {},
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -145,7 +154,31 @@ fun LibraryScreen(
                     if (floatingTitle) Spacer(Modifier.height(20.dp))
                 }
             }
+            // A brand new account gets the message and its one action, centred
+            // on the page, and nothing else: no calendar, no folders, no empty
+            // shelf rows. Anything else drawn above it pushes the only thing
+            // worth reading below the fold.
+            val loadedShelves = (state as? UiState.Success)?.data?.shelves.orEmpty()
+            if (signedIn && state is UiState.Success && loadedShelves.all { it.items.isEmpty() }) {
+                item(key = "library-empty") {
+                    Box(
+                        modifier = Modifier
+                            .fillParentMaxWidth()
+                            .fillParentMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MessageState(
+                            title = stringResource(Res.string.library_empty_title),
+                            message = stringResource(Res.string.library_empty_body),
+                            actionLabel = stringResource(Res.string.library_find_music),
+                            onAction = onFindMusic,
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
             item(key = "replay") { replay() }
+            item(key = "listening") { listening() }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
@@ -184,7 +217,16 @@ fun LibraryScreen(
             when (state) {
                 is UiState.Loading -> librarySkeleton()
                 is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    // A failure says so, in its own words, and keeps Retry. It is
+                    // never dressed as an empty library: the reason a failed load
+                    // is dangerous is that "nothing saved" is the one thing a
+                    // reader would believe and act on, so they would never retry.
+                    MessageState(
+                        title = stringResource(Res.string.library_error_title),
+                        message = stringResource(Res.string.library_error_body),
+                        actionLabel = stringResource(Res.string.retry),
+                        onAction = onRetry,
+                    )
                 }
                 is UiState.Success -> {
                     // A fresh account has no Playlists shelf at all, and that

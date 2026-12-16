@@ -232,4 +232,11 @@
     <string name="mix_overview_close">Fermer Automix</string>
     <string name="mix_overview_out">SORTIE</string>
     <string name="mix_overview_in">ENTRÉE</string>
+    <string name="library_empty_title">Rien d'enregistré pour l'instant</string>
+    <string name="library_empty_body">Les titres que vous aimez, les albums que vous enregistrez et les playlists que vous créez apparaîtront ici.</string>
+    <string name="library_find_music">Trouver de la musique</string>
+    <string name="library_error_title">Impossible de charger votre bibliothèque</string>
+    <string name="library_error_body">La bibliothèque n'est pas revenue. Ce que vous avez enregistré est toujours là.</string>
+    <string name="listening_minutes_short">%1$s min</string>
+    <string name="less">Moins</string>
 </resources>

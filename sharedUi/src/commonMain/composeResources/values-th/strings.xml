@@ -227,4 +227,11 @@
     <string name="mix_overview_close">ปิด Automix</string>
     <string name="mix_overview_out">ออก</string>
     <string name="mix_overview_in">เข้า</string>
+    <string name="library_empty_title">ยังไม่มีสิ่งที่บันทึกไว้</string>
+    <string name="library_empty_body">เพลงที่คุณชอบ อัลบั้มที่คุณบันทึก และเพลย์ลิสต์ที่คุณสร้างจะปรากฏที่นี่</string>
+    <string name="library_find_music">ค้นหาเพลง</string>
+    <string name="library_error_title">โหลดคลังเพลงไม่ได้</string>
+    <string name="library_error_body">คลังเพลงไม่กลับมา สิ่งที่คุณบันทึกไว้ยังอยู่</string>
+    <string name="listening_minutes_short">%1$s นาที</string>
+    <string name="less">น้อย</string>
 </resources>

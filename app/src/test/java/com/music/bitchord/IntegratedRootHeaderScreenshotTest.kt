@@ -74,7 +74,7 @@ abstract class IntegratedRootHeaderScreenshotTestBase {
       "Explore" -> ExploreScreen(state=UiState.Success(listOf(MoodGenreSection("Moods & moments",emptyList()))),
        listState=list,onCategoryClick={},onRetry={},refreshing=false,onRefresh={},
        pullState=rememberPullToRefreshState(),contentPadding=padding,showTitle=false)
-      "Library" -> LibraryScreen(signedIn=true,state=UiState.Success(LibraryPage(emptyList(),emptyList(),emptyList(),null)),
+      "Library" -> LibraryScreen(signedIn=true,state=UiState.Success(LibraryPage(emptyList(),emptyList(),listOf(com.music.bitchord.data.model.HomeShelf("Playlists",listOf(com.music.bitchord.data.model.ShelfItem("Rainy day","Saved songs",null,null,"pl:rainy")))),null)),
        listState=list,onShelfItemClick={},onShelfItemLongPress={},onNewPlaylist={},onShowAll={},
        replay={ Text("Your listening experience",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onBackground,
          modifier=Modifier.padding(16.dp)) },onSignIn={},onRetry={},refreshing=false,onRefresh={},

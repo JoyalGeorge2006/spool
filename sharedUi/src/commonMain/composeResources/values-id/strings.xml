@@ -231,4 +231,11 @@
     <string name="mix_overview_close">Tutup Automix</string>
     <string name="mix_overview_out">KELUAR</string>
     <string name="mix_overview_in">MASUK</string>
+    <string name="library_empty_title">Belum ada yang disimpan</string>
+    <string name="library_empty_body">Lagu yang kamu sukai, album yang kamu simpan, dan playlist yang kamu buat akan muncul di sini.</string>
+    <string name="library_find_music">Cari musik</string>
+    <string name="library_error_title">Pustaka tidak dapat dimuat</string>
+    <string name="library_error_body">Pustaka tidak muncul. Yang kamu simpan masih ada.</string>
+    <string name="listening_minutes_short">%1$s mnt</string>
+    <string name="less">Sedikit</string>
 </resources>

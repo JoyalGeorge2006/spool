@@ -993,6 +993,11 @@ fun MessageState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /**
+     * The headline, when the screen has one. "Couldn't load your library" over
+     * the reason reads as an answer; the reason alone reads as a shrug.
+     */
+    title: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -1001,6 +1006,14 @@ fun MessageState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.bodyLarge,

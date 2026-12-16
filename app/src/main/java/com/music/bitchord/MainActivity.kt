@@ -3822,6 +3822,10 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 links = libraryLinks(),
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                // The month of listening under the Replay cards, and
+                                // the way out of an empty library: Search.
+                                listening = { com.music.bitchord.ui.components.LibraryListeningMap() },
+                                onFindMusic = { selectedTab = TAB_SEARCH },
                             )
                         }
                     }
