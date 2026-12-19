@@ -2040,9 +2040,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * covered costs one pass with no requests.
      */
     private suspend fun fillLateStations(row: List<TopPick>, current: () -> Boolean): List<TopPick> {
-        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L, onlyFillEmpty = true) { snapshot ->
-            if (current()) _topPicks.value = snapshot
-        }
+        val late = TopPicks.prepareStations(
+            row,
+            ceilingMillis = 30_000L,
+            onProgress = { snapshot -> if (current()) _topPicks.value = snapshot },
+            onlyFillEmpty = true,
+        )
         if (!current()) return row
         if (late != row) _topPicks.value = late
         return late
