@@ -1965,6 +1965,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!current()) return@launch
                 _topPicks.value = prepared
                 _topPicksLoading.value = false
+                fillLateStations(prepared) { current() }
                 return@launch
             }
             _topPicksLoading.value = _topPicks.value == null
@@ -1999,7 +2000,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            // A station that missed the ceiling above keeps going here, with no
+            // ceiling, and its tile fills the moment its own art lands instead
+            // of staying grey until the next hour's build.
+            val late = fillLateStations(prepared) { current() }
+            if (late != prepared && current()) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, late, AppleArtistPhotos.snapshot())))
+                    }
+                }
+            }
         }
+    }
+
+    /**
+     * The second pass over a row the ceiling left partly covered.
+     *
+     * Runs the same preparation with a long ceiling, and publishes the row each
+     * time a station settles, so a tile fills in place. A row that is already
+     * covered costs one pass with no requests.
+     */
+    private suspend fun fillLateStations(row: List<TopPick>, current: () -> Boolean): List<TopPick> {
+        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L)
+        if (!current()) return row
+        if (late != row) _topPicks.value = late
+        return late
     }
 
     /** The hour the row on screen was built in, e.g. `2026-10-21T15`. */

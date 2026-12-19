@@ -198,11 +198,14 @@ fun HomeScreen(
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
 ) {
-    // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
+    // Top Picks' motion waits for the feed; its pictures do not. Holding the
+    // pictures back until the feed landed told every tile it had no image for
+    // as long as the page took, when the covers they wanted were already on
+    // disk - which is nine grey squares for the whole first load.
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
-        LocalArtworkImages provides feedReady,
+        LocalArtworkImages provides true,
     ) {
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.

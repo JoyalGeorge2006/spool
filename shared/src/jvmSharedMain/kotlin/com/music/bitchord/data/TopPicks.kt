@@ -440,8 +440,14 @@ object TopPicks {
     private fun stationKey(pick: TopPick): String =
         "${pick.kind.name}:${pick.watch?.playlistId ?: pick.title}"
 
-    /** At most the two personal/discovery metadata queues, in parallel, bounded per request. */
-    suspend fun prepareStations(picks: List<TopPick>): List<TopPick> = coroutineScope {
+    /**
+     * At most the two personal/discovery metadata queues, in parallel, bounded per request.
+     *
+     * [ceilingMillis] is how long one station may hold up the row. The caller
+     * runs a second pass with a long ceiling for whatever missed the first, so
+     * a slow station is filled when its art lands rather than abandoned.
+     */
+    suspend fun prepareStations(picks: List<TopPick>, ceilingMillis: Long = 2_500L): List<TopPick> = coroutineScope {
         val fresh = picks.map { pick ->
             preparedCovers[stationKey(pick)]
                 ?.takeIf { (marked, cached) -> cached.images.isNotEmpty() && marked.elapsedNow() < PREPARED_COVERS_TTL }
@@ -452,8 +458,10 @@ object TopPicks {
             when {
                 hit != null -> pick.copy(images = hit.images, preparedSongs = hit.preparedSongs)
                 !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
-                else -> withTimeoutOrNull(2_500L) { prepareStationArtwork(pick) { queue(it) } }
-                    ?: pick.copy(images = emptyList())
+                // A station that misses the ceiling keeps whatever cover the
+                // row already lent it. Dropping to an empty tile is what left
+                // nine grey squares on a slow connection.
+                else -> withTimeoutOrNull(ceilingMillis) { prepareStationArtwork(pick) { queue(it) } } ?: pick
             }
         } }.awaitAll()
         prepared.forEachIndexed { index, pick ->
@@ -462,7 +470,15 @@ object TopPicks {
                 preparedCovers[stationKey(pick)] = TimeSource.Monotonic.markNow() to pick
             }
         }
-        prepared.let(::distinctCovers)
+        val deduped = prepared.let(::distinctCovers)
+        // Whatever this pass could not resolve is filled from what it did
+        // resolve plus the covers already remembered, so no tile waits for the
+        // next build to have art.
+        val pool = (deduped.flatMap { it.images } + DialCovers.recent.value)
+            .filter { it.startsWith("http") }.distinct()
+        val filled = fillCovers(deduped, pool, DialCovers.rotation)
+        DialCovers.remember(filled.flatMap { it.images })
+        filled
     }
 
     /**
@@ -1112,8 +1128,10 @@ object TopPicks {
     fun encode(stored: Stored): String = json.encodeToString(Stored.serializer(), stored)
 
     fun decode(text: String): Stored? = runCatching {
-        val stored = json.decodeFromString(Stored.serializer(), text)
-        // Transient queues cannot survive restart. Never display an old cover against a new shuffle.
-        stored.copy(picks = stored.picks.map { if (it.isPreparedStation && !it.kind.isSpeedDialQueue) it.copy(images = emptyList()) else it })
+        // The covers the row was saved with are kept. They are the only art a
+        // cold open has before the catalogue answers, and a cover is
+        // decorative: last hour's mood art is a better first paint than a
+        // grey tile that waits on the network for the same picture.
+        json.decodeFromString(Stored.serializer(), text)
     }.getOrNull()
 }

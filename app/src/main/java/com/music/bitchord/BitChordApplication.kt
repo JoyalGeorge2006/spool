@@ -169,11 +169,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // update is what made the whole folder disappear overnight whenever a
         // new build was installed. A build that really does change its keys or
         // its bytes says so through AudioCache's own cache format instead.
+        // The memory cache only. The disk cache is deliberately kept across an
+        // update: a cover is keyed by its own URL and the size it is drawn at,
+        // so an older build's bytes cannot be served for a newer request, and
+        // the first cold open after an update is exactly when those bytes are
+        // worth most. Nothing else depends on the version bump.
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
+            SingletonImageLoader.get(this).memoryCache?.clear()
         }
         // Everything below that the first frame does not read is opened on a
         // lane nobody waits for. These were all on the main thread, and the
