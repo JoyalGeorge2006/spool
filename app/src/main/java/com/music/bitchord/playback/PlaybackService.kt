@@ -8516,9 +8516,14 @@ class PlaybackService : MediaLibraryService() {
                 .setExtras(rootExtras)
                 .build()
             scope.launch(Dispatchers.IO) {
+                // A warm-up that fails is not worth a crash, but it is worth a
+                // line: a Home feed that is slow later is often this call having
+                // failed here, and a silent catch leaves nothing to find.
                 try {
                     cachedHomeFeed()
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w("BitChord", "home feed warm-up failed: ${e.message}")
+                }
             }
 
             return Futures.immediateFuture(LibraryResult.ofItem(rootItem, rootParams))
