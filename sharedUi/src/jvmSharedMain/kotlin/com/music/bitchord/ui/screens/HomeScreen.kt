@@ -903,9 +903,9 @@ private fun SpeedDialTile(
                 // there, and animating it makes a scroll through cached art
                 // look like it is loading again.
                 var arrived by remember(url) { mutableStateOf(false) }
-                var cached by remember(url) { mutableStateOf(false) }
+                var skipPop by remember(url) { mutableStateOf(false) }
                 val pop by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (arrived || cached) 1f else 0.92f,
+                    targetValue = if (arrived) 1f else 0.92f,
                     animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
                     label = "tile-pop",
                 )
@@ -928,15 +928,13 @@ private fun SpeedDialTile(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = 1.08f * pop
-                                scaleY = 1.08f * pop
+                                val scale = if (skipPop) 1.08f else 1.08f * pop
+                                scaleX = scale
+                                scaleY = scale
                             },
                             onSuccess = { state ->
-                                if (!LoadedCovers.firstTime(url)) {
-                                    cached = true
-                                } else {
-                                    arrived = true
-                                }
+                                if (!LoadedCovers.firstTime(url)) skipPop = true
+                                arrived = true
                                 CoverColors.learn(raw, state) { colour -> tone = colour }
                                 covers?.settled()
                             },

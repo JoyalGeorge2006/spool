@@ -389,9 +389,9 @@ private fun CollageCell(
     // Each cell arrives the way a station tile's cover does: a short spring
     // rather than a hard cut into the grid.
     var arrived by remember(url) { mutableStateOf(false) }
-    var fromCache by remember(url) { mutableStateOf(false) }
+    var skipPop by remember(url) { mutableStateOf(false) }
     val pop by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (arrived || fromCache) 1f else 0.92f,
+        targetValue = if (arrived) 1f else 0.92f,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cell-pop",
     )
@@ -414,11 +414,8 @@ private fun CollageCell(
                         scaleY = 1.08f * pop
                     },
                     onSuccess = { state ->
-                        if (!LoadedCovers.firstTime(url)) {
-                            fromCache = true
-                        } else {
-                            arrived = true
-                        }
+                        if (!LoadedCovers.firstTime(url)) skipPop = true
+                        arrived = true
                         // This is the only image the cell asks for now, so it is
                         // also the moment a cover first drew: the page's own
                         // timing hangs off it.
@@ -862,10 +859,11 @@ internal fun StationQueueArt(
     // land. Scale only, no alpha, so the borrowed cover underneath never
     // shows through as a ghost.
     // A cover that came out of the memory cache is already there: animating it
-    // in makes a scroll through cached art look like it is loading again.
-    var fromCache by remember(url) { mutableStateOf(false) }
+    // in makes a scroll through cached art look like it is loading again. The
+    // tile still counts as loaded either way; it is only the spring it skips.
+    var skipPop by remember(url) { mutableStateOf(false) }
     val pop by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (loaded || fromCache) 1f else 0.92f,
+        targetValue = if (loaded) 1f else 0.92f,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cover-pop",
     )
@@ -912,15 +910,13 @@ internal fun StationQueueArt(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = 1.08f * pop
-                    scaleY = 1.08f * pop
+                    val scale = if (skipPop) 1.08f else 1.08f * pop
+                    scaleX = scale
+                    scaleY = scale
                 },
                 onSuccess = { state ->
-                    if (!LoadedCovers.firstTime(url)) {
-                        fromCache = true
-                    } else {
-                        loaded = true
-                    }
+                    if (!LoadedCovers.firstTime(url)) skipPop = true
+                    loaded = true
                     if (!pixels) {
                         pixels = true
                         covers?.drawn()
