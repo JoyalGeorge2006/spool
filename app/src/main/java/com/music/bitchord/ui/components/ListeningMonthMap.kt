@@ -122,12 +122,19 @@ fun ListeningMonthMap(
     // so the grid's first column sits on the same left edge as the month name
     // and its last column ends on the same right edge as the chevrons. A fixed
     // 40dp cell left the grid short and gave the card four different margins.
-    val contentWidth = LocalConfiguration.current.screenWidthDp.dp - PAGE_GUTTER * 2
+    // The card's own padding is part of the arithmetic: page margin 16, card
+    // padding 14, six 6dp gutters, and what is left over is seven cells of
+    // 42.0dp exactly. Change any one of these and the other four have to move
+    // with it, which is why they are named rather than inlined.
+    val contentWidth = LocalConfiguration.current.screenWidthDp.dp - PAGE_GUTTER * 2 - CARD_PADDING * 2
     val cellSize = ((contentWidth - CELL_GAP * 6) / 7).coerceAtLeast(28.dp)
 
     Column(
         modifier
             .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .clip(RoundedCornerShape(CARD_RADIUS))
+            .background(scheme.background)
             .pointerInput(month) {
                 var dragged = 0f
                 detectHorizontalDragGestures(
@@ -139,7 +146,7 @@ fun ListeningMonthMap(
                     onDragCancel = { dragged = 0f },
                 ) { _, dx -> dragged += dx }
             }
-            .padding(horizontal = PAGE_GUTTER),
+            .padding(CARD_PADDING),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // The month name sits on the card's own left edge, the same one the
@@ -295,7 +302,9 @@ fun LibraryListeningMap(modifier: Modifier = Modifier) {
 }
 
 /** 46dp is the widest seven columns fit inside the page's 16dp margins. */
-private val CELL_SIZE = 40.dp
+private val CARD_PADDING = 14.dp
+private val CARD_RADIUS = 18.dp
+private val CELL_SIZE = 42.dp
 private val CELL_GAP = 5.dp
 private val CELL_CORNER = 4.dp
 private val SWIPE_THRESHOLD = 48.dp
