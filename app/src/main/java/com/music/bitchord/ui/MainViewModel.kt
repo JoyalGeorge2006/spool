@@ -1961,7 +1961,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _topPicks.value = null
             }
             if (!rebuild && stored?.day == slot && restoredTaste != null) {
-                val prepared = TopPicks.prepareStations(stored.picks)
+                val prepared = TopPicks.prepareStations(stored.picks) { snapshot ->
+                    if (current()) _topPicks.value = snapshot
+                }
                 if (!current()) return@launch
                 _topPicks.value = prepared
                 _topPicksLoading.value = false
@@ -1989,7 +1991,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the same emit the stored path uses fills them in — then the row
             // is saved again, so the next cold start opens with their covers
             // already in hand rather than re-resolving them.
-            val prepared = TopPicks.prepareStations(picks)
+            val prepared = TopPicks.prepareStations(picks) { snapshot ->
+                if (current()) _topPicks.value = snapshot
+            }
             if (!current()) return@launch
             if (prepared != picks) {
                 _topPicks.value = prepared
@@ -2023,7 +2027,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * covered costs one pass with no requests.
      */
     private suspend fun fillLateStations(row: List<TopPick>, current: () -> Boolean): List<TopPick> {
-        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L)
+        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L) { snapshot ->
+            if (current()) _topPicks.value = snapshot
+        }
         if (!current()) return row
         if (late != row) _topPicks.value = late
         return late

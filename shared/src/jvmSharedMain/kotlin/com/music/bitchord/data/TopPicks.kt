@@ -447,15 +447,29 @@ object TopPicks {
      * runs a second pass with a long ceiling for whatever missed the first, so
      * a slow station is filled when its art lands rather than abandoned.
      */
-    suspend fun prepareStations(picks: List<TopPick>, ceilingMillis: Long = 2_500L): List<TopPick> = coroutineScope {
+    suspend fun prepareStations(
+        picks: List<TopPick>,
+        ceilingMillis: Long = 2_500L,
+        /**
+         * Called with the whole row each time a station settles. The row is
+         * published tile by tile rather than all at once at the end, so the
+         * tiles that answered first are the ones that show first.
+         */
+        onProgress: ((List<TopPick>) -> Unit)? = null,
+    ): List<TopPick> = coroutineScope {
         val fresh = picks.map { pick ->
             preparedCovers[stationKey(pick)]
                 ?.takeIf { (marked, cached) -> cached.images.isNotEmpty() && marked.elapsedNow() < PREPARED_COVERS_TTL }
                 ?.second
         }
+        // The row as it will be shown. A snapshot always carries the caller's
+        // own row with one tile replaced, so re-emitting one can never blank a
+        // tile that already had art.
+        val lock = Any()
+        val soFar = picks.toMutableList()
         val prepared = picks.mapIndexed { index, pick -> async {
             val hit = fresh[index]
-            when {
+            val result = when {
                 hit != null -> pick.copy(images = hit.images, preparedSongs = hit.preparedSongs)
                 !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
                 // A station that misses the ceiling keeps whatever cover the
@@ -463,6 +477,11 @@ object TopPicks {
                 // nine grey squares on a slow connection.
                 else -> withTimeoutOrNull(ceilingMillis) { prepareStationArtwork(pick) { queue(it) } } ?: pick
             }
+            if (result !== pick) {
+                val snapshot = synchronized(lock) { soFar[index] = result; soFar.toList() }
+                onProgress?.invoke(snapshot)
+            }
+            result
         } }.awaitAll()
         prepared.forEachIndexed { index, pick ->
             if (pick !== picks[index] && pick.images.isNotEmpty()) {
