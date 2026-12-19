@@ -221,6 +221,7 @@ fun ListeningMonthMap(
                                         else Modifier,
                                     ),
                             )
+                        }
                     }
                 }
                 if (row != rows - 1) Spacer(Modifier.height(CELL_GAP))
@@ -257,7 +258,6 @@ fun ListeningMonthMap(
  * whenever the month changes and never cached across it, since a month that
  * moves backwards in time must show what that month actually held.
  */
-@Composable
 /** One month back or forward. The swipe still works; this makes it visible. */
 @Composable
 private fun MonthChevron(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -301,10 +301,10 @@ fun LibraryListeningMap(modifier: Modifier = Modifier) {
     )
 }
 
-/** 46dp is the widest seven columns fit inside the page's 16dp margins. */
+/** The approved numbers: 16 page margin, 14 card padding, 42 cell, 6 gutter, 6 and 18 radii. */
 private val CARD_PADDING = 14.dp
 private val CARD_RADIUS = 18.dp
 private val CELL_SIZE = 42.dp
-private val CELL_GAP = 5.dp
-private val CELL_CORNER = 4.dp
+private val CELL_GAP = 6.dp
+private val CELL_CORNER = 6.dp
 private val SWIPE_THRESHOLD = 48.dp
