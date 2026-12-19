@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -116,6 +117,13 @@ fun ListeningMonthMap(
     }
 
     val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
+    // One cell size for the whole card, derived from the width rather than
+    // fixed: seven columns plus six equal gutters fill the content box exactly,
+    // so the grid's first column sits on the same left edge as the month name
+    // and its last column ends on the same right edge as the chevrons. A fixed
+    // 40dp cell left the grid short and gave the card four different margins.
+    val contentWidth = LocalConfiguration.current.screenWidthDp.dp - PAGE_GUTTER * 2
+    val cellSize = ((contentWidth - CELL_GAP * 6) / 7).coerceAtLeast(28.dp)
 
     Column(
         modifier
@@ -134,15 +142,16 @@ fun ListeningMonthMap(
             .padding(horizontal = PAGE_GUTTER),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MonthChevron(back = true, enabled = true) { onMonthChange(month.minusMonths(1)) }
+            // The month name sits on the card's own left edge, the same one the
+            // total, the first column and the legend use. Both chevrons live on
+            // the right edge so the title is not pushed in by one of them.
             Text(
                 text = DateTimeFormatter.ofPattern("MMMM yyyy", locale).format(month),
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onBackground,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 10.dp),
+                modifier = Modifier.weight(1f),
             )
+            MonthChevron(back = true, enabled = true) { onMonthChange(month.minusMonths(1)) }
             MonthChevron(back = false, enabled = true) { onMonthChange(month.plusMonths(1)) }
         }
         Text(
@@ -164,7 +173,7 @@ fun ListeningMonthMap(
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.width(CELL_SIZE),
+                    modifier = Modifier.width(cellSize),
                 )
             }
         }
@@ -187,14 +196,14 @@ fun ListeningMonthMap(
                             // cell left by the month's leading offset, so the
                             // grid sat under the wrong weekday letters: the 1st
                             // of a month starting on a Tuesday drew under M.
-                            Spacer(Modifier.size(CELL_SIZE))
+                            Spacer(Modifier.size(cellSize))
                         } else {
                             val date = month.atDay(dayNumber)
                             val future = date.isAfter(today)
                             val shape = RoundedCornerShape(CELL_CORNER)
                             Box(
                                 Modifier
-                                    .size(CELL_SIZE)
+                                    .size(cellSize)
                                     .clip(shape)
                                     .background(
                                         if (future) scheme.surfaceContainerHigh.copy(alpha = 0.4f)
@@ -205,12 +214,6 @@ fun ListeningMonthMap(
                                         else Modifier,
                                     ),
                             )
-                        } else {
-                            // Keeps the first and last weeks in their weekday
-                            // columns: the calendar is only readable if the 1st
-                            // lands under the right letter.
-                            Spacer(Modifier.size(CELL_SIZE))
-                        }
                     }
                 }
                 if (row != rows - 1) Spacer(Modifier.height(CELL_GAP))
