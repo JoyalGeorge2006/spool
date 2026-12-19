@@ -437,7 +437,7 @@ object TopPicks {
      */
     private val preparedCovers = mutableMapOf<String, Pair<TimeSource.Monotonic.ValueTimeMark, TopPick>>()
 
-    private fun stationKey(pick: TopPick): String =
+    internal fun stationKey(pick: TopPick): String =
         "${pick.kind.name}:${pick.watch?.playlistId ?: pick.title}"
 
     /**
