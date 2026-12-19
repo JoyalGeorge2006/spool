@@ -437,8 +437,16 @@ object TopPicks {
      */
     private val preparedCovers = mutableMapOf<String, Pair<TimeSource.Monotonic.ValueTimeMark, TopPick>>()
 
+    /**
+     * What identifies a station for the prepared-covers cache.
+     *
+     * The mood comes first because a mood station carries no playlist and no
+     * title: keying on those alone gave every mood on the dial the same entry,
+     * "MOOD:", so Party, Focus and Chill took one station's queue and one
+     * station's cover between them.
+     */
     internal fun stationKey(pick: TopPick): String =
-        "${pick.kind.name}:${pick.watch?.playlistId ?: pick.title}"
+        "${pick.kind.name}:${pick.mood?.name ?: pick.watch?.playlistId ?: pick.title}"
 
     /**
      * At most the two personal/discovery metadata queues, in parallel, bounded per request.
