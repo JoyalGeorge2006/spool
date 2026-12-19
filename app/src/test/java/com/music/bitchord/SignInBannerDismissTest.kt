@@ -71,7 +71,7 @@ class SignInBannerDismissTest {
  @Test fun signInOutNeverReshowsDismissedCard()=probe(true,false,toggle=true)
  @Test fun profileAddAccountRemainsAvailable() {
   V6ScreenshotTest().installUiHost();var adds=0
-  compose.setContent {BitChordTheme(darkTheme=true){ProfileSettingsPage(false,null,null,null,{},{adds++},{},PaddingValues())}}
+  compose.setContent {BitChordTheme(darkTheme=true){ProfileSettingsPage(false,null,null,null,null,{},{adds++},{},PaddingValues())}}
   compose.onNodeWithText("Add account").assertIsDisplayed().performClick();assertEquals(1,adds)
  }
 }

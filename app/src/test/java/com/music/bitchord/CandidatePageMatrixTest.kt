@@ -55,7 +55,7 @@ abstract class CandidatePageMatrixBase {
       page=="Explore" -> fixture.ExploreWithChrome(padding,floatingHeader=true)
       page=="Library" -> fixture.LibraryWithChrome(padding,floatingHeader=true)
       page=="Search" -> fixture.SearchWithChrome(padding,floatingHeader=true)
-      page=="Profile" -> ProfileSettingsPage(false,null,null,null,{},{},{},padding)
+      page=="Profile" -> ProfileSettingsPage(false,null,null,null,null,{},{},{},padding)
       page=="SwitchProfile" -> AccountSettingsPage(false,emptyList(),null,null,{_,_->},{},{},padding)
       page=="ManageAccounts" -> AccountSettingsPage(true,emptyList(),null,null,{_,_->},{},{},padding)
       page=="AboutDeveloper" -> AboutDeveloperPage(padding,{},{})

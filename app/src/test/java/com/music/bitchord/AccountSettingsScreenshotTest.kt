@@ -46,7 +46,7 @@ abstract class AccountSettingsScreenshotTestBase {
       onSignIn={adds++},onSignOut={},onAccountScrobbling={services++;nav.push(AppRoute.AccountScrobbling)},onEqualizer={},onOpenReplay={},onLyricsSources={},
       onTranslationLanguage={},onSources={},onListenTogether={},onWearOs={},onSpotifyCanvasAuth={},onAppLanguage={},
       onEditSignatureApi={},onConfirmBitPerfect={},onConfirmFixedVolume={},contentPadding=PaddingValues(top=56.dp,bottom=20.dp))
-     AppRoute.Profile -> ProfileSettingsPage(saved.isNotEmpty(),if(active=="p")"Personal" else "Music channel",null,null,
+     AppRoute.Profile -> ProfileSettingsPage(saved.isNotEmpty(),if(active=="p")"Personal" else "Music channel",null,null,null,
       {nav.push(AppRoute.SwitchProfile)},{adds++},{nav.push(AppRoute.ManageAccounts)},PaddingValues(top=56.dp,bottom=20.dp))
      AppRoute.AccountScrobbling -> AccountAndScrobblingScreen(signedIn=true,account=null,channelName="Personal",
       onSignIn={adds++},onSwitchChannel={nav.push(AppRoute.SwitchProfile)},onSignOut={},onOpenListenBrainzLogin={},
