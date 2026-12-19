@@ -120,13 +120,19 @@ class SpeedDialCoversTest {
         assertEquals(songs, TopPicks.queue(daily).getOrThrow())
     }
 
-    @Test fun aSingleLoadedCoverIsNotCopiedOntoEveryTile() {
+    /**
+     * One cover for six tiles is what a signed-out, half-loaded start looks
+     * like. The tile that owns the cover keeps it and the rest reuse it rather
+     * than going blank: a hole is the first thing the listener sees, and the
+     * next build rotates the covers anyway.
+     */
+    @Test fun aSingleLoadedCoverIsReusedRatherThanBlankingTiles() {
         val own = TopPick(TopPickKind.DAILY, images = listOf("https://art/1"))
         val others = listOf(TopPickKind.FRESH, TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY).map { TopPick(it) } +
             listOf(TopPickMood.FEEL_GOOD, TopPickMood.CHILL).map { TopPick(TopPickKind.MOOD, mood = it) }
         val out = TopPicks.fillCovers(listOf(own) + others, listOf("https://art/1"))
         assertEquals(listOf("https://art/1"), out[0].images)
-        assertTrue(out.drop(1).all { it.images.isEmpty() })
+        assertTrue(out.all { it.images.isNotEmpty() }, "a tile was left blank: $out")
     }
 
     @Test fun borrowedCoversStayDistinctWhileThePoolHasMore() {
