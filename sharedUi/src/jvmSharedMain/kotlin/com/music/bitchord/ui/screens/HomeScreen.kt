@@ -9,6 +9,7 @@ import com.music.bitchord.ui.festive.GoldenLogo
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -835,8 +836,10 @@ private fun SpeedDialTile(
     // through. A tile now asks when it is on screen or within one row of it,
     // which is what "load just ahead of the scroll" means for a grid that does
     // not scroll itself.
-    val windowHeightPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
-    var inReach by remember { mutableStateOf(true) }
+    val windowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx()
+    }
+    var inReach by remember { mutableStateOf(false) }
     // The whole tile is the tap and long-press target.
     Box(
         modifier

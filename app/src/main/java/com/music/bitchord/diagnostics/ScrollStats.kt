@@ -41,7 +41,9 @@ object ScrollStats {
             if (ms > worstMs) worstMs = ms
             if (samples.size < MAX_SAMPLES) samples += ms
         }
-        stats.addStateProvider { _, _ -> mapOf("screen" to "Listen") }
+        // No UI-state tag: the window this counts in is the scroll itself, which
+        // is stricter than a screen label - frames outside a scroll are not
+        // counted at all.
         jankStats = stats
     }
 
