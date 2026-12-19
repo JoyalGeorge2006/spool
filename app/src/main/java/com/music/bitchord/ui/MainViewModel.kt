@@ -1662,11 +1662,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_signedIn.value) return
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
+        // The slot is reserved for as long as this request can still land: the
+        // shelf is prepended above everything already on screen, and a prepend
+        // with nothing holding its place is what pushed the whole page down.
+        _homeRecentlyPlayedLoading.value = true
         viewModelScope.launch {
-            YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
-                // A full load that started meanwhile fetches Recents itself.
-                if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+            try {
+                YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
+                    // A full load that started meanwhile fetches Recents itself.
+                    if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
+                    shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                }
+            } finally {
+                if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
             }
         }
     }

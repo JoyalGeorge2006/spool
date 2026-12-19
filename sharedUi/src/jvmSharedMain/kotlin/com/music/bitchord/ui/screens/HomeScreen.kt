@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
@@ -111,7 +112,6 @@ import com.music.bitchord.ui.components.V6SectionHeader
 import com.music.bitchord.ui.components.SignInBanner
 import com.music.bitchord.ui.components.feedMoreSkeleton
 import com.music.bitchord.ui.components.feedSkeleton
-import com.music.bitchord.ui.components.recentlyPlayedSkeleton
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.trackColumnWidth
 
@@ -288,18 +288,14 @@ fun HomeScreen(
             }
             when (state) {
                 is UiState.Loading -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
-                    }
+                    if (recentlyPlayedLoading) recentsPlaceholder(onHistoryClick)
                     feedSkeleton()
                 }
                 is UiState.Error -> item {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
-                    }
+                    if (recentlyPlayedLoading) recentsPlaceholder(onHistoryClick)
                     itemsIndexedShelves(
                         shelves = state.data,
                         onItemClick = onItemClick,
@@ -391,6 +387,36 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                 )
             }
         }
+    }
+}
+
+/**
+ * The Recents slot while that shelf is on its way.
+ *
+ * It is the real shelf drawn with four empty rows, not a separate skeleton:
+ * the same heading, the same card, the same rows, so the shelf that lands
+ * replaces the contents and moves nothing on the page. A skeleton of a
+ * different height is what made every shelf under it jump when Recents
+ * arrived and pushed them down.
+ */
+private fun LazyListScope.recentsPlaceholder(onHistoryClick: (() -> Unit)?) {
+    item(key = "skeleton:recently-played") {
+        RecentShelf(
+            shelf = HomeShelf(
+                title = RECENTS_TITLE,
+                items = List(RECENT_TRACKS_PER_COLUMN) {
+                    ShelfItem(title = "", subtitle = "", thumbnailUrl = null, videoId = null, browseId = null)
+                },
+                layout = ShelfLayout.LIST,
+            ),
+            onItemClick = { _, _ -> },
+            onItemLongPress = null,
+            currentSong = null,
+            isPlaying = false,
+            headerTitle = stringResource(Res.string.home_jump_back_in),
+            headerActionLabel = if (onHistoryClick != null) stringResource(Res.string.home_recent) else null,
+            onHeaderAction = onHistoryClick,
+        )
     }
 }
 
