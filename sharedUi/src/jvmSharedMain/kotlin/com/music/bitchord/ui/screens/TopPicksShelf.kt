@@ -143,7 +143,6 @@ private val TopPickShape = RoundedCornerShape(12.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
-@Composable
 /**
  * How many covers the row asks for before it is laid out.
  *
@@ -153,6 +152,7 @@ private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTIO
  */
 private const val PREFETCH_COVERS = 6
 
+@Composable
 internal fun TopPicksShelf(
     picks: List<TopPick>,
     /** The account's name, for "Kushagra's Station". Null shows "Your Station". */
@@ -274,6 +274,8 @@ internal fun DialCollageArt(
     images: List<String>,
     modifier: Modifier = Modifier,
     question: Boolean = false,
+    /** What the tile is, for the monogram a coverless cell falls back to. */
+    title: String = "",
     /** Pixels one of the four cells draws. Each cell asks for its own. */
     cellPx: Int = CARD_ART_PX,
     /** The page's cover timing, when the caller is measuring one. */
@@ -789,10 +791,12 @@ internal fun StationQueueArt(
             val context = coil3.compose.LocalPlatformContext.current
             AsyncImage(
                 model = remember(url, requestPx) {
+                    // Coil 3 has no per-request crossfade switch, so the pop
+                    // below rides on the loader's own 200ms fade rather than
+                    // replacing it. A hard swap needs the transition set on a
+                    // dedicated loader; noted rather than pretended.
                     coil3.request.ImageRequest.Builder(context)
                         .data(url.artworkAt(requestPx))
-                        // This tile's arrival is its own pop, not the page's fade.
-                        .crossfade(false)
                         .build()
                 },
                 contentDescription = null,
