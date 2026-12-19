@@ -79,6 +79,13 @@
           close up as it shrinks, and the glyphs — which are padded in, not sized
           by the box — hold 22dp until there is genuinely no room.
         -->
+        <!--
+          Bare glyphs, no container behind them: the pill this widget carried in
+          the mockups read as a row of buttons, and at 110dp the band is already
+          the brightest thing on the artwork. The touch target is still the full
+          @dimen/widget_button_compact; only the visible pill is gone, so the
+          glyph keeps 24dp with 12dp of padding around it.
+        -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -89,7 +96,6 @@
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_button_compact"
                 android:layout_weight="1"
-                android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_previous"
                 android:padding="12dp"
                 android:src="@drawable/ic_widget_previous" />
@@ -99,7 +105,6 @@
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_button_compact"
                 android:layout_weight="1"
-                android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_play"
                 android:padding="12dp"
                 android:src="@drawable/ic_widget_play" />
@@ -109,7 +114,6 @@
                 android:layout_width="0dp"
                 android:layout_height="@dimen/widget_button_compact"
                 android:layout_weight="1"
-                android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_next"
                 android:padding="12dp"
                 android:src="@drawable/ic_widget_next" />

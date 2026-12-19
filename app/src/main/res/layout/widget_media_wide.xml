@@ -63,11 +63,15 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!--
+          Bare glyphs, no container: same treatment as the 2x2. The three sit in
+          the right-hand half of the band, on the artwork, at a full 48dp target
+          each with a 24dp glyph.
+        -->
         <ImageView
             android:id="@+id/widget_previous"
             android:layout_width="@dimen/widget_button_wide"
             android:layout_height="@dimen/widget_button_wide"
-            android:background="@drawable/widget_transport_button"
             android:contentDescription="@string/widget_previous"
             android:padding="12dp"
             android:src="@drawable/ic_widget_previous" />
@@ -76,7 +80,6 @@
             android:id="@+id/widget_toggle"
             android:layout_width="@dimen/widget_button_wide"
             android:layout_height="@dimen/widget_button_wide"
-            android:background="@drawable/widget_transport_button"
             android:contentDescription="@string/widget_play"
             android:padding="12dp"
             android:src="@drawable/ic_widget_play" />
@@ -85,7 +88,6 @@
             android:id="@+id/widget_next"
             android:layout_width="@dimen/widget_button_wide"
             android:layout_height="@dimen/widget_button_wide"
-            android:background="@drawable/widget_transport_button"
             android:contentDescription="@string/widget_next"
             android:padding="12dp"
             android:src="@drawable/ic_widget_next" />
