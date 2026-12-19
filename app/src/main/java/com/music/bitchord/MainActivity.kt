@@ -452,6 +452,15 @@ class MainActivity : AppCompatActivity() {
                 window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })
+        // The Listen page's scroll report: frame timings from the platform's own
+        // metrics, written into the diagnostics text when a scroll stops.
+        com.music.bitchord.diagnostics.ScrollStats.attach(window)
+        com.music.bitchord.ui.screens.ScrollWatch.onStart = { name ->
+            com.music.bitchord.diagnostics.ScrollStats.begin(name)
+        }
+        com.music.bitchord.ui.screens.ScrollWatch.onStop = { name ->
+            com.music.bitchord.diagnostics.ScrollStats.end(name)
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()

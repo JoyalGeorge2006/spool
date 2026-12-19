@@ -410,6 +410,9 @@ dependencies {
 
     // ---- Images: Coil 3 + Palette (dominant colors for the mesh gradient) ----
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
+    // Frame timing for the Listen scroll report; reads the platform's own
+    // FrameMetrics, nothing else.
+    implementation("androidx.metrics:performance-jankstats:1.0.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
     // Title logos are PNG, but artist signatures are usually SVG — without
     // this Coil can't decode them (see ArtistSignatureRepository).

@@ -288,6 +288,17 @@ internal fun artworkPxFor(widthDp: Float, density: Float, oversample: Float = 1.
  */
 internal fun coverStep(px: Int): Int = COVER_STEPS.firstOrNull { it >= px } ?: COVER_STEPS.last()
 
+/**
+ * What to ask the catalogue for, given the pixels a surface draws.
+ *
+ * Every distinct pixel count is a distinct URL, a distinct disk entry and a
+ * distinct download, so a surface asks at a step rather than at its own width:
+ * a cover fetched for one surface is then the cover the next one draws. Asking
+ * at the drawn width instead, which the collage cells used to do, meant a
+ * 101px cell and a 108px cell were two downloads of the same picture.
+ */
+internal fun requestPxFor(drawnPx: Int): Int = coverStep(drawnPx)
+
 /** 240 for a row, 360 for a tile on a 3x phone, 480 and 720 for cards. */
 internal val COVER_STEPS = intArrayOf(240, 360, 480, 720)
 
@@ -306,12 +317,21 @@ internal fun DialCollageArt(
     title: String = "",
     /** Pixels one of the four cells draws. Each cell asks for its own. */
     cellPx: Int = CARD_ART_PX,
+    /** Whether the cells may ask for their covers yet. See [StationQueueArt]. */
+    enabled: Boolean = true,
     /** The page's cover timing, when the caller is measuring one. */
     covers: CoverRun? = null,
 ) {
     Box(modifier) {
         if (images.size < 4) {
-            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx, covers = covers, title = title)
+            StationQueueArt(
+                images,
+                Modifier.fillMaxSize(),
+                px = cellPx,
+                covers = covers,
+                title = title,
+                enabled = enabled,
+            )
         } else {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 for (row in 0 until 2) {
@@ -322,6 +342,7 @@ internal fun DialCollageArt(
                                 px = cellPx,
                                 covers = covers,
                                 modifier = Modifier.weight(1f).fillMaxSize(),
+                                enabled = enabled,
                             )
                         }
                     }
@@ -352,6 +373,8 @@ private fun CollageCell(
     px: Int,
     covers: CoverRun? = null,
     modifier: Modifier = Modifier,
+    /** Whether this cell may ask for its cover yet. See [StationQueueArt]. */
+    enabled: Boolean = true,
 ) {
     var attempt by remember(url) { mutableIntStateOf(0) }
     var gaveUp by remember(url) { mutableStateOf(false) }
@@ -366,13 +389,15 @@ private fun CollageCell(
     // Each cell arrives the way a station tile's cover does: a short spring
     // rather than a hard cut into the grid.
     var arrived by remember(url) { mutableStateOf(false) }
+    var fromCache by remember(url) { mutableStateOf(false) }
     val pop by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (arrived) 1f else 0.92f,
+        targetValue = if (arrived || fromCache) 1f else 0.92f,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cell-pop",
     )
     Box(modifier.background(CoverColors.of(url) ?: MaterialTheme.colorScheme.surfaceVariant)) {
-        if (url != null && !gaveUp) {
+        if (url != null && !gaveUp && enabled) {
+            PerfCounters.imageRequests++
             key(attempt) {
                 LaunchedEffect(url, attempt) { if (attempt == 0) covers?.request(url) }
                 // One request, at the size the cell draws. A quarter of a tile
@@ -380,7 +405,7 @@ private fun CollageCell(
                 // picture, only a second download: four cells were eight
                 // requests per collage.
                 AsyncImage(
-                    model = url.artworkAt(px),
+                    model = url.artworkAt(requestPxFor(px)),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -388,7 +413,11 @@ private fun CollageCell(
                         scaleY = 1.08f * pop
                     },
                     onSuccess = { state ->
-                        arrived = true
+                        if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                            fromCache = true
+                        } else {
+                            arrived = true
+                        }
                         // This is the only image the cell asks for now, so it is
                         // also the moment a cover first drew: the page's own
                         // timing hangs off it.
@@ -801,17 +830,23 @@ internal fun StationQueueArt(
      * monogram. A tile is never blank and never a glyph.
      */
     title: String = "",
+    /**
+     * Whether this tile may ask for its cover yet. A tile below the fold holds
+     * its flat colour and asks when it comes within a row of the screen, so the
+     * work follows the scroll instead of landing on the first frame.
+     */
+    enabled: Boolean = true,
 ) {
     var index by remember(images) { mutableIntStateOf(0) }
     var loaded by remember(images, index) { mutableStateOf(false) }
     var widthPx by remember { mutableIntStateOf(0) }
-    val enabled = LocalArtworkImages.current
-    val url = images.getOrNull(index).takeIf { enabled }
+    val artworkAllowed = LocalArtworkImages.current && enabled
+    val url = images.getOrNull(index).takeIf { artworkAllowed }
     // Enough source pixels for the box's own width and the 8% zoom, and no
     // more. The old 640 floor made a 300px tile fetch 640px: twice the bytes
     // for pixels nothing draws. A caller that measured the box passes its
     // figure instead, so the fetch matches the surface exactly.
-    val requestPx = px ?: (widthPx * 1.08f).toInt().coerceIn(64, 1600)
+    val requestPx = requestPxFor(px ?: (widthPx * 1.08f).toInt().coerceIn(64, 1600))
     // Two seconds, then this tile stops waiting. The candidates behind the
     // first are covers the screen has already loaded, so the next attempt is
     // served from memory rather than from the network - which is the whole
@@ -825,8 +860,11 @@ internal fun StationQueueArt(
     // The cover arrives with a pop rather than a dissolve: he asked to see it
     // land. Scale only, no alpha, so the borrowed cover underneath never
     // shows through as a ghost.
+    // A cover that came out of the memory cache is already there: animating it
+    // in makes a scroll through cached art look like it is loading again.
+    var fromCache by remember(url) { mutableStateOf(false) }
     val pop by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (loaded) 1f else 0.92f,
+        targetValue = if (loaded || fromCache) 1f else 0.92f,
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cover-pop",
     )
@@ -842,6 +880,7 @@ internal fun StationQueueArt(
         MonogramArt(title)
         LaunchedEffect(url) { if (url != null) covers?.request(url) }
         if (url != null) {
+            PerfCounters.imageRequests++
             // First stage: the 64px copy of the same cover. A few kB, so the
             // tile has the right picture on it almost at once; the size it
             // actually draws lands over the top of this.
@@ -875,7 +914,11 @@ internal fun StationQueueArt(
                     scaleY = 1.08f * pop
                 },
                 onSuccess = { state ->
-                    loaded = true
+                    if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                        fromCache = true
+                    } else {
+                        loaded = true
+                    }
                     if (!pixels) {
                         pixels = true
                         covers?.drawn()

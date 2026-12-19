@@ -719,6 +719,11 @@ private fun MadeForTonight(
             onAction = onRefresh,
             actionIcon = Icons.Rounded.Refresh,
         )
+        // The scroll the listener is doing, reported to whatever is measuring
+        // frames. Nothing here collects anything itself.
+        LaunchedEffect(listState.isScrollInProgress) {
+            if (listState.isScrollInProgress) ScrollWatch.start("Listen") else ScrollWatch.stop("Listen")
+        }
         // Speed dial: nine tiles in a 3x3 grid, all in view, no paging.
         val pins by com.music.bitchord.data.DialPins.keys.collectAsStateWithLifecycle()
         val dials = picks.take(9)
@@ -739,29 +744,12 @@ private fun MadeForTonight(
             val density = LocalDensity.current.density
             val tileDp = (maxWidth - 20.dp) / 3
             val tilePx = artworkPxFor(tileDp.value, density)
-            // Every cover on the dial is asked for the moment the row is known,
-            // in grid order and at the size the tiles draw, so the fetch
-            // overlaps the rest of the page instead of starting when each tile
-            // is laid out. One request per cover: a URL already asked for is
-            // never asked for again.
-            val prefetchContext = coil3.compose.LocalPlatformContext.current
-            val askedFor = remember { HashSet<String>() }
-            LaunchedEffect(dials, tilePx) {
-                val loader = coil3.SingletonImageLoader.get(prefetchContext)
-                dials.forEach { pick ->
-                    pick.images.forEach { image ->
-                        val url = image.artworkAt(tilePx) ?: return@forEach
-                        if (askedFor.add(url)) {
-                            loader.enqueue(
-                                coil3.request.ImageRequest.Builder(prefetchContext)
-                                    .data(url)
-                                    .size(tilePx, tilePx)
-                                    .build(),
-                            )
-                        }
-                    }
-                }
-            }
+            // No prefetch pass. It used to enqueue every cover on the dial the
+            // moment the row was known - twenty-five requests, each decoded
+            // into memory - and then the tiles asked for the same covers again
+            // as they composed, which happens in the same frame. A request the
+            // tile itself makes arrives no later than a prefetched one, so the
+            // prefetch only doubled the work the loader had to queue.
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 // The page scrolls, not the grid: it gives the gesture back and
@@ -841,6 +829,14 @@ private fun SpeedDialTile(
         else -> null
     }
     val shape = RoundedCornerShape(14.dp)
+    // One row of reach. The grid is a fixed block inside the page, so before
+    // this every tile asked for its cover the moment the page composed: a whole
+    // dial of decodes, all landing on the frames the listener was scrolling
+    // through. A tile now asks when it is on screen or within one row of it,
+    // which is what "load just ahead of the scroll" means for a grid that does
+    // not scroll itself.
+    val windowHeightPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    var inReach by remember { mutableStateOf(true) }
     // The whole tile is the tap and long-press target.
     Box(
         modifier
@@ -848,6 +844,13 @@ private fun SpeedDialTile(
             .aspectRatio(1f)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .onGloballyPositioned { coords ->
+                val top = coords.positionInWindow().y
+                val height = coords.size.height.toFloat()
+                val reach = height
+                val within = top < windowHeightPx + reach && top + height > -reach
+                if (within != inReach) inReach = within
+            }
             .longPressMenuClickable(
                 onClick = { onClick(pick, text.title) },
                 onLongClick = { menuOpen = true },
@@ -856,21 +859,48 @@ private fun SpeedDialTile(
         when {
             pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
                 pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2, covers = covers, title = text.title)
+                DialCollageArt(
+                    pick.images,
+                    Modifier.fillMaxSize(),
+                    cellPx = tilePx / 2,
+                    covers = covers,
+                    title = text.title,
+                    enabled = inReach,
+                )
             pick.mood != null && pick.images.isEmpty() ->
-                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx, covers = covers, title = text.title)
+                StationQueueArt(
+                    emptyList(),
+                    Modifier.fillMaxSize(),
+                    px = tilePx,
+                    covers = covers,
+                    title = text.title,
+                    enabled = inReach,
+                )
             pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
-                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx, covers = covers, title = text.title)
+                StationQueueArt(
+                    pick.images,
+                    Modifier.fillMaxSize(),
+                    px = tilePx,
+                    covers = covers,
+                    title = text.title,
+                    enabled = inReach,
+                )
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
             else -> {
                 val raw = pick.images.firstOrNull()
-                val url = raw?.artworkAt(tilePx)
-                // The same arrival the station tiles use: the cover lands with
-                // a short spring rather than a hard cut.
+                // Asked for at the step the surface draws at, so a cover already
+                // fetched for another surface is the same URL and the same cache
+                // entry rather than a second download a few pixels different.
+                val url = raw?.artworkAt(requestPxFor(tilePx))
+                // The cover lands with a short spring rather than a hard cut,
+                // unless it came out of the memory cache: then it is already
+                // there, and animating it makes a scroll through cached art
+                // look like it is loading again.
                 var arrived by remember(url) { mutableStateOf(false) }
+                var cached by remember(url) { mutableStateOf(false) }
                 val pop by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (arrived) 1f else 0.92f,
+                    targetValue = if (arrived || cached) 1f else 0.92f,
                     animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
                     label = "tile-pop",
                 )
@@ -878,28 +908,35 @@ private fun SpeedDialTile(
                 // The cover's own colour under it, then the 64px copy, then the
                 // size this tile draws.
                 Box(Modifier.fillMaxSize().background(CoverColors.of(raw) ?: MaterialTheme.colorScheme.surfaceVariant)) {
-                    AsyncImage(
-                        model = remember(url) { raw?.artworkAt(SMALL_COVER_PX) },
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        onSuccess = { covers?.drawn() },
-                    )
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            scaleX = 1.08f * pop
-                            scaleY = 1.08f * pop
-                        },
-                        onSuccess = { state ->
-                            arrived = true
-                            CoverColors.learn(raw, state)
-                            covers?.settled()
-                        },
-                        onError = { covers?.settled() },
-                    )
+                    if (inReach && url != null) {
+                        PerfCounters.imageRequests++
+                        AsyncImage(
+                            model = remember(url) { raw?.artworkAt(SMALL_COVER_PX) },
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            onSuccess = { covers?.drawn() },
+                        )
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = 1.08f * pop
+                                scaleY = 1.08f * pop
+                            },
+                            onSuccess = { state ->
+                                if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                                    cached = true
+                                } else {
+                                    arrived = true
+                                }
+                                CoverColors.learn(raw, state)
+                                covers?.settled()
+                            },
+                            onError = { covers?.settled() },
+                        )
+                    }
                 }
             }
         }

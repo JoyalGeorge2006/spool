@@ -1974,6 +1974,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // own, and never a third version in between. It used to stay for
             // the whole hour, which is why a cold start showed last hour's art.
             val rowOnScreen = !_topPicks.value.isNullOrEmpty()
+            // A row saved in this hour, with art on every tile, is the row this
+            // build would produce. Rebuilding it behind the paint put a whole
+            // catalogue fetch on the frames he was scrolling through, on every
+            // launch. The row is refreshed when the hour turns, when a tile has
+            // no art, and when it was saved by other rules, which decode()
+            // already threw away.
+            if (!rebuild && stored != null && stored.day == slot && restoredTaste != null &&
+                stored.picks.size == 9 && stored.picks.all { it.images.isNotEmpty() }
+            ) {
+                _topPicksLoading.value = false
+                topPicksSlotShown = stored.day
+                return@launch
+            }
             _topPicksLoading.value = _topPicks.value == null
             val picks = buildTopPicks(identity, generation)?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
@@ -2009,6 +2022,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             if (!current()) return@launch
             if (prepared != picks || rowOnScreen) {
+                com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
                 _topPicks.value = prepared
                 withContext(Dispatchers.IO) {
                     runCatching {
