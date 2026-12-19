@@ -281,7 +281,7 @@ internal fun DialCollageArt(
 ) {
     Box(modifier) {
         if (images.size < 4) {
-            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx, covers = covers)
+            StationQueueArt(images, Modifier.fillMaxSize(), px = cellPx, covers = covers, title = title)
         } else {
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 for (row in 0 until 2) {
@@ -438,7 +438,7 @@ private fun TopPickCard(
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             when (pick.kind) {
                 TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION -> {
-                    StationQueueArt(pick.images, Modifier.fillMaxSize(), px = cardPx)
+                    StationQueueArt(pick.images, Modifier.fillMaxSize(), px = cardPx, title = text.title)
                 }
                 TopPickKind.MOOD -> {
                     MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, Modifier.fillMaxSize())
@@ -743,6 +743,11 @@ internal fun StationQueueArt(
     px: Int? = null,
     /** The page's cover timing, when the caller is measuring one. */
     covers: CoverRun? = null,
+    /**
+     * What this tile is, for the one state that has no cover to draw: the
+     * monogram. A tile is never blank and never a glyph.
+     */
+    title: String = "",
 ) {
     var index by remember(images) { mutableIntStateOf(0) }
     var loaded by remember(images, index) { mutableStateOf(false) }
@@ -754,26 +759,71 @@ internal fun StationQueueArt(
     // for pixels nothing draws. A caller that measured the box passes its
     // figure instead, so the fetch matches the surface exactly.
     val requestPx = px ?: (widthPx * 1.08f).toInt().coerceIn(64, 1600)
+    // Two seconds, then this tile stops waiting. The candidates behind the
+    // first are covers the screen has already loaded, so the next attempt is
+    // served from memory rather than from the network - which is the whole
+    // reason a slow connection can no longer leave a tile empty.
     LaunchedEffect(url, loaded) {
         if (url != null && !loaded) {
-            delay(8_000L)
-            index++ // bounded by the three distinct covers in this prepared queue
+            delay(2_000L)
+            if (!loaded) index++
         }
     }
+    // The cover arrives with a pop rather than a dissolve: he asked to see it
+    // land. Scale only, no alpha, so the borrowed cover underneath never
+    // shows through as a ghost.
+    val pop by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (loaded) 1f else 0.92f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 3_000f),
+        label = "cover-pop",
+    )
     Box(modifier.testTag(if (loaded) "station-art-loaded" else if (url == null) "station-art-fallback" else "station-art-loading").clip(androidx.compose.ui.graphics.RectangleShape)
         .onSizeChanged { widthPx = it.width }
         .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        if (!loaded) {
-            Text("♪", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.headlineMedium)
-        }
+        // Behind the cover, always: the monogram of what this tile is. It is
+        // what shows while a cover is in flight and what stays if none ever
+        // comes, so a tile is never an empty box and never a music note.
+        MonogramArt(title)
         LaunchedEffect(url) { if (url != null) covers?.request(url) }
-        if (url != null) AsyncImage(
-            model = url.artworkAt(requestPx), contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f },
-            onSuccess = { loaded = true; covers?.settled() },
-            onError = { index++; covers?.settled() },
+        if (url != null) {
+            val context = coil3.compose.LocalPlatformContext.current
+            AsyncImage(
+                model = remember(url, requestPx) {
+                    coil3.request.ImageRequest.Builder(context)
+                        .data(url.artworkAt(requestPx))
+                        // This tile's arrival is its own pop, not the page's fade.
+                        .crossfade(false)
+                        .build()
+                },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1.08f * pop
+                    scaleY = 1.08f * pop
+                },
+                onSuccess = { loaded = true; covers?.settled() },
+                onError = { index++; covers?.settled() },
+            )
+        }
+    }
+}
+
+/**
+ * The title's first letter on the theme's container colour.
+ *
+ * The one thing a tile can show when there is genuinely nothing to show: first
+ * launch, offline, an empty borrow pool. A monogram is not a cover and does not
+ * pretend to be one; a blank box and a music note were both ruled out.
+ */
+@Composable
+internal fun MonogramArt(title: String) {
+    val letter = title.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+    if (letter.isEmpty()) return
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+        Text(
+            text = letter,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.displaySmall,
         )
     }
 }
