@@ -619,7 +619,11 @@ fun TopBarAccountButton(
 @Composable
 private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier: Modifier = Modifier) {
     val currentFraction by rememberUpdatedState(pullFraction)
-    val pulling by remember { derivedStateOf { currentFraction() > 0f } }
+    // A deliberate pull, not the first millimetre of an overscroll. The puck
+    // rests under the bar's edge, which on Listen is exactly where the search
+    // entry sits, so a fraction barely above zero put a spinner in a field
+    // nobody had touched.
+    val pulling by remember { derivedStateOf { currentFraction() >= PUCK_MIN_FRACTION } }
     if (!refreshing && !pulling) return
 
     val travel = with(LocalDensity.current) { (PUCK_REST + PUCK_SIZE).toPx() }
@@ -690,7 +694,10 @@ private val ACTION_GAP = 8.dp
 private val ACTION_EDGE_INSET = 1.5.dp
 
 /** How far below the bar's edge the puck rests while a refresh runs. */
-private val PUCK_REST = 16.dp
+private val PUCK_REST = 12.dp
+
+/** How far a pull has to go before the puck is drawn at all. */
+private const val PUCK_MIN_FRACTION = 0.2f
 
 /** Headroom for the damped travel past the threshold. */
 private val PUCK_OVERSHOOT = 20.dp
