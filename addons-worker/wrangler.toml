@@ -1,0 +1,13 @@
+# Spool addons: the BitChord addon protocol in front of Audius and the Internet
+# Archive, on Joyal's own Cloudflare account (free plan).
+#
+# A worker of its own, deliberately: it has nothing to do with the app's build
+# or release pipelines, so deploying it can never start an APK build, and it
+# shares no route, script or binding with Discovery Loop.
+name = "spool-addons"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# No bindings, no KV, no D1: the worker is stateless and answers only small
+# JSON, so there is nothing to configure and nothing that can drift.
+workers_dev = true
