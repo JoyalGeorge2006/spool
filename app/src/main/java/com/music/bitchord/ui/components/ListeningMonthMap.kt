@@ -162,7 +162,14 @@ fun ListeningMonthMap(
                 Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
                     for (column in 0 until 7) {
                         val dayNumber = row * 7 + column - offset + 1
-                        if (dayNumber in 1..length) {
+                        if (dayNumber !in 1..length) {
+                            // A day this month does not have still occupies its
+                            // column. Emitting nothing here shifted every later
+                            // cell left by the month's leading offset, so the
+                            // grid sat under the wrong weekday letters: the 1st
+                            // of a month starting on a Tuesday drew under M.
+                            Spacer(Modifier.size(CELL_SIZE))
+                        } else {
                             val date = month.atDay(dayNumber)
                             val future = date.isAfter(today)
                             val shape = RoundedCornerShape(CELL_CORNER)
