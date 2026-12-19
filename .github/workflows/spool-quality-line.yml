@@ -579,11 +579,13 @@ jobs:
           }
         }
         PROOFEOF
-    - name: Record the Library screenshots
+    - name: Record the screenshots
       run: |
         set -o pipefail
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
-          :app:testDevDebugUnitTest --tests 'com.music.bitchord.LibraryHeatMapScreenshotTest' \
+          :app:testDevDebugUnitTest \
+          --tests 'com.music.bitchord.LibraryHeatMapScreenshotTest' \
+          --tests 'com.music.bitchord.ProfileAndSourcesScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/proof.log
