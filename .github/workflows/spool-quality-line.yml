@@ -534,6 +534,11 @@ jobs:
         api-level: 36
         target: default
         arch: x86_64
+        # A phone-sized AVD from the start. The AOSP default is 320x640, which
+        # cannot hold a 4x2 widget, and forcing the size with `wm size` after
+        # boot left the display without a colour buffer: every screencap came
+        # back as the same black frame.
+        profile: pixel_6
         disable-animations: true
         emulator-boot-timeout: 2700
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect

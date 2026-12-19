@@ -313,10 +313,22 @@ def main():
     if not wait_ready():
         return 1
     # The default AOSP image boots at 320x640, which has no room for a 4x2
-    # widget. Ask for a phone-sized screen before anything is placed.
-    adb("shell wm size 1080x2400")
-    adb("shell wm density 420")
-    time.sleep(5)
+    # widget, so the job asks the runner for a phone-sized AVD profile instead.
+    # Overriding the size here with `wm size` was tried and is not used: on this
+    # image the override leaves the display without a colour buffer, and every
+    # screencap comes back as an identical black frame (12504 bytes each, one
+    # for every step) while the widgets are still placed behind it. If the
+    # screen is already phone-sized, leave it alone.
+    if W < 720:
+        print("  screen is", W, "wide: asking for a phone-sized one")
+        adb("shell wm size 1080x2400")
+        adb("shell wm density 420")
+        time.sleep(5)
+        size = adb("shell wm size")
+        m = re.search(r"(\d+)x(\d+)", size)
+        if m:
+            W, H = int(m.group(1)), int(m.group(2))
+        print("  screen now", W, H)
     # The screen has to be on and stay on: a black framebuffer cannot be aimed
     # at, and every screenshot would be the same solid frame.
     adb("shell svc power stayon true")
