@@ -541,7 +541,11 @@ jobs:
         profile: pixel_6
         disable-animations: true
         emulator-boot-timeout: 2700
-        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        # swiftshader_indirect left the launcher's own surface black on this
+        # image: the screenshots came back as a bare status bar, and uiautomator
+        # answered "null root node" because there was nothing drawn to walk.
+        # guest renders in software inside the guest, which does draw it.
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest
         # One command per line: the runner executes each line on its own, so a
         # multi-line loop or an if-block is a syntax error rather than a slow
         # step. The waiting and the install retries live in tools/widget-proof.py,
