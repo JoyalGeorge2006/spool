@@ -100,6 +100,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import com.music.bitchord.ui.components.AccountAvatar
 import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.components.v6PageTitleStyle
 import androidx.compose.material3.Text
@@ -523,6 +524,17 @@ fun SettingsScreen(
             SearchableSettingsGroup(search, shape = HomeGroupShape, dividerInset = BARE_TEXT_INSET) {
                 row("Account", "profile", "youtube", "signed in") {
                     SettingsRow(iconTile = false, monochromeBadge = true, icon = SfIcons.Person,
+                        // The listener's own face where the glyph used to sit,
+                        // with the glyph underneath it while the photo loads.
+                        iconContent = {
+                            AccountAvatar(
+                                name = currentProfileName?.takeIf { it.isNotBlank() } ?: account?.name,
+                                photoUrl = account?.thumbnailUrl,
+                                signedIn = signedIn,
+                                size = 32.dp,
+                            )
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                        },
                         title = currentProfileName?.takeIf { signedIn && it.isNotBlank() } ?: account?.name?.takeIf { signedIn && it.isNotBlank() } ?: stringResource(R.string.not_signed_in),
                         subtitle = account?.email?.takeIf { signedIn && it.isNotBlank() } ?: stringResource(if (signedIn) R.string.youtube_music_account else R.string.acct_add_account_subtitle),
                         onClick = onProfile)

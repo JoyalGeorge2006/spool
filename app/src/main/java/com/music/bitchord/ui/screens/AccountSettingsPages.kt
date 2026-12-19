@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.auth.GoogleAccountSession
 import com.music.bitchord.auth.YouTubeProfile
+import com.music.bitchord.ui.components.AccountAvatar
 import com.music.bitchord.ui.icons.SfIcons
 
 /** Account pages stay in Settings; opening one never changes the active session. */
@@ -79,6 +80,8 @@ internal fun ProfileSettingsPage(
     profileName: String?,
     accountName: String?,
     accountEmail: String?,
+    /** The account's own photo, from the account menu. Null when it has none. */
+    accountPhotoUrl: String? = null,
     onSwitchProfile: () -> Unit,
     onAddAccount: () -> Unit,
     onManageAccounts: () -> Unit,
@@ -91,6 +94,16 @@ internal fun ProfileSettingsPage(
             SettingsGroup(topSpacing = 0.dp) {
                 SettingsRow(iconTile = false, monochromeBadge = true, showIconInDetail = true,
                     icon = SfIcons.Person,
+                    // The face itself, at the size this row draws its glyph.
+                    iconContent = {
+                        AccountAvatar(
+                            name = profileName?.takeIf { it.isNotBlank() } ?: accountName,
+                            photoUrl = accountPhotoUrl,
+                            signedIn = signedIn,
+                            size = 32.dp,
+                        )
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                    },
                     title = profileName?.takeIf { signedIn && it.isNotBlank() }
                         ?: accountName?.takeIf { signedIn && it.isNotBlank() } ?: stringResource(R.string.not_signed_in),
                     subtitle = accountEmail?.takeIf { signedIn && it.isNotBlank() }

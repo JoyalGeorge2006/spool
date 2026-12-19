@@ -3156,6 +3156,7 @@ private fun BitChordApp(
                             ProfileSettingsPage(
                                 signedIn = signedIn, profileName = selectedChannelName,
                                 accountName = account?.name, accountEmail = account?.email,
+                                accountPhotoUrl = account?.thumbnailUrl,
                                 onSwitchProfile = { viewModel.loadChannels(); navigator.push(AppRoute.SwitchProfile) },
                                 onAddAccount = { returnToSettingsAfterSignIn = true; webSession = WebSessionMode.SIGN_IN },
                                 onManageAccounts = { navigator.push(AppRoute.ManageAccounts) },
