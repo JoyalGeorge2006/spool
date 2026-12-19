@@ -16,6 +16,10 @@ on:
         description: 'Boot an emulator, install a release APK from run_id and keep the crash log'
         required: false
         default: 'false'
+      capture_first_paint:
+        description: 'Boot an emulator, cold-start the release APK from run_id and photograph the Listen page'
+        required: false
+        default: 'false'
       run_id:
         description: 'Build run whose release artifact the crash capture installs'
         required: false
@@ -595,5 +599,84 @@ jobs:
       with:
         name: spool-library-proof-${{ github.run_id }}
         path: app/build/outputs/roborazzi/
+        if-no-files-found: warn
+        retention-days: 14
+
+  # Diagnostic only: boots an emulator, installs one release APK from a build
+  # run, cold-starts it twice and photographs the screen every few hundred
+  # milliseconds, plus the SpoolLoad marks from logcat. Nothing is built,
+  # tagged or published here. A fresh install is signed out, so a dial with no
+  # station covers is itself a result worth reading off the frames.
+  first-paint:
+    if: github.event_name == 'workflow_dispatch' && inputs.capture_first_paint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
+    steps:
+    - uses: actions/checkout@v4
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Fetch the APK under test
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ inputs.run_id }}
+      run: |
+        set -euo pipefail
+        mkdir -p apk
+        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+          --jq '.artifacts[] | select(.name | contains("release")) | .id' | head -1)
+        test -n "$AID"
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
+        cd apk && unzip -o -q artifact.zip && ls -l
+    - name: Boot the emulator, install, cold start, photograph the screen
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ inputs.api_level }}
+        target: default
+        arch: x86_64
+        disable-animations: false
+        emulator-boot-timeout: 2700
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        script: |
+          set -x
+          adb wait-for-device
+          sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; sleep 15; done'
+          sleep 30
+          APK=$(ls apk/*.apk | head -1)
+          echo "=== installing $APK"
+          adb shell settings put system screen_off_timeout 1800000 || true
+          adb uninstall app.spool.music || true
+          adb install -r "$APK" || (sleep 30; adb install -r "$APK") || echo "INSTALL FAILED"
+          adb shell pm path app.spool.music || echo "NOT INSTALLED"
+          for n in 1 2; do
+            echo "=== cold start $n"
+            adb shell am force-stop app.spool.music || true
+            sleep 3
+            adb logcat -c || true
+            mkdir -p "frames/launch$n"
+            START=$(date +%s%3N)
+            adb shell am start -W -n app.spool.music/com.music.bitchord.MainActivity || echo "LAUNCH FAILED"
+            for i in $(seq 1 70); do
+              T=$(( $(date +%s%3N) - START ))
+              adb exec-out screencap -p > "frames/launch$n/frame-$(printf '%05d' $T).png" || true
+              sleep 0.1
+            done
+            adb logcat -d -v threadtime > "frames/launch$n/logcat.txt" || true
+            echo "=== SpoolLoad marks, launch $n"
+            grep -E "SpoolLoad" "frames/launch$n/logcat.txt" || echo "no SpoolLoad marks"
+            sleep 5
+          done
+          adb shell pidof app.spool.music || echo "process not running"
+          du -sh frames || true
+    - name: Upload the frames
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: listen-first-paint-${{ github.run_id }}
+        path: frames/**
         if-no-files-found: warn
         retention-days: 14
