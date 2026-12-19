@@ -29,6 +29,10 @@ object CoverColors {
         this.save = save
         colors.clear()
         saved.entries.take(MAX).forEach { (url, argb) -> colors[url] = argb }
+        // The row builder needs the same answers before a cover is chosen, not
+        // only when it draws, so the palette keeps a copy where the data layer
+        // can read it.
+        com.music.bitchord.data.CoverPalette.attachStorage(saved)
     }
 
     /** The colour under [url]'s cover, or null when this cover has not drawn yet. */
@@ -49,6 +53,7 @@ object CoverColors {
         if (argb ushr 24 == 0) return
         if (colors.size >= MAX) colors.keys.firstOrNull()?.let(colors::remove)
         colors[url] = argb
+        com.music.bitchord.data.CoverPalette.learn(url, argb)
         save?.invoke(colors.toMap())
     }
 

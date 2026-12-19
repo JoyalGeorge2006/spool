@@ -375,15 +375,10 @@ private fun CollageCell(
         if (url != null && !gaveUp) {
             key(attempt) {
                 LaunchedEffect(url, attempt) { if (attempt == 0) covers?.request(url) }
-                // The 64px copy first, the same as a full tile: a quarter of a
-                // tile is small, and this is the stage that lands first.
-                AsyncImage(
-                    model = remember(url) { url.artworkAt(SMALL_COVER_PX) },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onSuccess = { covers?.drawn() },
-                )
+                // One request, at the size the cell draws. A quarter of a tile
+                // is already small enough that a 64px copy is not a faster
+                // picture, only a second download: four cells were eight
+                // requests per collage.
                 AsyncImage(
                     model = url.artworkAt(px),
                     contentDescription = null,
@@ -394,6 +389,10 @@ private fun CollageCell(
                     },
                     onSuccess = { state ->
                         arrived = true
+                        // This is the only image the cell asks for now, so it is
+                        // also the moment a cover first drew: the page's own
+                        // timing hangs off it.
+                        covers?.drawn()
                         CoverColors.learn(url, state)
                         covers?.settled()
                     },

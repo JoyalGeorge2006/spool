@@ -1975,8 +1975,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!current()) return@launch
                 _topPicks.value = prepared
                 _topPicksLoading.value = false
-                fillLateStations(prepared) { current() }
-                return@launch
+                // The saved art is what is on screen, and it stays on screen
+                // only until this build answers. It used to stay for the whole
+                // hour: the row was rebuilt when the clock crossed into a new
+                // one and not before, so a cold start in the same hour showed
+                // last hour's covers, borrowed ones included, however long the
+                // catalogue took. Falling through to the build below refreshes
+                // the row immediately behind the saved paint.
             }
             _topPicksLoading.value = _topPicks.value == null
             val picks = buildTopPicks(identity, generation)?.takeIf { it.isNotEmpty() }

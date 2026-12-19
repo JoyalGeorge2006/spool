@@ -354,6 +354,45 @@ object TopPicks {
             }
             take.forEach { used.add(it) }
             if (take.isEmpty()) pick else pick.copy(images = take)
+        }.let { row -> dedupeCells(row, rotated) }
+    }
+
+    /**
+     * Twelve cells, twelve covers, where the pool allows it.
+     *
+     * The pass above only guards each tile's first cover, so two collages could
+     * still share three cells between them. This walks every cell in the row in
+     * order and swaps a cover that is already showing for one nothing else is,
+     * which is what "no two tiles share a cell" actually requires.
+     */
+    private fun dedupeCells(picks: List<TopPick>, pool: List<String>): List<TopPick> {
+        if (pool.isEmpty()) return picks
+        val used = HashSet<String>()
+        var next = 0
+        fun freeCover(): String? {
+            while (next < pool.size) {
+                val candidate = pool[next++]
+                if (candidate !in used) return candidate
+            }
+            return null
+        }
+        return picks.map { pick ->
+            if (pick.images.isEmpty()) return@map pick
+            val kept = ArrayList<String>(pick.images.size)
+            for (url in pick.images) {
+                if (used.add(url)) {
+                    kept += url
+                } else {
+                    val replacement = freeCover()
+                    if (replacement != null) {
+                        used += replacement
+                        kept += replacement
+                    } else {
+                        kept += url
+                    }
+                }
+            }
+            if (kept == pick.images) pick else pick.copy(images = kept)
         }
     }
 
@@ -445,6 +484,18 @@ object TopPicks {
      * "MOOD:", so Party, Focus and Chill took one station's queue and one
      * station's cover between them.
      */
+    /**
+     * Where a track sits in the listener's own chart, or [Int.MAX_VALUE] when it
+     * is not on it. The nearest thing this app has to a play count: the chart is
+     * ordered by what they actually play, and a cover chosen from it is a cover
+     * of something they like.
+     */
+    internal fun chartRank(videoId: String): Int {
+        val songs = taste?.topSongs ?: return Int.MAX_VALUE
+        val index = songs.indexOfFirst { it.videoId == videoId }
+        return if (index < 0) Int.MAX_VALUE else index
+    }
+
     internal fun stationKey(pick: TopPick): String =
         "${pick.kind.name}:${pick.mood?.name ?: pick.watch?.playlistId ?: pick.title}"
 
