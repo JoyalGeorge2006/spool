@@ -776,7 +776,7 @@ internal fun StationQueueArt(
     // shows through as a ghost.
     val pop by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (loaded) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 3_000f),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cover-pop",
     )
     Box(modifier.testTag(if (loaded) "station-art-loaded" else if (url == null) "station-art-fallback" else "station-art-loading").clip(androidx.compose.ui.graphics.RectangleShape)
