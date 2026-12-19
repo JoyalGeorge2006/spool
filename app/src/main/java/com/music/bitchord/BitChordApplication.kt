@@ -228,6 +228,17 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
      */
     private val coilHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            // OkHttp allows five requests per host by default, and every cover
+            // on a screen comes from the same one (lh3.googleusercontent.com
+            // or ytimg). A nine-tile grid therefore loaded in two serialised
+            // rounds of five, which on slow Wi-Fi is the whole of its first
+            // paint. Ten lets one screen's covers go out together without
+            // looking like a burst to the CDN.
+            .dispatcher(
+                okhttp3.Dispatcher().apply {
+                    maxRequestsPerHost = 10
+                },
+            )
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
