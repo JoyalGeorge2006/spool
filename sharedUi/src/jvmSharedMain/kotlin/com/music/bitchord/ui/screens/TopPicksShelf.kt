@@ -144,6 +144,15 @@ private val TopPickShape = RoundedCornerShape(12.dp)
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
 @Composable
+/**
+ * How many covers the row asks for before it is laid out.
+ *
+ * One screen's worth: the cards visible at rest, in the order they are drawn.
+ * Beyond that the row is scrolling, and a prefetch for a card nobody has
+ * scrolled to is bandwidth spent on a guess.
+ */
+private const val PREFETCH_COVERS = 6
+
 internal fun TopPicksShelf(
     picks: List<TopPick>,
     /** The account's name, for "Kushagra's Station". Null shows "Your Station". */
@@ -169,6 +178,27 @@ internal fun TopPicksShelf(
             // What the card's artwork box draws, so its cover is fetched at that
             // size instead of at the header constant it used to share.
             val cardPx = artworkPxFor(cardWidth.value, LocalDensity.current.density)
+            // Ask for the covers the moment the row exists, at exactly the size
+            // the cards will draw them, instead of waiting for each card to
+            // compose. Same request either way, so a card that follows finds
+            // its cover already in flight rather than starting one.
+            val prefetchContext = coil3.compose.LocalPlatformContext.current
+            LaunchedEffect(picks, cardPx) {
+                if (cardPx <= 0) return@LaunchedEffect
+                val loader = coil3.SingletonImageLoader.get(prefetchContext)
+                picks.asSequence()
+                    .flatMap { it.images.asSequence() }
+                    .filter { it.startsWith("http") }
+                    .distinct()
+                    .take(PREFETCH_COVERS)
+                    .forEach { url ->
+                        loader.enqueue(
+                            coil3.request.ImageRequest.Builder(prefetchContext)
+                                .data(url.artworkAt(cardPx))
+                                .build(),
+                        )
+                    }
+            }
             PausedWhileScrolling(rowState) {
                 ShelfRow(
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),

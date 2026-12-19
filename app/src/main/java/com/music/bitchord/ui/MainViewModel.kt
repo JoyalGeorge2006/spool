@@ -1983,6 +1983,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot())))
                 }
             }
+            // The row is on screen with the covers it could build without
+            // waiting. The stations it did not wait for are prepared now, and
+            // the same emit the stored path uses fills them in — then the row
+            // is saved again, so the next cold start opens with their covers
+            // already in hand rather than re-resolving them.
+            val prepared = TopPicks.prepareStations(picks)
+            if (!current()) return@launch
+            if (prepared != picks) {
+                _topPicks.value = prepared
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot())))
+                    }
+                }
+            }
         }
     }
 

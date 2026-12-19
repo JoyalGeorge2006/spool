@@ -283,7 +283,12 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
-        val dial = prepareStations(speedDial(rest, mixes, now, local, moodArt, history, hourMood))
+        // The dial is built now and its stations are prepared after it is on
+        // screen. Preparing here meant the whole row waited for the slowest
+        // station, up to its ceiling, before anything could be drawn: the grid
+        // was gated on artwork rather than on the picks it already had. The
+        // caller re-emits the prepared picks when they arrive.
+        val dial = speedDial(rest, mixes, now, local, moodArt, history, hourMood)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
         val coverPool = (
@@ -439,7 +444,7 @@ object TopPicks {
             when {
                 hit != null -> pick.copy(images = hit.images, preparedSongs = hit.preparedSongs)
                 !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
-                else -> withTimeoutOrNull(7_000L) { prepareStationArtwork(pick) { queue(it) } }
+                else -> withTimeoutOrNull(2_500L) { prepareStationArtwork(pick) { queue(it) } }
                     ?: pick.copy(images = emptyList())
             }
         } }.awaitAll()
