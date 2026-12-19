@@ -231,20 +231,28 @@ internal fun TopPicksShelf(
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
     item(key = "skeleton:top-picks") {
+        // The Speed dial's own shape: nine square tiles in a 3x3 grid at the
+        // size the real ones draw, so the row the picks land in is already
+        // there. It used to be two wide cards - the old shelf's geometry -
+        // which read as a nameless grey box and jumped when nine replaced it.
+        // Flat tone, no shimmer: a moving highlight is a gradient.
         Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
-            BoxWithConstraints {
-                val cardWidth = topPickWidth(maxWidth)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    userScrollEnabled = false,
-                ) {
-                    items(2) {
-                        ShimmerBox(
-                            modifier = Modifier.width(cardWidth).height(cardWidth + 62.dp),
-                            shape = TopPickShape,
-                        )
+            BoxWithConstraints(Modifier.padding(horizontal = PAGE_GUTTER)) {
+                val tileDp = (maxWidth - 20.dp) / 3
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            repeat(3) {
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .height(tileDp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                )
+                            }
+                        }
                     }
                 }
             }
