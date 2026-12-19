@@ -841,13 +841,24 @@ private fun SpeedDialTile(
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
             else -> {
                 val url = pick.images.firstOrNull()?.artworkAt(tilePx)
+                // The same arrival the station tiles use: the cover lands with
+                // a short spring rather than a hard cut.
+                var arrived by remember(url) { mutableStateOf(false) }
+                val pop by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (arrived) 1f else 0.92f,
+                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
+                    label = "tile-pop",
+                )
                 LaunchedEffect(url) { covers?.request(url) }
                 AsyncImage(
                     model = url,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onSuccess = { covers?.settled() },
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = 1.08f * pop
+                        scaleY = 1.08f * pop
+                    },
+                    onSuccess = { arrived = true; covers?.settled() },
                     onError = { covers?.settled() },
                 )
             }

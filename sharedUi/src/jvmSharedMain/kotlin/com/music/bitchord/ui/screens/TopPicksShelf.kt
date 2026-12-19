@@ -343,6 +343,14 @@ private fun CollageCell(
             retryPending = false
         }
     }
+    // Each cell arrives the way a station tile's cover does: a short spring
+    // rather than a hard cut into the grid.
+    var arrived by remember(url) { mutableStateOf(false) }
+    val pop by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (arrived) 1f else 0.92f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
+        label = "cell-pop",
+    )
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (url != null && !gaveUp) {
             key(attempt) {
@@ -351,8 +359,11 @@ private fun CollageCell(
                     model = url.artworkAt(px),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onSuccess = { covers?.settled() },
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = 1.08f * pop
+                        scaleY = 1.08f * pop
+                    },
+                    onSuccess = { arrived = true; covers?.settled() },
                     onError = {
                         if (attempt == 0) {
                             retryPending = true
