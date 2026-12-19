@@ -61,12 +61,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
@@ -246,12 +247,23 @@ object WearBridge {
     @Volatile private var streams: DataSource.Factory? = null
 
     /**
+     * The same fact as [streams], in the shape a caller can wait on.
+     *
+     * A watch read can arrive before the playback service has built its source
+     * chain, and the read has to wait for it. Waiting by polling meant sleeping
+     * on a pool thread for up to six seconds; waiting on this costs nothing
+     * while the service comes up and returns the moment it does.
+     */
+    private val streamsAttached = MutableStateFlow<DataSource.Factory?>(null)
+
+    /**
      * The playback service's own source chain — resolver, cache, SMB, local
      * files — so a track on the watch is read exactly the way the phone would
      * read it, whatever kind of track it is. Null when the service goes.
      */
     fun attachStreams(factory: DataSource.Factory?) {
         streams = factory
+        streamsAttached.value = factory
     }
 
     /** Every output the phone could play through, as its own player lists them. */
@@ -367,8 +379,6 @@ object WearBridge {
         scope.launch { put(app, request) }
     }
 
-    private val streamPool = Executors.newCachedThreadPool()
-
     /**
      * Serves one read of the watch's player — see [P.PATH_STREAM]. A seek on
      * the watch closes its channel and opens another at the new position, so
@@ -376,7 +386,7 @@ object WearBridge {
      */
     internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) {
         val app = context.applicationContext
-        streamPool.execute {
+        scope.launch {
             val client = Wearable.getChannelClient(app)
             var source: DataSource? = null
             try {
@@ -389,14 +399,12 @@ object WearBridge {
                 val length = input.readLong()
                 val asked = SystemClock.elapsedRealtime()
                 val factory = streams ?: run {
-                    // The service builds the chain: bring it up and give it a moment.
+                    // The service builds the chain: bring it up and wait for it
+                    // to say so. Suspends rather than sleeps, so a watch read
+                    // costs nothing while the service starts and continues the
+                    // instant the chain is attached.
                     ensureService()
-                    var waited = 0
-                    while (streams == null && waited < 6_000) {
-                        Thread.sleep(100)
-                        waited += 100
-                    }
-                    streams
+                    withTimeoutOrNull(6_000) { streamsAttached.first { it != null } }
                 }
                 val opened = factory?.let { f ->
                     val ds = f.createDataSource().also { source = it }
@@ -432,7 +440,7 @@ object WearBridge {
                     output.writeByte(P.STREAM_FAILED)
                     output.writeLong(-1L)
                     output.flush()
-                    return@execute
+                    return@launch
                 }
                 output.writeByte(P.STREAM_OK)
                 output.writeLong(if (opened == C.LENGTH_UNSET.toLong()) -1L else opened)
