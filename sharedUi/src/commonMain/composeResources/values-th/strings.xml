@@ -233,5 +233,6 @@
     <string name="library_error_title">โหลดคลังเพลงไม่ได้</string>
     <string name="library_error_body">คลังเพลงไม่กลับมา สิ่งที่คุณบันทึกไว้ยังอยู่</string>
     <string name="listening_minutes_short">%1$s นาที</string>
+    <string name="listening_minutes_labelled">ฟัง %1$s นาที</string>
     <string name="less">น้อย</string>
 </resources>

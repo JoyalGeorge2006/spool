@@ -237,5 +237,6 @@
     <string name="library_error_title">Pustaka tidak dapat dimuat</string>
     <string name="library_error_body">Pustaka tidak muncul. Yang kamu simpan masih ada.</string>
     <string name="listening_minutes_short">%1$s mnt</string>
+    <string name="listening_minutes_labelled">%1$s menit didengar</string>
     <string name="less">Sedikit</string>
 </resources>

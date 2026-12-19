@@ -238,5 +238,6 @@
     <string name="library_error_title">Impossible de charger votre bibliothèque</string>
     <string name="library_error_body">La bibliothèque n'est pas revenue. Ce que vous avez enregistré est toujours là.</string>
     <string name="listening_minutes_short">%1$s min</string>
+    <string name="listening_minutes_labelled">%1$s min écoutées</string>
     <string name="less">Moins</string>
 </resources>

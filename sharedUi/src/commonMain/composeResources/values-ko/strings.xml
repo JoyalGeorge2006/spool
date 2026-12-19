@@ -312,5 +312,6 @@
     <string name="library_error_title">라이브러리를 불러오지 못했습니다</string>
     <string name="library_error_body">라이브러리가 돌아오지 않았습니다. 저장한 항목은 그대로 있습니다.</string>
     <string name="listening_minutes_short">%1$s분</string>
+    <string name="listening_minutes_labelled">%1$s분 청취</string>
     <string name="less">적음</string>
 </resources>

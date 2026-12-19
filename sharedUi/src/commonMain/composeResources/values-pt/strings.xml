@@ -237,5 +237,6 @@
     <string name="library_error_title">Não foi possível carregar a tua biblioteca</string>
     <string name="library_error_body">A biblioteca não voltou. O que guardaste continua lá.</string>
     <string name="listening_minutes_short">%1$s min</string>
+    <string name="listening_minutes_labelled">%1$s min ouvidos</string>
     <string name="less">Menos</string>
 </resources>

@@ -237,5 +237,6 @@
     <string name="library_error_title">आपकी लाइब्रेरी लोड नहीं हो सकी</string>
     <string name="library_error_body">लाइब्रेरी नहीं आई। आपने जो सहेजा है वह अब भी मौजूद है।</string>
     <string name="listening_minutes_short">%1$s मिनट</string>
+    <string name="listening_minutes_labelled">%1$s मिनट सुने</string>
     <string name="less">कम</string>
 </resources>

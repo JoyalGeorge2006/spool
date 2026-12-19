@@ -431,6 +431,31 @@ object ListeningStats {
         read(month.toString())?.days ?: emptyMap()
     }
 
+    /**
+     * The busiest single day of the last [weeks] weeks, in minutes.
+     *
+     * The top of the month map's shade scale. Ranking against the month on
+     * screen made every month's best day equally bright, so a quiet month and a
+     * heavy one looked the same; a rolling window is what makes the shade mean
+     * something across months. Reads at most four month files.
+     */
+    suspend fun busiestDayMinutes(weeks: Int = 12): Long = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext 0L
+        val today = LocalDate.now()
+        val from = today.minusWeeks(weeks.toLong())
+        var best = 0L
+        var month = YearMonth.from(from)
+        val last = YearMonth.from(today)
+        while (!month.isAfter(last)) {
+            read(month.toString())?.days?.forEach { (day, ms) ->
+                val date = month.atDay(day)
+                if (!date.isBefore(from) && !date.isAfter(today)) best = maxOf(best, ms)
+            }
+            month = month.plusMonths(1)
+        }
+        best / 60_000L
+    }
+
     private fun read(key: String): StoredBucket? {
         val file = File(directory, "$key.json")
         if (!file.exists()) return null

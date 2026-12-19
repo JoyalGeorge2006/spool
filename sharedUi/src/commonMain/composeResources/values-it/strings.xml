@@ -238,5 +238,6 @@
     <string name="library_error_title">Impossibile caricare la libreria</string>
     <string name="library_error_body">La libreria non è tornata. Quello che hai salvato è ancora lì.</string>
     <string name="listening_minutes_short">%1$s min</string>
+    <string name="listening_minutes_labelled">%1$s min ascoltati</string>
     <string name="less">Meno</string>
 </resources>

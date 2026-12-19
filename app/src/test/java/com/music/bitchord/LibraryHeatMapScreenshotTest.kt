@@ -162,7 +162,7 @@ class LibraryHeatMapScreenshotTest {
                     LibraryLink(ShelfItem("Local Music", "Audio files on device", null, null, "local:all"), Icons.Rounded.Folder),
                 ),
                 deviceItems = emptyList(),
-                listening = { ListeningMonthMap(month = month, days = days, onMonthChange = {}) },
+                listening = { ListeningMonthMap(month = month, days = days, onMonthChange = {}, busiestMinutes = 75L) },
                 onFindMusic = {},
             )
             Column(

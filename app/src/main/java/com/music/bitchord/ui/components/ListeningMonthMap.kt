@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,6 +72,12 @@ fun ListeningMonthMap(
     days: Map<Int, Long>,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * The busiest day of the last twelve weeks, in minutes: the top of the
+     * scale. Levels are relative to it rather than to the month on screen, so a
+     * quiet month and a heavy one are not drawn with the same brightest cell.
+     */
+    busiestMinutes: Long = 0L,
 ) {
     val scheme = MaterialTheme.colorScheme
     val today = remember { LocalDate.now() }
@@ -80,7 +88,10 @@ fun ListeningMonthMap(
     val locale = remember { Locale.getDefault() }
 
     fun step(level: Int): Color = when (level) {
-        0 -> scheme.surfaceContainerHigh
+        // A day with nothing listened is outside the scale entirely: it is a
+        // faint placeholder so the month keeps its shape, never a box of the
+        // same weight as a day with minutes.
+        0 -> scheme.surfaceContainerHigh.copy(alpha = 0.35f)
         1 -> scheme.primary.copy(alpha = 0.30f)
         2 -> scheme.primary.copy(alpha = 0.50f)
         3 -> scheme.primary.copy(alpha = 0.72f)
@@ -89,13 +100,14 @@ fun ListeningMonthMap(
 
     fun levelOf(ms: Long): Int {
         val min = ms / 60_000L
-        return when {
-            min < 1 -> 0
-            min < 10 -> 1
-            min < 30 -> 2
-            min < 60 -> 3
-            else -> 4
-        }
+        if (min < 1) return 0
+        if (busiestMinutes <= 0L) return 1
+        // ceil(minutes * 4 / busiest), capped at 4: the busiest day in the
+        // window is the darkest cell, a day a quarter as heavy is the lightest
+        // shade above empty. Absolute thresholds made a quiet month look
+        // exactly like a heavy one.
+        val scaled = (min * 4 + busiestMinutes - 1) / busiestMinutes
+        return scaled.coerceIn(1L, 4L).toInt()
     }
 
     val enter = remember(month) { Animatable(0f) }
@@ -122,21 +134,28 @@ fun ListeningMonthMap(
             .padding(horizontal = PAGE_GUTTER),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MonthChevron(back = true, enabled = true) { onMonthChange(month.minusMonths(1)) }
             Text(
                 text = DateTimeFormatter.ofPattern("MMMM yyyy", locale).format(month),
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onBackground,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
             )
-            Text(
-                text = stringResource(
-                    Res.string.listening_minutes_short,
-                    NumberFormat.getIntegerInstance(locale).format(minutes),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.onSurfaceVariant,
-            )
+            MonthChevron(back = false, enabled = true) { onMonthChange(month.plusMonths(1)) }
         }
+        Text(
+            // The number says what it is. A bare total at the top right was one
+            // of the things he could not read.
+            text = stringResource(
+                Res.string.listening_minutes_labelled,
+                NumberFormat.getIntegerInstance(locale).format(minutes),
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
             for (day in DayOfWeek.entries) {
@@ -229,17 +248,40 @@ fun ListeningMonthMap(
  * moves backwards in time must show what that month actually held.
  */
 @Composable
+/** One month back or forward. The swipe still works; this makes it visible. */
+@Composable
+private fun MonthChevron(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (back) "\u2039" else "\u203A",
+            style = MaterialTheme.typography.titleLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
 fun LibraryListeningMap(modifier: Modifier = Modifier) {
     val current = remember { YearMonth.now() }
     var monthKey by rememberSaveable { mutableStateOf(current.toString()) }
     val month = remember(monthKey) { runCatching { YearMonth.parse(monthKey) }.getOrElse { current } }
     var days by remember(month) { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    // The top of the shade scale: the busiest day of the trailing twelve weeks,
+    // not of the month on screen.
+    var busiestMinutes by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { busiestMinutes = ListeningStats.busiestDayMinutes() }
     LaunchedEffect(month) {
         days = ListeningStats.days(month)
     }
     ListeningMonthMap(
         month = month,
         days = days,
+        busiestMinutes = busiestMinutes,
         onMonthChange = { next ->
             // Never into the future, and no further back than the history the
             // stats folder keeps (36 months).
@@ -250,7 +292,7 @@ fun LibraryListeningMap(modifier: Modifier = Modifier) {
 }
 
 /** 46dp is the widest seven columns fit inside the page's 16dp margins. */
-private val CELL_SIZE = 46.dp
-private val CELL_GAP = 6.dp
+private val CELL_SIZE = 40.dp
+private val CELL_GAP = 5.dp
 private val CELL_CORNER = 4.dp
 private val SWIPE_THRESHOLD = 48.dp

@@ -237,5 +237,6 @@
     <string name="library_error_title">Nie udało się wczytać biblioteki</string>
     <string name="library_error_body">Biblioteka nie wróciła. To, co zapisano, wciąż tam jest.</string>
     <string name="listening_minutes_short">%1$s min</string>
+    <string name="listening_minutes_labelled">%1$s min odsłuchane</string>
     <string name="less">Mniej</string>
 </resources>

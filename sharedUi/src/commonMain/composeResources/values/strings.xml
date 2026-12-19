@@ -334,5 +334,6 @@
     <string name="library_error_title">Couldn't load your library</string>
     <string name="library_error_body">The library didn't come back. What you saved is still there.</string>
     <string name="listening_minutes_short">%1$s min</string>
+    <string name="listening_minutes_labelled">%1$s min listened</string>
     <string name="less">Less</string>
 </resources>

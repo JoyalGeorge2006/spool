@@ -237,5 +237,6 @@
     <string name="library_error_title">无法加载音乐库</string>
     <string name="library_error_body">音乐库没有返回。你保存的内容还在。</string>
     <string name="listening_minutes_short">%1$s 分钟</string>
+    <string name="listening_minutes_labelled">已听 %1$s 分钟</string>
     <string name="less">少</string>
 </resources>

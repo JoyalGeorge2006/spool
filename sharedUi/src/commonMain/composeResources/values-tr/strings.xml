@@ -238,5 +238,6 @@
     <string name="library_error_title">Kitaplığın yüklenemedi</string>
     <string name="library_error_body">Kitaplık gelmedi. Kaydettiklerin hâlâ orada.</string>
     <string name="listening_minutes_short">%1$s dk</string>
+    <string name="listening_minutes_labelled">%1$s dk dinlendi</string>
     <string name="less">Az</string>
 </resources>

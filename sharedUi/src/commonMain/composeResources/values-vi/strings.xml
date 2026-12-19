@@ -237,5 +237,6 @@
     <string name="library_error_title">Không tải được thư viện</string>
     <string name="library_error_body">Thư viện không tải về. Những gì bạn đã lưu vẫn còn đó.</string>
     <string name="listening_minutes_short">%1$s phút</string>
+    <string name="listening_minutes_labelled">%1$s phút đã nghe</string>
     <string name="less">Ít</string>
 </resources>

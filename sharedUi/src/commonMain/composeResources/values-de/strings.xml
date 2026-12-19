@@ -237,5 +237,6 @@
     <string name="library_error_title">Bibliothek konnte nicht geladen werden</string>
     <string name="library_error_body">Die Bibliothek ist nicht gekommen. Was du gespeichert hast, ist noch da.</string>
     <string name="listening_minutes_short">%1$s Min.</string>
+    <string name="listening_minutes_labelled">%1$s Min. gehört</string>
     <string name="less">Weniger</string>
 </resources>

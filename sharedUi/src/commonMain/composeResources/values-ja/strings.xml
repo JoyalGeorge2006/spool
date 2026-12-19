@@ -237,5 +237,6 @@
     <string name="library_error_title">ライブラリを読み込めませんでした</string>
     <string name="library_error_body">ライブラリが戻りませんでした。保存したものは残っています。</string>
     <string name="listening_minutes_short">%1$s 分</string>
+    <string name="listening_minutes_labelled">%1$s 分再生</string>
     <string name="less">少</string>
 </resources>
