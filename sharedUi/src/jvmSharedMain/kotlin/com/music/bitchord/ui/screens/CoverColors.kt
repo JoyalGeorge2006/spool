@@ -2,7 +2,6 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
-import androidx.core.graphics.drawable.toBitmap
 import coil3.compose.AsyncImagePainter
 
 /**
@@ -38,7 +37,13 @@ object CoverColors {
     /** Records [url]'s colour the first time it draws. */
     fun learn(url: String?, state: AsyncImagePainter.State.Success) {
         if (url == null || colors.containsKey(url)) return
-        val argb = runCatching { state.result.drawable.toBitmap(1, 1).getPixel(0, 0) }.getOrNull() ?: return
+        // One scaled pixel of the decoded cover is its average colour. Coil 3
+        // hands back an Image, and a bitmap-backed one is what a cover decodes
+        // to; anything else has no pixels to read here.
+        val bitmap = (state.result.image as? coil3.BitmapImage)?.bitmap ?: return
+        val argb = runCatching {
+            android.graphics.Bitmap.createScaledBitmap(bitmap, 1, 1, true).getPixel(0, 0)
+        }.getOrNull() ?: return
         // Fully transparent would draw as the tile's own background; nothing to
         // learn from it.
         if (argb ushr 24 == 0) return
