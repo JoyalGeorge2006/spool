@@ -840,7 +840,8 @@ private fun SpeedDialTile(
     val windowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) {
         androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx()
     }
-    var inReach by remember { mutableStateOf(false) }
+    val windowKnown = windowHeightPx > 0f
+    var inReach by remember { mutableStateOf(!windowKnown) }
     // The whole tile is the tap and long-press target.
     Box(
         modifier
@@ -852,7 +853,7 @@ private fun SpeedDialTile(
                 val top: Float = coords.positionInWindow().y
                 val height: Float = coords.size.height.toFloat()
                 val reach: Float = height
-                val within: Boolean = top < windowHeightPx + reach && top + height > -reach
+                val within: Boolean = !windowKnown || (top < windowHeightPx + reach && top + height > -reach)
                 if (within != inReach) inReach = within
             }
             .longPressMenuClickable(
@@ -911,7 +912,8 @@ private fun SpeedDialTile(
                 LaunchedEffect(url) { covers?.request(url) }
                 // The cover's own colour under it, then the 64px copy, then the
                 // size this tile draws.
-                Box(Modifier.fillMaxSize().background(CoverColors.of(raw) ?: MaterialTheme.colorScheme.surfaceVariant)) {
+                var tone by remember(raw) { mutableStateOf(CoverColors.of(raw)) }
+                Box(Modifier.fillMaxSize().background(tone ?: MaterialTheme.colorScheme.surfaceVariant)) {
                     if (inReach && url != null) {
                         PerfCounters.imageRequests++
                         AsyncImage(
@@ -935,7 +937,7 @@ private fun SpeedDialTile(
                                 } else {
                                     arrived = true
                                 }
-                                CoverColors.learn(raw, state)
+                                CoverColors.learn(raw, state) { colour -> tone = colour }
                                 covers?.settled()
                             },
                             onError = { covers?.settled() },

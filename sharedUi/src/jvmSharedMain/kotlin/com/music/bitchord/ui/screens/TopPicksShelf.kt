@@ -395,7 +395,8 @@ private fun CollageCell(
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cell-pop",
     )
-    Box(modifier.background(CoverColors.of(url) ?: MaterialTheme.colorScheme.surfaceVariant)) {
+    var tone by remember(url) { mutableStateOf(CoverColors.of(url)) }
+    Box(modifier.background(tone ?: MaterialTheme.colorScheme.surfaceVariant)) {
         if (url != null && !gaveUp && enabled) {
             PerfCounters.imageRequests++
             key(attempt) {
@@ -422,7 +423,7 @@ private fun CollageCell(
                         // also the moment a cover first drew: the page's own
                         // timing hangs off it.
                         covers?.drawn()
-                        CoverColors.learn(url, state)
+                        CoverColors.learn(url, state) { colour -> tone = colour }
                         covers?.settled()
                     },
                     onError = {
@@ -871,9 +872,10 @@ internal fun StationQueueArt(
     // The cover's own colour, flat, under everything: a block of the picture's
     // average reads as the cover arriving rather than as a grey hole.
     var pixels by remember(url) { mutableStateOf(false) }
+    var tone by remember(url) { mutableStateOf(CoverColors.of(url)) }
     Box(modifier.testTag(if (loaded) "station-art-loaded" else if (url == null) "station-art-fallback" else "station-art-loading").clip(androidx.compose.ui.graphics.RectangleShape)
         .onSizeChanged { widthPx = it.width }
-        .background(CoverColors.of(url) ?: MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        .background(tone ?: MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         // Behind the cover, always: the monogram of what this tile is. It is
         // what shows while a cover is in flight and what stays if none ever
         // comes, so a tile is never an empty box and never a music note.
@@ -923,7 +925,7 @@ internal fun StationQueueArt(
                         pixels = true
                         covers?.drawn()
                     }
-                    CoverColors.learn(url, state)
+                    CoverColors.learn(url, state) { colour -> tone = colour }
                     covers?.settled()
                 },
                 onError = { index++; covers?.settled() },

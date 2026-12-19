@@ -60,7 +60,11 @@ object CoverColors {
      * Records [url]'s colour the first time it draws. Returns immediately: the
      * scaled bitmap and the write both happen off the main thread.
      */
-    fun learn(url: String?, state: AsyncImagePainter.State.Success) {
+    fun learn(
+        url: String?,
+        state: AsyncImagePainter.State.Success,
+        onColour: ((androidx.compose.ui.graphics.Color) -> Unit)? = null,
+    ) {
         if (url == null) return
         if (synchronized(colors) { colors.containsKey(url) }) return
         // One scaled pixel of the decoded cover is its average colour. Coil 3
@@ -84,6 +88,9 @@ object CoverColors {
             }
             com.music.bitchord.data.CoverPalette.learn(url, argb)
             save?.invoke(snapshot)
+            // Back to the one tile that asked, so it redraws itself when its own
+            // colour lands. Nothing else observes the map.
+            onColour?.invoke(androidx.compose.ui.graphics.Color(argb))
         }
     }
 
