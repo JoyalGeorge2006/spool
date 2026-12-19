@@ -251,13 +251,6 @@ fun ListeningMonthMap(
     }
 }
 
-/**
- * The Library page's map, reading this device's own listening.
- *
- * The month is kept as a string so it survives a rotation; the days are re-read
- * whenever the month changes and never cached across it, since a month that
- * moves backwards in time must show what that month actually held.
- */
 /** One month back or forward. The swipe still works; this makes it visible. */
 @Composable
 private fun MonthChevron(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -276,6 +269,14 @@ private fun MonthChevron(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The Library page's map, reading this device's own listening.
+ *
+ * The month is kept as a string so it survives a rotation; the days are re-read
+ * whenever the month changes and never cached across it, since a month that
+ * moves backwards in time must show what that month actually held.
+ */
+@Composable
 fun LibraryListeningMap(modifier: Modifier = Modifier) {
     val current = remember { YearMonth.now() }
     var monthKey by rememberSaveable { mutableStateOf(current.toString()) }
