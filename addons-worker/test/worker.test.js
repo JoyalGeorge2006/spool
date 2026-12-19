@@ -128,14 +128,20 @@ test("an artist and a title typed together still finds the record", async () => 
       );
     }
     if (url.includes("/metadata/")) {
-      return new Response(JSON.stringify({ metadata: { title: "Dreams" }, files: [] }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          metadata: { title: "Dreams" },
+          files: [{ name: "01 Dreams.mp3", format: "VBR MP3", length: "254", size: "8000000" }],
+        }),
+        { status: 200 },
+      );
     }
     return new Response(JSON.stringify({ response: { numFound: 0, docs: [] } }), { status: 200 });
   };
 
   const body = await (await call("/archive/search?q=fleetwood%20mac%20dreams")).json();
   assert.equal(body.tracks.length, 1);
-  assert.equal(body.tracks[0].id, "rumours");
+  assert.equal(body.tracks[0].id, "rumours::01 Dreams.mp3");
   assert.ok(
     calls.some((url) => url.includes("title:(fleetwood mac dreams)")),
     "the precise shape is tried first",

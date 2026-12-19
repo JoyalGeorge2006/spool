@@ -120,10 +120,6 @@ const audius = {
     return tracks;
   },
 
-  // The URL is not resolved to the CDN on purpose: Audius signs its CDN links
-  // with a short expiry, so a URL resolved now and played two minutes from now
-  // has gone stale. The API endpoint is the stable address and the player
-  // follows its redirect when it starts.
   async stream(id) {
     if (!id || /[/?#\s]/.test(id)) return null;
     return {
@@ -152,52 +148,13 @@ const archive = {
   async search(query, limit) {
     const words = archiveWords(query);
     if (words.length === 0) return [];
-    const docs = await searchDocs(words, limit);
-    if (docs.length === 0) return [];
 
-    // Open the hits in parallel: eight metadata calls one after another would
-    // be eight round trips before the listener sees anything.
-    const opened = await Promise.all(
-      docs.slice(0, ARCHIVE_EXPAND).map((doc) =>
-        itemFiles(doc.identifier).then(
-          (item) => ({ identifier: doc.identifier, item }),
-          () => ({ identifier: doc.identifier, item: null }),
-        ),
-      ),
-    );
-    const byIdentifier = new Map(opened.map((o) => [o.identifier, o.item]));
-
-    const tracks = [];
-    for (const doc of docs) {
-      if (tracks.length >= limit) break;
-      const item = byIdentifier.get(doc.identifier);
-      const itemTitle = anyString(doc.title);
-      const creator = anyString(doc.creator);
-      const artworkURL = `${ARCHIVE_API}/services/img/${encodeURIComponent(doc.identifier)}`;
-      const files = item ? item.files : [];
-      if (files.length === 0) {
-        // Still playable: /stream resolves the file when it is asked.
-        tracks.push({
-          id: doc.identifier,
-          title: itemTitle,
-          artist: creator,
-          artworkURL,
-        });
-        continue;
-      }
-      for (const file of files) {
-        if (tracks.length >= limit) break;
-        tracks.push({
-          id: `${doc.identifier}::${file.name}`,
-          title: file.title || stripExtension(baseName(file.name)),
-          artist: file.artist || creator,
-          album: itemTitle,
-          duration: parseLength(file.length),
-          artworkURL,
-          format: shortFormat(file.format),
-          audioQuality: qualityLabel(file.format),
-        });
-      }
+    let tracks = await expand(await searchDocs(words, limit, false), limit);
+    if (tracks.length === 0) {
+      // Every hit was an item with nothing playable inside it — a video-only
+      // upload, a stub. Ask the Archive's looser index before answering with an
+      // empty list, which reads to a listener as "this app has no music".
+      tracks = await expand(await searchDocs(words, limit, true), limit);
     }
     return tracks;
   },
@@ -243,7 +200,7 @@ const archive = {
  * fall — in parallel, longest artist first — and the Archive's loose text index
  * last, because an empty list reads to a listener as "this app has no music".
  */
-async function searchDocs(words, limit) {
+async function searchDocs(words, limit, looseOnly = false) {
   const rows = Math.max(limit, 5);
   const fetchDocs = async (query) => {
     const endpoint =
@@ -254,6 +211,8 @@ async function searchDocs(words, limit) {
     const docs = body?.response?.docs;
     return Array.isArray(docs) ? docs.filter((d) => d && d.identifier) : [];
   };
+
+  if (looseOnly) return fetchDocs(looseQuery(words));
 
   const precise = await fetchDocs(filteredQuery(words));
   if (precise.length > 0) return precise;
@@ -277,6 +236,58 @@ async function searchDocs(words, limit) {
   }
 
   return fetchDocs(looseQuery(words));
+}
+
+/**
+ * Opens search hits into their tracks.
+ *
+ * An item with no playable audio inside it is dropped rather than shown: a row
+ * that cannot play is worse than a row that is not there. An item whose
+ * metadata call failed is kept, because /stream resolves it again when it is
+ * asked, and a catalogue having a bad minute should not empty the list.
+ */
+async function expand(docs, limit) {
+  if (docs.length === 0) return [];
+  const opened = await Promise.all(
+    docs.slice(0, ARCHIVE_EXPAND).map((doc) =>
+      itemFiles(doc.identifier).then(
+        (item) => ({ identifier: doc.identifier, item, failed: false }),
+        () => ({ identifier: doc.identifier, item: null, failed: true }),
+      ),
+    ),
+  );
+  const byIdentifier = new Map(opened.map((o) => [o.identifier, o]));
+  const tracks = [];
+  for (const doc of docs) {
+    if (tracks.length >= limit) break;
+    const result = byIdentifier.get(doc.identifier);
+    const itemTitle = anyString(doc.title);
+    const creator = anyString(doc.creator);
+    const artworkURL = `${ARCHIVE_API}/services/img/${encodeURIComponent(doc.identifier)}`;
+    const files = result?.item?.files || [];
+    if (files.length === 0) {
+      // Not opened (past the expansion limit) or its metadata failed: still
+      // playable, because /stream resolves the file when it is asked.
+      if (!result || result.failed) {
+        tracks.push({ id: doc.identifier, title: itemTitle, artist: creator, artworkURL });
+      }
+      continue;
+    }
+    for (const file of files) {
+      if (tracks.length >= limit) break;
+      tracks.push({
+        id: `${doc.identifier}::${file.name}`,
+        title: file.title || stripExtension(baseName(file.name)),
+        artist: file.artist || creator,
+        album: itemTitle,
+        duration: parseLength(file.length),
+        artworkURL,
+        format: shortFormat(file.format),
+        audioQuality: qualityLabel(file.format),
+      });
+    }
+  }
+  return tracks;
 }
 
 /**
