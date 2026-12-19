@@ -832,11 +832,11 @@ private fun SpeedDialTile(
         when {
             pick.kind == TopPickKind.DAILY || pick.kind == TopPickKind.RANDOM_DAILY ||
                 pick.kind == TopPickKind.FRESH || pick.kind == TopPickKind.REPLAY_DAILY ->
-                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2, covers = covers)
+                DialCollageArt(pick.images, Modifier.fillMaxSize(), cellPx = tilePx / 2, covers = covers, title = text.title)
             pick.mood != null && pick.images.isEmpty() ->
-                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx, covers = covers)
+                StationQueueArt(emptyList(), Modifier.fillMaxSize(), px = tilePx, covers = covers, title = text.title)
             pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ->
-                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx, covers = covers)
+                StationQueueArt(pick.images, Modifier.fillMaxSize(), px = tilePx, covers = covers, title = text.title)
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
             else -> {
@@ -852,16 +852,28 @@ private fun SpeedDialTile(
                 )
             }
         }
-        // The dark fade the text sits on. Strong at the bottom so white type
-        // stays readable on a bright cover.
+        // The dark fade the text sits on, for a tile that is showing a cover:
+        // strong at the bottom so white type stays readable on a bright one.
+        // A tile with no cover draws the monogram instead, and the words sit on
+        // that flat container colour - a fade over a flat grey is the gradient
+        // placeholder he ruled out.
+        val hasArt = pick.images.isNotEmpty()
+        val titleInk = if (hasArt) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+        val lineInk = if (hasArt) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
         Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.9f)),
-                    ),
+                .then(
+                    if (hasArt) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.9f)),
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
                 .padding(start = 6.dp, end = 6.dp, top = 28.dp, bottom = 7.dp),
         ) {
@@ -869,7 +881,7 @@ private fun SpeedDialTile(
                 text = text.title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
-                color = Color.White,
+                color = titleInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -877,7 +889,7 @@ private fun SpeedDialTile(
                 Text(
                     text = text.subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = lineInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
