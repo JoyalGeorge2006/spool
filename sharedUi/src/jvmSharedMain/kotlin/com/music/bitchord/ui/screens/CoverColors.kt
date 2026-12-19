@@ -95,6 +95,27 @@ object CoverColors {
 }
 
 /**
+ * The covers this process has already put on screen.
+ *
+ * A cover that has drawn once is in the loader's memory cache, so the next time
+ * a tile asks for it the picture is there before the frame is drawn. Animating
+ * that arrival makes a scroll through cached art look like it is loading again,
+ * which is exactly what it looked like. Coil's own data-source enum would say
+ * the same thing, but this needs no API beyond a set.
+ */
+object LoadedCovers {
+    private val seen = HashSet<String>()
+
+    /** True the first time this cover draws in this process. */
+    fun firstTime(url: String?): Boolean {
+        if (url == null) return true
+        return synchronized(seen) { seen.add(url) }
+    }
+
+    fun clear() = synchronized(seen) { seen.clear() }
+}
+
+/**
  * Counters the scroll report reads. Plain ints written from the main thread and
  * read once at the end of a scroll; nothing here is state a screen observes.
  */

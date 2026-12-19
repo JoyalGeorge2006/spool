@@ -413,7 +413,7 @@ private fun CollageCell(
                         scaleY = 1.08f * pop
                     },
                     onSuccess = { state ->
-                        if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                        if (!LoadedCovers.firstTime(url)) {
                             fromCache = true
                         } else {
                             arrived = true
@@ -914,7 +914,7 @@ internal fun StationQueueArt(
                     scaleY = 1.08f * pop
                 },
                 onSuccess = { state ->
-                    if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                    if (!LoadedCovers.firstTime(url)) {
                         fromCache = true
                     } else {
                         loaded = true

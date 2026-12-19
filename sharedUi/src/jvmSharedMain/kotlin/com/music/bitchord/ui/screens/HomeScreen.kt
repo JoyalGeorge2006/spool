@@ -69,6 +69,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import com.music.bitchord.data.LoadMarks
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -211,6 +212,11 @@ fun HomeScreen(
     ) {
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.
+    // The scroll the listener is doing, reported to whatever is measuring
+    // frames. Nothing here collects anything itself.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) ScrollWatch.start("Listen") else ScrollWatch.stop("Listen")
+    }
     PausedWhileScrolling(listState) {
 
     PullToRefresh(
@@ -720,11 +726,6 @@ private fun MadeForTonight(
             onAction = onRefresh,
             actionIcon = Icons.Rounded.Refresh,
         )
-        // The scroll the listener is doing, reported to whatever is measuring
-        // frames. Nothing here collects anything itself.
-        LaunchedEffect(listState.isScrollInProgress) {
-            if (listState.isScrollInProgress) ScrollWatch.start("Listen") else ScrollWatch.stop("Listen")
-        }
         // Speed dial: nine tiles in a 3x3 grid, all in view, no paging.
         val pins by com.music.bitchord.data.DialPins.keys.collectAsStateWithLifecycle()
         val dials = picks.take(9)
@@ -848,10 +849,10 @@ private fun SpeedDialTile(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .onGloballyPositioned { coords ->
-                val top = coords.positionInWindow().y
-                val height = coords.size.height.toFloat()
-                val reach = height
-                val within = top < windowHeightPx + reach && top + height > -reach
+                val top: Float = coords.positionInWindow().y
+                val height: Float = coords.size.height.toFloat()
+                val reach: Float = height
+                val within: Boolean = top < windowHeightPx + reach && top + height > -reach
                 if (within != inReach) inReach = within
             }
             .longPressMenuClickable(
@@ -929,7 +930,7 @@ private fun SpeedDialTile(
                                 scaleY = 1.08f * pop
                             },
                             onSuccess = { state ->
-                                if (state.result.dataSource == coil3.DataSource.MEMORY_CACHE) {
+                                if (!LoadedCovers.firstTime(url)) {
                                     cached = true
                                 } else {
                                     arrived = true
