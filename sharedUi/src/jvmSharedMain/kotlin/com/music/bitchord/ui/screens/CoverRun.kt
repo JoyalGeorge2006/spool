@@ -25,6 +25,7 @@ internal class CoverRun {
     private var firstPassDone = false
     private var revisit = false
     private var revisitDone = false
+    private var drawnOnce = false
 
     /** A cover is about to be requested. */
     @Synchronized
@@ -42,6 +43,18 @@ internal class CoverRun {
         }
     }
 
+    /**
+     * A cover actually drew - the first real picture on the page, which on a
+     * cold start is the 64px copy rather than the size the tile draws. Timed
+     * from the process start, the same clock the recording was measured on.
+     */
+    @Synchronized
+    fun drawn() {
+        if (drawnOnce) return
+        drawnOnce = true
+        LoadMarks.emit("listen.first-cover", LoadMarks.since("app.start") ?: 0L)
+    }
+
     /** A cover finished: drawn, or failed and settled into its tone. */
     @Synchronized
     fun settled() {
@@ -53,6 +66,9 @@ internal class CoverRun {
         if (firstPass && !firstPassDone && settled >= started) {
             firstPassDone = true
             LoadMarks.end("listen.covers", "listen.covers")
+            // The whole grid has settled: every cover asked for is drawn or has
+            // given up, which is what "the grid finished filling" means.
+            LoadMarks.emit("listen.all-covers", LoadMarks.since("app.start") ?: 0L)
         }
     }
 }

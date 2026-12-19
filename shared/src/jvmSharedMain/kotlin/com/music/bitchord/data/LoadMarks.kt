@@ -29,6 +29,10 @@ object LoadMarks {
         marks[key] = TimeSource.Monotonic.markNow()
     }
 
+    /** Milliseconds since [key] began, without ending it. Null when it never began. */
+    @Synchronized
+    fun since(key: String): Long? = marks[key]?.elapsedNow()?.inWholeMilliseconds
+
     /** Ends [key] and emits `label=<ms>ms`, or null when it was never begun. */
     @Synchronized
     fun end(key: String, label: String = key, once: Boolean = true): Long? {

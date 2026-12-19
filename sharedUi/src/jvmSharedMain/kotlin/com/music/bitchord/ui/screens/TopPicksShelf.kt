@@ -275,7 +275,27 @@ fun LazyListScope.topPicksSkeleton() {
  * connection, and a decode the phone paid for and then scaled away.
  */
 internal fun artworkPxFor(widthDp: Float, density: Float, oversample: Float = 1.15f): Int =
-    (widthDp * density * oversample).toInt().coerceIn(64, 1600)
+    coverStep((widthDp * density * oversample).toInt().coerceIn(64, 1600))
+
+/**
+ * The size the catalogue is actually asked for: the next step up from what the
+ * surface wants, out of a fixed set.
+ *
+ * Every distinct pixel count is a distinct URL, a distinct disk entry and a
+ * distinct download, so a phone that asks for 393 here and 396 there pays for
+ * the same cover twice. Rounding up to four sizes means a cover fetched for one
+ * surface is the cover the next one draws.
+ */
+internal fun coverStep(px: Int): Int = COVER_STEPS.firstOrNull { it >= px } ?: COVER_STEPS.last()
+
+/** 240 for a row, 360 for a tile on a 3x phone, 480 and 720 for cards. */
+internal val COVER_STEPS = intArrayOf(240, 360, 480, 720)
+
+/**
+ * The size of the first-stage copy: a few kB, so a tile has the right picture
+ * on it within a moment even when nothing is cached yet.
+ */
+internal const val SMALL_COVER_PX = 64
 
 @Composable
 internal fun DialCollageArt(
@@ -351,10 +371,19 @@ private fun CollageCell(
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cell-pop",
     )
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.background(CoverColors.of(url) ?: MaterialTheme.colorScheme.surfaceVariant)) {
         if (url != null && !gaveUp) {
             key(attempt) {
                 LaunchedEffect(url, attempt) { if (attempt == 0) covers?.request(url) }
+                // The 64px copy first, the same as a full tile: a quarter of a
+                // tile is small, and this is the stage that lands first.
+                AsyncImage(
+                    model = remember(url) { url.artworkAt(SMALL_COVER_PX) },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    onSuccess = { covers?.drawn() },
+                )
                 AsyncImage(
                     model = url.artworkAt(px),
                     contentDescription = null,
@@ -363,7 +392,11 @@ private fun CollageCell(
                         scaleX = 1.08f * pop
                         scaleY = 1.08f * pop
                     },
-                    onSuccess = { arrived = true; covers?.settled() },
+                    onSuccess = { state ->
+                        arrived = true
+                        CoverColors.learn(url, state)
+                        covers?.settled()
+                    },
                     onError = {
                         if (attempt == 0) {
                             retryPending = true
@@ -798,15 +831,33 @@ internal fun StationQueueArt(
         animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 3_000f),
         label = "cover-pop",
     )
+    // The cover's own colour, flat, under everything: a block of the picture's
+    // average reads as the cover arriving rather than as a grey hole.
+    var pixels by remember(url) { mutableStateOf(false) }
     Box(modifier.testTag(if (loaded) "station-art-loaded" else if (url == null) "station-art-fallback" else "station-art-loading").clip(androidx.compose.ui.graphics.RectangleShape)
         .onSizeChanged { widthPx = it.width }
-        .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        .background(CoverColors.of(url) ?: MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         // Behind the cover, always: the monogram of what this tile is. It is
         // what shows while a cover is in flight and what stays if none ever
         // comes, so a tile is never an empty box and never a music note.
         MonogramArt(title)
         LaunchedEffect(url) { if (url != null) covers?.request(url) }
         if (url != null) {
+            // First stage: the 64px copy of the same cover. A few kB, so the
+            // tile has the right picture on it almost at once; the size it
+            // actually draws lands over the top of this.
+            AsyncImage(
+                model = remember(url) { url.artworkAt(SMALL_COVER_PX) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                onSuccess = {
+                    if (!pixels) {
+                        pixels = true
+                        covers?.drawn()
+                    }
+                },
+            )
             val context = coil3.compose.LocalPlatformContext.current
             AsyncImage(
                 model = remember(url, requestPx) {
@@ -824,7 +875,15 @@ internal fun StationQueueArt(
                     scaleX = 1.08f * pop
                     scaleY = 1.08f * pop
                 },
-                onSuccess = { loaded = true; covers?.settled() },
+                onSuccess = { state ->
+                    loaded = true
+                    if (!pixels) {
+                        pixels = true
+                        covers?.drawn()
+                    }
+                    CoverColors.learn(url, state)
+                    covers?.settled()
+                },
                 onError = { index++; covers?.settled() },
             )
         }

@@ -410,7 +410,7 @@ private fun LazyListScope.recentsPlaceholder(onHistoryClick: (() -> Unit)?) {
                 },
                 layout = ShelfLayout.LIST,
             ),
-            onItemClick = { _, _ -> },
+            onItemClick = { },
             onItemLongPress = null,
             currentSong = null,
             isPlaying = false,
@@ -739,6 +739,29 @@ private fun MadeForTonight(
             val density = LocalDensity.current.density
             val tileDp = (maxWidth - 20.dp) / 3
             val tilePx = artworkPxFor(tileDp.value, density)
+            // Every cover on the dial is asked for the moment the row is known,
+            // in grid order and at the size the tiles draw, so the fetch
+            // overlaps the rest of the page instead of starting when each tile
+            // is laid out. One request per cover: a URL already asked for is
+            // never asked for again.
+            val prefetchContext = coil3.compose.LocalPlatformContext.current
+            val askedFor = remember { HashSet<String>() }
+            LaunchedEffect(dials, tilePx) {
+                val loader = coil3.SingletonImageLoader.get(prefetchContext)
+                dials.forEach { pick ->
+                    pick.images.forEach { image ->
+                        val url = image.artworkAt(tilePx) ?: return@forEach
+                        if (askedFor.add(url)) {
+                            loader.enqueue(
+                                coil3.request.ImageRequest.Builder(prefetchContext)
+                                    .data(url)
+                                    .size(tilePx, tilePx)
+                                    .build(),
+                            )
+                        }
+                    }
+                }
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 // The page scrolls, not the grid: it gives the gesture back and
@@ -841,7 +864,8 @@ private fun SpeedDialTile(
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, Modifier.fillMaxSize())
             else -> {
-                val url = pick.images.firstOrNull()?.artworkAt(tilePx)
+                val raw = pick.images.firstOrNull()
+                val url = raw?.artworkAt(tilePx)
                 // The same arrival the station tiles use: the cover lands with
                 // a short spring rather than a hard cut.
                 var arrived by remember(url) { mutableStateOf(false) }
@@ -851,17 +875,32 @@ private fun SpeedDialTile(
                     label = "tile-pop",
                 )
                 LaunchedEffect(url) { covers?.request(url) }
-                AsyncImage(
-                    model = url,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = 1.08f * pop
-                        scaleY = 1.08f * pop
-                    },
-                    onSuccess = { arrived = true; covers?.settled() },
-                    onError = { covers?.settled() },
-                )
+                // The cover's own colour under it, then the 64px copy, then the
+                // size this tile draws.
+                Box(Modifier.fillMaxSize().background(CoverColors.of(raw) ?: MaterialTheme.colorScheme.surfaceVariant)) {
+                    AsyncImage(
+                        model = remember(url) { raw?.artworkAt(SMALL_COVER_PX) },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        onSuccess = { covers?.drawn() },
+                    )
+                    AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = 1.08f * pop
+                            scaleY = 1.08f * pop
+                        },
+                        onSuccess = { state ->
+                            arrived = true
+                            CoverColors.learn(raw, state)
+                            covers?.settled()
+                        },
+                        onError = { covers?.settled() },
+                    )
+                }
             }
         }
         // The dark fade the text sits on, for a tile that is showing a cover:

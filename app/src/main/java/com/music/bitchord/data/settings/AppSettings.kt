@@ -1032,6 +1032,23 @@ object AppSettings {
                 prefs.edit().putString("dial_recent_covers", urls.joinToString("\n")).apply()
             },
         )
+        // The average colour of the covers this device has drawn, so the next
+        // cold start puts a tile's own colour under it instead of a grey box.
+        com.music.bitchord.ui.screens.CoverColors.attachStorage(
+            saved = prefs.getString("cover_colors", "").orEmpty()
+                .lines()
+                .mapNotNull { line ->
+                    val cut = line.lastIndexOf('|')
+                    if (cut <= 0) null else line.substring(0, cut) to line.substring(cut + 1).toIntOrNull()
+                }
+                .filter { it.second != null }
+                .associate { it.first to it.second!! },
+            save = { colors ->
+                prefs.edit()
+                    .putString("cover_colors", colors.entries.joinToString("\n") { "${'$'}{it.key}|${'$'}{it.value}" })
+                    .apply()
+            },
+        )
         com.music.bitchord.data.DialPins.attachStorage(
             saved = prefs.getStringSet("dial_pins", emptySet()).orEmpty().toSet(),
             save = { keys -> prefs.edit().putStringSet("dial_pins", HashSet(keys)).apply() },

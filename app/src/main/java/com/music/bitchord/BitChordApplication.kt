@@ -57,6 +57,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The clock every load measurement is reported against: when this
+        // process started, so "first cover at 2.4s" means from the app opening
+        // rather than from whenever the page happened to compose.
+        com.music.bitchord.data.LoadMarks.begin("app.start")
         // First, so a crash anywhere below is written down and counted.
         com.music.bitchord.diagnostics.CrashLog.init(this)
         com.music.bitchord.data.UpdateDownloads.initialize(this)
@@ -294,7 +298,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    // In filesDir, not cacheDir: Android is free to empty the
+                    // cache folder under a full phone, and the covers are
+                    // exactly what the next cold start has nothing else to
+                    // show. Still capped at 100MB.
+                    .directory(filesDir.resolve("image_cache"))
                     .maxSizeBytes(100L * 1024 * 1024)
                     .build()
             }
