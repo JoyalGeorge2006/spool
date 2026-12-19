@@ -50,12 +50,15 @@ class StationArtworkTest {
         val p = pick(TopPickKind.FEATURED_ARTIST).copy(images = listOf("https://artist"))
         assertSame(p, prepareStationArtwork(p) { error("no extra requests") })
     }
-    @Test fun persistedPreviewCannotLieAboutANewQueue() = runBlocking {
+    @Test fun aPersistedRowKeepsItsCoversAndNotItsQueue() = runBlocking {
         val p = prepareStationArtwork(pick()) { Result.success(listOf(song("a", "https://art/a"))) }
         val text = TopPicks.encode(TopPicks.Stored(null, "slot", listOf(p), emptyMap()))
         assertFalse(text.contains("preparedSongs"))
         val restored = TopPicks.decode(text)!!.picks.single()
-        assertTrue(restored.images.isEmpty()); assertTrue(restored.preparedSongs.isEmpty())
+        // The cover is what a cold open paints before the catalogue answers;
+        // the queue behind it is what must not survive a restart.
+        assertEquals(p.images, restored.images)
+        assertTrue(restored.preparedSongs.isEmpty())
         assertEquals(p.watch, restored.watch)
     }
 }
