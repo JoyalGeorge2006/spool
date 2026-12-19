@@ -52,7 +52,9 @@ class StationArtworkTest {
     }
     @Test fun aPersistedRowKeepsItsCoversAndNotItsQueue() = runBlocking {
         val p = prepareStationArtwork(pick()) { Result.success(listOf(song("a", "https://art/a"))) }
-        val text = TopPicks.encode(TopPicks.Stored(null, "slot", listOf(p), emptyMap()))
+        val text = TopPicks.encode(
+            TopPicks.Stored(null, "slot", listOf(p), emptyMap(), TopPicks.ROW_VERSION),
+        )
         assertFalse(text.contains("preparedSongs"))
         val restored = TopPicks.decode(text)!!.picks.single()
         // The cover is what a cold open paints before the catalogue answers;
