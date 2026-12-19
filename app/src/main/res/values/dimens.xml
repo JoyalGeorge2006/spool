@@ -8,7 +8,7 @@
       stand-in, where hosts don't clip at all and the baked corners are the only
       ones there are.
     -->
-    <dimen name="widget_corner_radius">16dp</dimen>
+    <dimen name="widget_corner_radius">24dp</dimen>
 
     <!--
       The strip at the foot of the widget the track and transport sit in, and so
@@ -21,16 +21,16 @@
       it stacks the title over the buttons, where the wide one has the room to
       set them side by side.
     -->
-    <dimen name="widget_band_compact">66dp</dimen>
+    <dimen name="widget_band_compact">84dp</dimen>
     <dimen name="widget_band_wide">60dp</dimen>
 
     <!-- Inset of the transport from the widget's edges. -->
     <dimen name="widget_band_padding">8dp</dimen>
 
     <!-- Touch target and glyph size for one transport button. -->
-    <dimen name="widget_button_compact">40dp</dimen>
-    <dimen name="widget_button_wide">44dp</dimen>
-    <dimen name="widget_glyph_compact">22dp</dimen>
+    <dimen name="widget_button_compact">48dp</dimen>
+    <dimen name="widget_button_wide">48dp</dimen>
+    <dimen name="widget_glyph_compact">24dp</dimen>
     <dimen name="widget_glyph_wide">24dp</dimen>
 
     <!-- The 4×1 capsule: its height, round cover, and its row of five buttons. -->

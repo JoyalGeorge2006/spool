@@ -60,14 +60,14 @@
             android:id="@+id/widget_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="3dp"
+            android:layout_marginBottom="4dp"
             android:ellipsize="end"
             android:fontFamily="@font/sf_pro_display_semibold"
             android:gravity="center_horizontal"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
             android:textColor="#FFFFFFFF"
             android:textSize="13sp" />
 
@@ -91,7 +91,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_previous"
-                android:padding="9dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_widget_previous" />
 
             <ImageView
@@ -101,7 +101,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_play"
-                android:padding="9dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_widget_play" />
 
             <ImageView
@@ -111,7 +111,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/widget_transport_button"
                 android:contentDescription="@string/widget_next"
-                android:padding="9dp"
+                android:padding="12dp"
                 android:src="@drawable/ic_widget_next" />
         </LinearLayout>
     </LinearLayout>
