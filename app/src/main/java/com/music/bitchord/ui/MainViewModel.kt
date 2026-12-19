@@ -1968,21 +1968,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else if (!rebuild) {
                 _topPicks.value = null
             }
-            if (!rebuild && stored?.day == slot && restoredTaste != null) {
-                val prepared = TopPicks.prepareStations(stored.picks) { snapshot ->
-                    if (current()) _topPicks.value = snapshot
-                }
-                if (!current()) return@launch
-                _topPicks.value = prepared
-                _topPicksLoading.value = false
-                // The saved art is what is on screen, and it stays on screen
-                // only until this build answers. It used to stay for the whole
-                // hour: the row was rebuilt when the clock crossed into a new
-                // one and not before, so a cold start in the same hour showed
-                // last hour's covers, borrowed ones included, however long the
-                // catalogue took. Falling through to the build below refreshes
-                // the row immediately behind the saved paint.
-            }
+            // The saved row is on screen with its covers. Nothing is prepared
+            // or published from it: the row is rebuilt below and published once
+            // when it is whole, so a tile paints the saved cover and then its
+            // own, and never a third version in between. It used to stay for
+            // the whole hour, which is why a cold start showed last hour's art.
+            val rowOnScreen = !_topPicks.value.isNullOrEmpty()
             _topPicksLoading.value = _topPicks.value == null
             val picks = buildTopPicks(identity, generation)?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
@@ -1991,29 +1982,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_topPicks.value == null) _topPicks.value = emptyList()
                 return@launch
             }
-            _topPicks.value = picks
-            topPicksSlotShown = slot
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    if (!current()) return@runCatching
-                    file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot())))
+            // With a row already on screen, the built row is not published
+            // until it is whole: publishing it here would swap every tile to a
+            // borrowed cover and then swap it back, which is the flicker.
+            if (!rowOnScreen) {
+                _topPicks.value = picks
+                // Saved here only when it is what was shown: with a row already
+                // on screen this one is a draft, and the prepared row below is
+                // what gets written.
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
+                    }
                 }
             }
+            topPicksSlotShown = slot
             // The row is on screen with the covers it could build without
             // waiting. The stations it did not wait for are prepared now, and
             // the same emit the stored path uses fills them in — then the row
             // is saved again, so the next cold start opens with their covers
             // already in hand rather than re-resolving them.
-            val prepared = TopPicks.prepareStations(picks) { snapshot ->
-                if (current()) _topPicks.value = snapshot
-            }
+            val prepared = TopPicks.prepareStations(
+                picks,
+                onProgress = if (rowOnScreen) null else { snapshot -> if (current()) _topPicks.value = snapshot },
+            )
             if (!current()) return@launch
-            if (prepared != picks) {
+            if (prepared != picks || rowOnScreen) {
                 _topPicks.value = prepared
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot())))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
                     }
                 }
             }
@@ -2025,7 +2025,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, late, AppleArtistPhotos.snapshot())))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, late, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
                     }
                 }
             }
@@ -2040,7 +2040,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * covered costs one pass with no requests.
      */
     private suspend fun fillLateStations(row: List<TopPick>, current: () -> Boolean): List<TopPick> {
-        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L) { snapshot ->
+        val late = TopPicks.prepareStations(row, ceilingMillis = 30_000L, onlyFillEmpty = true) { snapshot ->
             if (current()) _topPicks.value = snapshot
         }
         if (!current()) return row

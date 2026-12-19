@@ -47,6 +47,19 @@ import kotlin.random.Random
  * A card with nothing behind it is left out rather than filled with a
  * placeholder. Queues are fetched only on tap.
  */
+/**
+ * Whether a station settling is worth repainting the page for.
+ *
+ * A tile that already shows a cover keeps it for the whole build: the only
+ * change published is art arriving where there was none. Anything else is the
+ * page flickering through its own intermediate states, which is what "the
+ * covers update more than twice" looks like from the outside.
+ */
+internal fun publishesArt(before: TopPick, after: TopPick, onlyFillEmpty: Boolean): Boolean {
+    if (!onlyFillEmpty) return true
+    return before.images.isEmpty() && after.images.isNotEmpty()
+}
+
 object TopPicks {
 
     /** How long a prepared station's covers are reused before asking again. */
@@ -515,6 +528,16 @@ object TopPicks {
          * tiles that answered first are the ones that show first.
          */
         onProgress: ((List<TopPick>) -> Unit)? = null,
+        /**
+         * Publish a tile only when it had no art and now has some.
+         *
+         * A tile that already shows a cover keeps it: publishing the pass as it
+         * goes would repaint it with the same picture's second stage, or with a
+         * neighbour's borrowed one, and the page would flicker through three
+         * versions of itself on every cold start. What is on screen changes
+         * once per build at most, and only from the saved row to the built one.
+         */
+        onlyFillEmpty: Boolean = false,
     ): List<TopPick> = coroutineScope {
         val fresh = picks.map { pick ->
             preparedCovers[stationKey(pick)]
@@ -537,8 +560,10 @@ object TopPicks {
                 else -> withTimeoutOrNull(ceilingMillis) { prepareStationArtwork(pick) { queue(it) } } ?: pick
             }
             if (result !== pick) {
-                val snapshot = synchronized(lock) { soFar[index] = result; soFar.toList() }
-                onProgress?.invoke(snapshot)
+                if (publishesArt(pick, result, onlyFillEmpty)) {
+                    val snapshot = synchronized(lock) { soFar[index] = result; soFar.toList() }
+                    onProgress?.invoke(snapshot)
+                }
             }
             result
         } }.awaitAll()
@@ -1187,6 +1212,17 @@ object TopPicks {
         val picks: List<TopPick>,
         /** [AppleArtistPhotos]' answers, misses included, so the next build doesn't ask again. */
         val photos: Map<String, String> = emptyMap(),
+        /**
+         * Which rules built these covers.
+         *
+         * A saved row is only the art a cold open paints, and it is worthless
+         * the moment the rules that chose its covers change: the row that the
+         * old shared mood key wrote kept painting one cover across three tiles
+         * long after the key was fixed, because nothing said the file was
+         * stale. Bump [ROW_VERSION] whenever the covers a row would be built
+         * with change, and an old file is thrown away instead of trusted.
+         */
+        val version: Int = 0,
     )
 
     /** A naked legacy snapshot cannot prove which listener it belongs to. */
@@ -1205,11 +1241,24 @@ object TopPicks {
 
     fun encode(stored: Stored): String = json.encodeToString(Stored.serializer(), stored)
 
+    /**
+     * The rules this build chooses covers by. A row saved under another value
+     * is discarded: its covers were chosen by logic that no longer exists, so
+     * keeping them would paint the bug they were built by.
+     *
+     * 2: covers chosen by album, artist, chart and palette; one station per
+     *    mood; cells deduped across the row.
+     */
+    const val ROW_VERSION = 2
+
     fun decode(text: String): Stored? = runCatching {
         // The covers the row was saved with are kept. They are the only art a
         // cold open has before the catalogue answers, and a cover is
         // decorative: last hour's mood art is a better first paint than a
-        // grey tile that waits on the network for the same picture.
+        // grey tile that waits on the network for the same picture. That holds
+        // only while the rules that chose them still stand, which is what
+        // [ROW_VERSION] checks.
         json.decodeFromString(Stored.serializer(), text)
+            .takeIf { it.version == ROW_VERSION }
     }.getOrNull()
 }
