@@ -132,9 +132,15 @@ class ProfileAndSourcesScreenshotTest {
     }
 
     /**
-     * Two addons, so the row's second line can be read for both answers: one
-     * that declares its tiers, and ours, which declares none. Neither carries a
-     * caution, which is the other half of what this render is for.
+     * Two addons, so the row's second line can be read for both answers.
+     *
+     * The first is ours as the worker really serves it: no settings, so no
+     * quality tiers, so no format claim on the row. The second is deliberately
+     * a made-up addon - "Tiered test addon", not a real catalogue's name -
+     * because it exists only to prove what the row does when a manifest does
+     * declare tiers, and naming it after a real service would make this render
+     * a claim about that service. Neither carries a caution, which is the other
+     * half of what this render is for.
      */
     @Test
     fun sources_rows_for_two_addons() = shot("sources_rows_addons") {
@@ -150,10 +156,10 @@ class ProfileAndSourcesScreenshotTest {
         )
         SourceRegistry.add(
             SourceConfig(
-                id = "test-archive",
+                id = "test-tiered",
                 kind = SourceKind.ADDON,
-                label = "Internet Archive",
-                baseUrl = "https://spool-addons.discoveryloop.workers.dev/archive",
+                label = "Tiered test addon",
+                baseUrl = "https://tiered.invalid/addon",
                 allowDownloads = true,
                 bitchordAuth = false,
                 qualityOptions = listOf(
@@ -186,10 +192,10 @@ class ProfileAndSourcesScreenshotTest {
         )
         SourceRegistry.add(
             SourceConfig(
-                id = "test-archive",
+                id = "test-tiered",
                 kind = SourceKind.ADDON,
-                label = "Internet Archive",
-                baseUrl = "https://spool-addons.discoveryloop.workers.dev/archive",
+                label = "Tiered test addon",
+                baseUrl = "https://tiered.invalid/addon",
                 allowDownloads = true,
                 bitchordAuth = false,
                 qualityOptions = listOf(
