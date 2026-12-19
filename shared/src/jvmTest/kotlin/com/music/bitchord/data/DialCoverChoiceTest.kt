@@ -14,15 +14,19 @@ class DialCoverChoiceTest {
         Song(id, "Song $id", artist, art, albumName = album)
 
     @Test fun aCollageNeverTakesTwoCellsFromOneAlbum() {
-        // The first four songs are one album; a naive "first four" would show the
-        // same cover four times.
-        val songs = (1..4).map { song("a$it", "One Album", "Artist A") } +
+        // Six albums, four cells: four different albums, one cell each.
+        val six = (1..6).map { song("s$it", "Album $it", "Artist $it") }
+        val four = chooseCovers(six, 4)
+        assertEquals(4, four.size)
+        assertEquals(4, four.distinct().size)
+        assertEquals(listOf("https://art/s1", "https://art/s2", "https://art/s3", "https://art/s4"), four)
+
+        // Two albums and four cells: one cover from each rather than four from
+        // one album. A tile with fewer than four covers draws the lead alone,
+        // which is the honest outcome when the queue only has two albums on it.
+        val two = (1..4).map { song("a$it", "One Album", "Artist A") } +
             (1..4).map { song("b$it", "Album B", "Artist B") }
-        val covers = chooseCovers(songs, 4)
-        assertEquals(4, covers.size)
-        assertEquals(1, covers.count { it == "https://art/a1" })
-        assertTrue(covers.any { it.startsWith("https://art/b") }, "no cover from the second album: $covers")
-        assertEquals(covers.distinct(), covers)
+        assertEquals(listOf("https://art/a1", "https://art/b1"), chooseCovers(two, 4))
     }
 
     @Test fun aCollagePrefersDifferentArtistsBeforeDifferentSongs() {
