@@ -1023,6 +1023,15 @@ object AppSettings {
             saved = prefs.getStringSet("heard_video_ids", emptySet()).orEmpty().toSet(),
             save = { ids -> prefs.edit().putStringSet("heard_video_ids", HashSet(ids)).apply() },
         )
+        com.music.bitchord.data.DialCovers.attachStorage(
+            rotation = prefs.getInt("dial_cover_rotation", 0),
+            recent = prefs.getString("dial_recent_covers", "").orEmpty()
+                .split('\n').filter { it.isNotBlank() },
+            saveRotation = { value -> prefs.edit().putInt("dial_cover_rotation", value).apply() },
+            saveRecent = { urls ->
+                prefs.edit().putString("dial_recent_covers", urls.joinToString("\n")).apply()
+            },
+        )
         com.music.bitchord.data.DialPins.attachStorage(
             saved = prefs.getStringSet("dial_pins", emptySet()).orEmpty().toSet(),
             save = { keys -> prefs.edit().putStringSet("dial_pins", HashSet(keys)).apply() },

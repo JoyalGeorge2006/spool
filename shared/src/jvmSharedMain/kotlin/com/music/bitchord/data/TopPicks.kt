@@ -291,11 +291,19 @@ object TopPicks {
         val dial = speedDial(rest, mixes, now, local, moodArt, history, hourMood)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
+        // Live covers first, then what this device has actually been shown
+        // before: on a build where the catalogue is slow or signed out, the
+        // remembered ones are the difference between real art and a flat tile.
         val coverPool = (
             dial.filter { it.isPreparedStation }.flatMap { it.images } +
-                moodArt.values.filterNotNull()
+                moodArt.values.filterNotNull() +
+                DialCovers.recent.value
             ).filter { it.startsWith("http") }.distinct()
-        fillCovers(dial, coverPool)
+        val filled = fillCovers(dial, coverPool, DialCovers.nextOffset())
+        // Remember what was drawn, not what was fetched: a tile that ended up
+        // with a borrowed cover has shown it, and the next build can lend it on.
+        DialCovers.remember(filled.flatMap { it.images })
+        filled
     }
 
     /**
@@ -303,49 +311,49 @@ object TopPicks {
      * for a station or mood, four for a collage) borrows real covers from the
      * charts, mood playlists and mixes that did load, a different slice each.
      */
-    internal fun fillCovers(picks: List<TopPick>, pool: List<String>): List<TopPick> {
+    internal fun fillCovers(picks: List<TopPick>, pool: List<String>, offset: Int = 0): List<TopPick> {
         if (pool.isEmpty()) return picks
+        // Start the pool somewhere else on every build, so two refreshes with
+        // the same catalogue give a different slice rather than the same row.
+        val start = ((offset % pool.size) + pool.size) % pool.size
+        val rotated = pool.drop(start) + pool.take(start)
         val filled = picks.mapIndexed { index, pick ->
             val need = if (pick.kind.isSpeedDialQueue) 4 else 1
             if (pick.images.size >= need) pick else {
                 val own = pick.images
-                val extra = List(pool.size) { pool[(index * 3 + it) % pool.size] }
+                val extra = List(rotated.size) { rotated[(index * 3 + it) % rotated.size] }
                     .filter { it !in own }
                 pick.copy(images = (own + extra).distinct().take(need))
             }
         }
-        // No cover is lent to more than one tile. Two single-cover tiles (say
-        // Chill and Relax) never show the same cover while the pool still has an
-        // unused one, and a tile that only has a cover because it borrowed one
-        // gives it up, back to the plain dark tile, when every real cover is
-        // already on another tile. That is what a slow or signed-out load looks
-        // like: one source arrives and the pool is a single cover, which used to
-        // be copied onto every tile.
-        val used = HashSet<String>()
+        // No cover is lent to more than one tile while the pool still has an
+        // unused one. When it does not — one source arrived, or a signed-out
+        // load — the tile takes the cover that has gone longest without being
+        // shown rather than giving up and drawing nothing. A blank tile is the
+        // first thing the listener sees; a repeated cover is a smaller lie than
+        // a hole, and the next build rotates it away.
+        val used = LinkedHashSet<String>()
         return filled.mapIndexed { index, pick ->
             if (pick.images.isEmpty()) return@mapIndexed pick
             val borrowed = picks[index].images.size < pick.images.size
             val lead = pick.images.first()
-            when {
-                used.add(lead) -> pick
-                // A speed-dial tile that borrowed all four is a collage made
-                // entirely of the pool. Give it covers nobody has taken yet
-                // rather than blanking it: a blank tile is the first thing the
-                // listener sees, and the pool usually has one going spare.
-                pick.kind.isSpeedDialQueue -> if (!borrowed) pick else {
-                    val free = pool.filter { it !in used }.distinct().take(4)
-                    free.forEach { used += it }
-                    if (free.isEmpty()) pick.copy(images = emptyList()) else pick.copy(images = free)
-                }
+            if (used.add(lead)) return@mapIndexed pick
+
+            val free = rotated.filter { it !in used }
+            val want = pick.images.size
+            val take = when {
+                free.size >= want -> free.take(want)
                 else -> {
-                    val unused = pool.firstOrNull { it !in used }
-                    when {
-                        unused != null -> { used += unused; pick.copy(images = listOf(unused)) }
-                        borrowed -> pick.copy(images = emptyList())
-                        else -> pick
-                    }
+                    // Everything left, then the longest-unused covers to make
+                    // up the difference.
+                    val reuse = (want - free.size).coerceAtLeast(0)
+                    val recycled = used.take(reuse)
+                    recycled.forEach { used.remove(it) }
+                    (free + recycled).distinct().take(want)
                 }
             }
+            take.forEach { used.add(it) }
+            if (take.isEmpty()) pick else pick.copy(images = take)
         }
     }
 
