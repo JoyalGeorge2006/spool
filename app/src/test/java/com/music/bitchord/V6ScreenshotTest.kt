@@ -1194,10 +1194,10 @@ class V6ScreenshotTest {
     fun settings_account_signed_out_dark() = shot("settings_account_signed_out_dark", dark = true) { com.music.bitchord.ui.screens.AccountAndScrobblingScreen(signedIn = false, account = null, channelName = null, onSignIn = {}, onSwitchChannel = {}, onSignOut = {}, onOpenListenBrainzLogin = {}, onOpenLastfmLogin = {}, onOpenDiscord = {}, onOpenSpotify = {}, contentPadding = PaddingValues(0.dp)) }
 
     @Test
-    fun settings_sources_light() = shot("settings_sources_light", dark = false) { com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onExplainOutdatedAddon = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {}) }
+    fun settings_sources_light() = shot("settings_sources_light", dark = false) { com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {}) }
 
     @Test
-    fun settings_sources_dark() = shot("settings_sources_dark", dark = true) { com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onExplainOutdatedAddon = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {}) }
+    fun settings_sources_dark() = shot("settings_sources_dark", dark = true) { com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {}) }
 
     @Test
     fun settings_listen_signed_out_light() = shot("settings_listen_signed_out_light", dark = false) { com.music.bitchord.ui.screens.ListenTogetherScreen(signedIn = false, onSignIn = {}, contentPadding = PaddingValues(0.dp), onEditServer = {}) }

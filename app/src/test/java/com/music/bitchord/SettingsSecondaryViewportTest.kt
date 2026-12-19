@@ -50,7 +50,7 @@ class SettingsSecondaryViewportTest {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             when (page) {
                                 "ACCOUNT_SIGNED_OUT" -> com.music.bitchord.ui.screens.AccountAndScrobblingScreen(signedIn = false, account = null, channelName = null, onSignIn = {}, onSwitchChannel = {}, onSignOut = {}, onOpenListenBrainzLogin = {}, onOpenLastfmLogin = {}, onOpenDiscord = {}, onOpenSpotify = {}, contentPadding = PaddingValues(0.dp))
-                                "SOURCES" -> com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onExplainOutdatedAddon = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {})
+                                "SOURCES" -> com.music.bitchord.ui.screens.SourcesScreen(contentPadding = PaddingValues(0.dp), onEditSource = {}, onChooseSourceQuality = {}, onEditWebDav = {}, onEditSmb = {}, onConfirmJioSaavn = {})
                                 "LISTEN_SIGNED_OUT" -> com.music.bitchord.ui.screens.ListenTogetherScreen(signedIn = false, onSignIn = {}, contentPadding = PaddingValues(0.dp), onEditServer = {})
                                 else -> com.music.bitchord.ui.screens.SettingsChoicePage(choice = com.music.bitchord.ui.screens.SettingsChoiceKind.valueOf(page), onChosen = {}, onConfirmBitPerfect = {}, contentPadding = PaddingValues(0.dp))
                             }

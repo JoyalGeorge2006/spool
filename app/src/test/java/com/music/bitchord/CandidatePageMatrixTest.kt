@@ -62,7 +62,7 @@ abstract class CandidatePageMatrixBase {
       page=="Credits" -> CreditsLicensesPage(padding,{})
       page=="License" -> LicenseNoticePage("GPL-3.0.txt",padding)
       page=="WearOs" -> WearOsScreen(padding)
-      page=="Sources" -> SourcesScreen(padding,{},{},{},{},{},{})
+      page=="Sources" -> SourcesScreen(padding,{},{},{},{},{})
       page=="ListenTogether" -> ListenTogetherScreen(signedIn=false,onSignIn={},contentPadding=padding,onEditServer={})
       page=="AppUpdates" -> AppUpdatesContent(padding,com.music.bitchord.data.AppUpdateChecker.CheckState.UpToDate,null,com.music.bitchord.data.AppUpdateChecker.DownloadState.Idle,false,0L,false,{},{},{},{},{})
       page=="AccountScrobbling" -> AccountAndScrobblingScreen(signedIn=false,account=null,channelName=null,onSignIn={},onSwitchChannel={},onSignOut={},onOpenListenBrainzLogin={},onOpenLastfmLogin={},onOpenDiscord={},onOpenSpotify={},contentPadding=padding,onProfileClick={})
