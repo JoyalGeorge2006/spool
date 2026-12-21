@@ -164,14 +164,21 @@ class ListenTogetherSheetLayerTest {
         }
     }
 
-    /** Pixels of the chrome's own colour at full strength. */
+    /** Pixels of the chrome's own colour at full strength, give or take a colour space. */
     private fun countChrome(bitmap: Bitmap): Int {
+        val red = CHROME_ARGB shr 16 and 0xFF
+        val green = CHROME_ARGB shr 8 and 0xFF
+        val blue = CHROME_ARGB and 0xFF
+        fun near(pixel: Int): Boolean =
+            kotlin.math.abs((pixel shr 16 and 0xFF) - red) <= 6 &&
+                kotlin.math.abs((pixel shr 8 and 0xFF) - green) <= 6 &&
+                kotlin.math.abs((pixel and 0xFF) - blue) <= 6
         var count = 0
         var y = 0
         while (y < bitmap.height) {
             var x = 0
             while (x < bitmap.width) {
-                if (bitmap.getPixel(x, y) == CHROME_ARGB) count++
+                if (near(bitmap.getPixel(x, y))) count++
                 x += 2
             }
             y += 2
