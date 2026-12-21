@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -172,8 +174,12 @@ fun InlineFrostSheet(
     shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    /** The tallest the sheet gets, as a share of the window's height. */
-    maxHeightFraction: Float = 0.92f,
+    /**
+     * The tallest the sheet gets, as a share of the window's height. The sheet
+     * takes the height its content needs and only reaches this cap when the
+     * content is taller than it.
+     */
+    maxHeightFraction: Float = 0.75f,
     /** The grab handle every M3 sheet here wore; false for full-bleed looks. */
     dragHandle: Boolean = true,
     /** Child overlays may retain their old material independently of this frame. */
@@ -186,6 +192,18 @@ fun InlineFrostSheet(
     handleBack: Boolean = true,
     /** Explicit sibling-source selection for this frame only; never inherited by children. */
     pageSourceKey: Any? = null,
+    /** Whether the body scrolls when the sheet hits its cap. False for a fixed form. */
+    contentScrolls: Boolean = true,
+    /**
+     * Pinned above the body: a title, a code, the thing that says what this
+     * sheet is. It never scrolls away, so a long body still says where you are.
+     */
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    /**
+     * Pinned below the body, inside the card and so above the navigation inset:
+     * the sheet's primary control can never end up under the gesture bar.
+     */
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -332,7 +350,21 @@ fun InlineFrostSheet(
                 }
                 CompositionLocalProvider(LocalContentColor provides contentColor,
                     LocalSheetHaze provides childHazeState) {
-                    content()
+                    header?.invoke(this)
+                    // Takes the height it needs, and no more than what the cap
+                    // leaves: past that it is this box that scrolls, with the
+                    // header above it and the actions below it standing still.
+                    Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                        Column(
+                            modifier = if (contentScrolls) {
+                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                            content = content,
+                        )
+                    }
+                    actions?.invoke(this)
                 }
             }
         }

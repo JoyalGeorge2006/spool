@@ -66,20 +66,18 @@ internal fun ApprovedSettingsPanel(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = scheme.surface,
         contentColor = scheme.onSurface,
-        maxHeightFraction = 0.86f,
         dragEnabled = dragEnabled,
         // These existing settings hosts own hardware Back. Preserve their guards.
         handleBack = false,
+        contentScrolls = scrollBody,
         frostStyle = playerPanelFrostStyle(
             scheme.surface, scheme.onSurface,
             listOf(scheme.onSurface.copy(alpha = 0.85f), scheme.error, scheme.primary), pressedOverlayAlpha = 0.09f,
         ),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
-        // Header and actions stay pinned at every viewport size. Only the body
-        // scrolls, with a stable composition and state when the IME resizes it.
-        val bodyScroll = rememberScrollState()
-        Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+        // Pinned: the title row above the body, the actions below it. The body
+        // between them is the only thing that scrolls, and only when the sheet
+        // has reached its cap - the component owns that, not each form.
+        header = {
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 24.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -94,21 +92,20 @@ internal fun ApprovedSettingsPanel(
                         color = scheme.onSurface.copy(alpha = 0.85f))
                 }
             }
-            Column(
-                Modifier.fillMaxWidth()
-                    .weight(1f)
-                    .then(if (scrollBody) Modifier.verticalScroll(bodyScroll) else Modifier)
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                content = content,
-            )
+        },
+        actions = {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 content = footer,
             )
-        }
-    }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
 }
 
