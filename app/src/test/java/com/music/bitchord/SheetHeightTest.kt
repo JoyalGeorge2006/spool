@@ -71,7 +71,7 @@ class SheetHeightTest {
         assertTrue("$label is off the top of the window", lowest > 0f)
     }
 
-    private fun rows(count: Int): @Composable () -> Unit = {
+    private fun rows(count: Int): @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Column(Modifier.fillMaxWidth()) {
             repeat(count) { i ->
                 Text("Row $i", Modifier.fillMaxWidth().height(56.dp))
