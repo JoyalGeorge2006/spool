@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -180,17 +183,17 @@ class ListenTogetherLandingMockTest {
         HowRow(
             title = str(R.string.listen_together_how_queue),
             subtitle = str(R.string.listen_together_how_queue_sub),
-            icon = androidx.compose.material.icons.Icons.Rounded.Link,
+            icon = Icons.Rounded.Link,
         )
         HowRow(
             title = str(R.string.listen_together_how_add),
             subtitle = str(R.string.listen_together_how_add_sub),
-            icon = androidx.compose.material.icons.Icons.Rounded.Person,
+            icon = Icons.Rounded.Person,
         )
         HowRow(
             title = str(R.string.listen_together_how_code),
             subtitle = str(R.string.listen_together_how_code_sub),
-            icon = androidx.compose.material.icons.Icons.Rounded.Link,
+            icon = Icons.Rounded.Link,
         )
     }
 
