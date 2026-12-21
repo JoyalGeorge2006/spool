@@ -103,6 +103,20 @@ val LocalSheetHaze = staticCompositionLocalOf<HazeState?> { null }
  */
 val LocalSheetOverlay = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 
+/**
+ * The app root's own sheet slot: a page's sheet that has to clear the chrome
+ * puts it here instead of drawing it in the page's tree.
+ *
+ * The page's tree ends where the mini player and the bottom bar begin, and it
+ * is laid out inside their inset, so a sheet composed in it is painted under
+ * them and its last row lands behind the gesture bar. This slot is drawn at the
+ * top of the app root, after both bars, and it is laid out against the window,
+ * so the sheet's own navigation-bar inset is real there. Null outside the app
+ * root - a preview, or a test composing one screen on its own - where a caller
+ * keeps its sheet inline and the page is the whole screen anyway.
+ */
+val LocalRootSheetHost = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
+
 /** Dragged this share of its height down, a released sheet is dismissed. */
 private const val INLINE_DISMISS_DRAG_FRACTION = 0.25f
 

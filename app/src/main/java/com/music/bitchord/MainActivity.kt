@@ -292,6 +292,7 @@ import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.SettingsRouteChrome
 import com.music.bitchord.ui.components.hiddenBehindSheet
 import com.music.bitchord.ui.components.InlineFrostSheet
+import com.music.bitchord.ui.components.LocalRootSheetHost
 import com.music.bitchord.ui.components.HeaderActionButton
 import com.music.bitchord.ui.components.HeaderIcon
 import com.music.bitchord.ui.components.LastfmLoginAlert
@@ -595,6 +596,10 @@ private fun BitChordApp(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val hazeState = remember { HazeState() }
+    // Where a page's own sheet draws when it has to clear the chrome - see
+    // [LocalRootSheetHost]. Held here because the sheet is drawn at this level,
+    // after the bars, not in the page's tree.
+    val rootSheetHost = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
     val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -2848,6 +2853,7 @@ private fun BitChordApp(
                 if (!coveredByPlayer) drawContent()
             },
     ) {
+        CompositionLocalProvider(LocalRootSheetHost provides rootSheetHost) {
         // A pushed page replaces the tab content but leaves the tab bar and
         // mini player in place.
         //
@@ -5956,6 +5962,11 @@ private fun BitChordApp(
             )
         }
 
+        // A page's sheet that must clear the mini player and the bottom bar:
+        // drawn here, last, so it is above them, and laid out against the
+        // window so its navigation-bar inset is real. See [LocalRootSheetHost].
+        rootSheetHost.value?.invoke()
+        }
     }
 }
 

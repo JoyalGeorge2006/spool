@@ -1,10 +1,21 @@
 package com.music.bitchord
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -18,9 +29,11 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.LocalRootSheetHost
 import com.music.bitchord.ui.screens.ListenTogetherScreen
 import com.music.bitchord.ui.theme.BitChordTheme
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,16 +43,18 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The party buttons have to change the screen, not only the semantics tree.
+ * The party buttons have to change the screen, and the sheet they open has to
+ * be over the app's chrome.
  *
- * The page and its sheets are siblings, and the page is a fillMaxSize Column
- * with an opaque background. A sheet composed before the page is painted under
- * it: the touch lands, the state flips, the a11y tree swaps, and the screen
- * does not move. The semantics assertions in PartySheetsRuntimeTest cannot see
- * that, because the sheet really is in the tree. These tests read pixels
- * instead: a real touch at the button's own bounds (a covering surface would
- * swallow a touch, where performClick's semantics action would not), then the
- * frame before the touch against the frame after it.
+ * Two things this reads that the semantics tree cannot:
+ *  - the touch is a real one at the button's own bounds, so a surface drawn over
+ *    it swallows the tap where a semantics click would not;
+ *  - the frame is compared with the one before the touch, and the mini player
+ *    and bottom bar below are painted in a colour of their own, so their pixels
+ *    say whether the sheet drew over them or under them.
+ *
+ * The screen is mounted the way the app mounts it: a page, the chrome after it,
+ * and the root sheet host last - see [LocalRootSheetHost].
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -60,27 +75,48 @@ class ListenTogetherSheetLayerTest {
         return File(path).readBytes()
     }
 
+    private fun pixels(name: String): Bitmap {
+        val path = "build/outputs/roborazzi/$name.png"
+        return BitmapFactory.decodeFile(path)
+    }
+
     private fun mount(blur: Boolean) {
-        // Blur on and off are both here: the page's hazeSource zIndex only
-        // orders Haze's own sampling, never Compose's drawing, so the sheet is
-        // under the page in either state.
         AppSettings.setBlurEffects(blur)
         compose.setContent {
             BitChordTheme(darkTheme = true) {
-                Box(Modifier.fillMaxSize()) {
-                    ListenTogetherScreen(
-                        signedIn = true,
-                        onSignIn = {},
-                        contentPadding = PaddingValues(0.dp),
-                        onEditServer = {},
-                    )
+                val rootSheetHost = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+                CompositionLocalProvider(LocalRootSheetHost provides rootSheetHost) {
+                    Box(Modifier.fillMaxSize()) {
+                        ListenTogetherScreen(
+                            signedIn = true,
+                            onSignIn = {},
+                            contentPadding = PaddingValues(0.dp),
+                            onEditServer = {},
+                        )
+                        // The app's chrome, drawn after the page as the root
+                        // draws it, in a colour nothing else here uses.
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(CHROME_HEIGHT)
+                                .background(CHROME_COLOR),
+                        )
+                        rootSheetHost.value?.invoke()
+                    }
                 }
             }
         }
         compose.waitForIdle()
     }
 
-    private fun tapAndCompare(buttonLabel: String, sheetMarker: String, shot: String, blur: Boolean) {
+    private fun tapAndCompare(
+        buttonLabel: String,
+        sheetButtonLabel: String,
+        sheetMarker: String,
+        shot: String,
+        blur: Boolean,
+    ) {
         val originalBlur = AppSettings.blurEffects.value
         try {
             mount(blur)
@@ -88,6 +124,8 @@ class ListenTogetherSheetLayerTest {
             button.performScrollTo()
             compose.waitForIdle()
             val before = frame("${shot}_before")
+            val chromeBefore = countChrome(pixels("${shot}_before"))
+            assertTrue("the chrome has to be on screen before the tap", chromeBefore > 0)
 
             button.performTouchInput { click(center) }
             compose.waitForIdle()
@@ -98,18 +136,53 @@ class ListenTogetherSheetLayerTest {
             compose.onNodeWithText(sheetMarker).assertExists()
             val after = frame("${shot}_after")
             assertTrue(
-                "$buttonLabel tapped at its real bounds and the frame did not change: " +
-                    "the sheet is composed under the page",
+                "$buttonLabel tapped at its real bounds and the frame did not change",
                 !before.contentEquals(after),
+            )
+
+            // The chrome is behind the sheet and its scrim now, so none of its
+            // own colour is left at full strength: the sheet drew over it.
+            val chromeAfter = countChrome(pixels("${shot}_after"))
+            assertEquals(
+                "the mini player and the bottom bar are still drawn over the sheet " +
+                    "($chromeAfter chrome pixels left at full strength)",
+                0,
+                chromeAfter,
+            )
+
+            // And the sheet's own last control is inside the window, clear of
+            // the bottom edge rather than behind it.
+            val sheetButton = compose.onNodeWithText(sheetButtonLabel).fetchSemanticsNode().boundsInRoot
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "the sheet's $buttonLabel is not fully inside the window: " +
+                    "${sheetButton.bottom} of ${root.bottom}",
+                sheetButton.bottom <= root.bottom,
             )
         } finally {
             AppSettings.setBlurEffects(originalBlur)
         }
     }
 
+    /** Pixels of the chrome's own colour at full strength. */
+    private fun countChrome(bitmap: Bitmap): Int {
+        var count = 0
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                if (bitmap.getPixel(x, y) == CHROME_ARGB) count++
+                x += 2
+            }
+            y += 2
+        }
+        return count
+    }
+
     @Test
     fun createParty_tapChangesTheScreen_blurOff() = tapAndCompare(
         buttonLabel = str(R.string.listen_together_create_action),
+        sheetButtonLabel = str(R.string.listen_together_create_action),
         sheetMarker = str(R.string.listen_together_create_sheet_subtitle),
         shot = "lt_create_sheet_blur_off",
         blur = false,
@@ -118,6 +191,7 @@ class ListenTogetherSheetLayerTest {
     @Test
     fun createParty_tapChangesTheScreen_blurOn() = tapAndCompare(
         buttonLabel = str(R.string.listen_together_create_action),
+        sheetButtonLabel = str(R.string.listen_together_create_action),
         sheetMarker = str(R.string.listen_together_create_sheet_subtitle),
         shot = "lt_create_sheet_blur_on",
         blur = true,
@@ -126,6 +200,7 @@ class ListenTogetherSheetLayerTest {
     @Test
     fun joinParty_tapChangesTheScreen_blurOff() = tapAndCompare(
         buttonLabel = str(R.string.listen_together_join_existing),
+        sheetButtonLabel = str(R.string.listen_together_join_action),
         sheetMarker = str(R.string.listen_together_code_hint),
         shot = "lt_join_sheet_blur_off",
         blur = false,
@@ -134,8 +209,15 @@ class ListenTogetherSheetLayerTest {
     @Test
     fun joinParty_tapChangesTheScreen_blurOn() = tapAndCompare(
         buttonLabel = str(R.string.listen_together_join_existing),
+        sheetButtonLabel = str(R.string.listen_together_join_action),
         sheetMarker = str(R.string.listen_together_code_hint),
         shot = "lt_join_sheet_blur_on",
         blur = true,
     )
+
+    private companion object {
+        val CHROME_HEIGHT = 148.dp
+        val CHROME_COLOR = Color(0xFFFF00FF)
+        val CHROME_ARGB = 0xFFFF00FF.toInt()
+    }
 }
