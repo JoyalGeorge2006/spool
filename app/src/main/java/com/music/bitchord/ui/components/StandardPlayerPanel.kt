@@ -54,25 +54,23 @@ internal fun StandardPlayerPanel(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = scheme.surface,
         contentColor = scheme.onSurface,
-        maxHeightFraction = 0.86f,
         frostStyle = playerPanelFrostStyle(
             scheme.surface, scheme.onSurface, additionalContrastInk, pressedOverlayAlpha,
         ),
-    ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight()) {
-            PlayerPanelHeader(title, subtitle, onDismiss)
-            Box(
-                Modifier.weight(1f).fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 12.dp),
-                content = content,
-            )
-            if (doneLabel != null) {
+        // Title above, Done below, body between: the frame sizes to the content
+        // and scrolls only the body past its cap. See [InlineFrostSheet].
+        header = { PlayerPanelHeader(title, subtitle, onDismiss) },
+        actions = if (doneLabel != null) {
+            {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
                     ApprovedPanelAction(label = doneLabel, onClick = onDismiss)
                 }
             }
-        }
+        } else {
+            null
+        },
+    ) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), content = content)
     }
 }
 

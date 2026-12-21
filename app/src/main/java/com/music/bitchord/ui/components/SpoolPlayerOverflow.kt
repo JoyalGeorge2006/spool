@@ -57,15 +57,16 @@ fun SpoolPlayerOverflow(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = if (themedPage) MaterialTheme.colorScheme.surface else Color(0xFF1B1B1B),
         contentColor = if (themedPage) MaterialTheme.colorScheme.onSurface else Color(0xFFF1F1F1),
-        maxHeightFraction = 0.86f,
+        // The menu scrolls itself: the frame sizes to it up to the cap and
+        // leaves the scrolling to the list, so the two cannot fight over one
+        // swipe. See [InlineFrostSheet].
+        contentScrolls = false,
     ) {
         CompositionLocalProvider(
             LocalSpoolPlayerMenu provides true,
             LocalSpoolPlayerMainPage provides mainPage,
         ) {
-            Box(Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.86f)) {
-                content()
-            }
+            content()
         }
     }
 }
