@@ -15,7 +15,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ApprovedSettingsPanel
@@ -131,7 +132,13 @@ class SheetHeightTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("Row 39").performScrollTo().assertExists()
+        // Drag the body the way a finger would; the last row has to exist and
+        // the action has to stay put while it moves.
+        repeat(3) {
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("Row 39").assertExists()
         assertPrimaryInside("Done")
     }
 
