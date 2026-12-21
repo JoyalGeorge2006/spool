@@ -377,23 +377,27 @@ internal fun CreatePartySheet(
                 onMaxMembersChange(maxMembers + 1)
             }
         }
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = onCreate,
-            enabled = enabled && !busy,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) R.string.listen_together_creating else R.string.listen_together_create_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
         SheetError(error)
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** The create sheet's primary control, drawn in the sheet's pinned actions slot. */
+@Composable
+internal fun CreatePartyAction(busy: Boolean, enabled: Boolean, onCreate: () -> Unit) {
+    Button(
+        onClick = onCreate,
+        enabled = enabled && !busy,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
+    ) {
+        Text(
+            text = stringResource(
+                if (busy) R.string.listen_together_creating else R.string.listen_together_create_action,
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -461,23 +465,27 @@ internal fun JoinPartySheet(
             enabled = enabled && !busy,
             onSubmit = onSubmit,
         )
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onSubmit,
-            enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) R.string.listen_together_joining else R.string.listen_together_join_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
         SheetError(error)
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** The join sheet's primary control, drawn in the sheet's pinned actions slot. */
+@Composable
+internal fun JoinPartyAction(code: String, busy: Boolean, enabled: Boolean, onSubmit: () -> Unit) {
+    Button(
+        onClick = onSubmit,
+        enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
+    ) {
+        Text(
+            text = stringResource(
+                if (busy) R.string.listen_together_joining else R.string.listen_together_join_action,
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -620,6 +628,23 @@ internal fun JoinConfirmSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** The confirm sheet's lower block, drawn in the sheet's pinned actions slot. */
+@Composable
+internal fun JoinConfirmActions(
+    preview: PartyPreview,
+    busy: Boolean,
+    error: String?,
+    onJoin: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Button(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
@@ -710,7 +735,18 @@ internal fun InviteSheet(
                 }
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+
+/** The invite sheet's two controls, drawn in the sheet's pinned actions slot. */
+@Composable
+internal fun InviteActions(onShareLink: () -> Unit, onCopyCode: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         PartyInkButton(
             label = stringResource(R.string.listen_together_share_link),
             enabled = true,
@@ -722,7 +758,6 @@ internal fun InviteSheet(
             enabled = true,
             onClick = onCopyCode,
         )
-        Spacer(Modifier.height(16.dp))
     }
 }
 

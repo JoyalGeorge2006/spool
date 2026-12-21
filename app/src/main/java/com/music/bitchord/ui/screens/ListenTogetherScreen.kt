@@ -490,6 +490,58 @@ fun ListenTogetherScreen(
         Spacer(Modifier.height(32.dp))
     }
     }
+    /**
+     * The two actions the sheets hand back, hoisted so the sheet's content and
+     * its pinned actions slot call the same code.
+     */
+    val createParty: () -> Unit = {
+        busy = true
+        failure = null
+        scope.launch {
+            failure = ListenTogether.createParty(nickname, maxMembers).exceptionOrNull()?.message
+            busy = false
+            if (failure == null) showInviteAfterCreate()
+        }
+    }
+    val joinConfirmed: (PartySheet.Confirm) -> Unit = { invite ->
+                        busy = true
+                        failure = null
+                        scope.launch {
+                            // A server named on the invite itself always wins,
+                            // whether this device is idle or already live: it
+                            // is the one place the target the preview came
+                            // from is actually known. Otherwise, already being
+                            // in a party means a switch, which keeps this
+                            // device where it is if the new party turns it
+                            // away.
+                            val problem = if (invite.server != null || state.inParty) {
+                                val target = ListenTogether.resolveSwitchTarget(invite.server, customServer)
+                                when (
+                                    val switched = ListenTogether.switchPartyWithRecovery(
+                                        target,
+                                        invite.preview.code,
+                                        nickname,
+                                    )
+                                ) {
+                                    is ListenTogether.SwitchPartyResult.Success -> null
+                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
+                                        switched.targetError
+                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
+                                        switched.targetError
+                                }
+                            } else {
+                                ListenTogether.joinParty(invite.preview.code, nickname)
+                                    .exceptionOrNull()?.message
+                            }
+                            failure = problem
+                            busy = false
+                            if (problem == null) {
+                                codeInput = ""
+                                sheet = null
+                            }
+                        }
+    }
+
     // The party sheets. Drawn at the app root when there is one - above the
     // mini player and the bottom bar, laid out against the window so the
     // navigation-bar inset is real - and inline otherwise, where this screen
@@ -514,6 +566,48 @@ fun ListenTogetherScreen(
                     paneTitle = stringResource(R.string.listen_together),
                     containerColor = MaterialTheme.colorScheme.surface,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    // The sheet's primary control is drawn in this pinned slot,
+                    // so it cannot scroll away and never lands under the
+                    // gesture bar. See [InlineFrostSheet].
+                    actions = {
+                        when (open) {
+                            PartySheet.Create -> CreatePartyAction(
+                                busy = busy,
+                                enabled = signedIn && ListenTogether.hasServer,
+                                onCreate = createParty,
+                            )
+                            PartySheet.JoinCode -> JoinPartyAction(
+                                code = codeInput,
+                                busy = busy,
+                                enabled = signedIn && ListenTogether.hasServer,
+                                onSubmit = { openPartyPreview(codeInput, null) },
+                            )
+                            is PartySheet.Confirm -> JoinConfirmActions(
+                                preview = open.preview,
+                                busy = busy,
+                                error = failure,
+                                onJoin = { joinConfirmed(open) },
+                                onDismiss = {
+                                    sheet = null
+                                    failure = null
+                                },
+                            )
+                            PartySheet.Invite -> InviteActions(
+                                onShareLink = {
+                                    sheet = null
+                                    shareInvite()
+                                },
+                                onCopyCode = {
+                                    clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.copy_code),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            )
+                        }
+                    },
                 ) {
                     when (open) {
                         PartySheet.Create -> CreatePartySheet(
@@ -528,16 +622,7 @@ fun ListenTogetherScreen(
                             busy = busy,
                             enabled = signedIn && ListenTogether.hasServer,
                             error = failure,
-                            onCreate = {
-                                busy = true
-                                failure = null
-                                scope.launch {
-                                    failure = ListenTogether.createParty(nickname, maxMembers)
-                                        .exceptionOrNull()?.message
-                                    busy = false
-                                    if (failure == null) showInviteAfterCreate()
-                                }
-                            },
+                            onCreate = createParty,
                         )
 
                         PartySheet.JoinCode -> JoinPartySheet(
@@ -571,44 +656,7 @@ fun ListenTogetherScreen(
                                 sheet = null
                                 failure = null
                             },
-                            onJoin = {
-                                busy = true
-                                failure = null
-                                scope.launch {
-                                    // A server named on the invite itself always wins,
-                                    // whether this device is idle or already live: it
-                                    // is the one place the target the preview came
-                                    // from is actually known. Otherwise, already being
-                                    // in a party means a switch, which keeps this
-                                    // device where it is if the new party turns it
-                                    // away.
-                                    val problem = if (open.server != null || state.inParty) {
-                                        val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
-                                        when (
-                                            val switched = ListenTogether.switchPartyWithRecovery(
-                                                target,
-                                                open.preview.code,
-                                                nickname,
-                                            )
-                                        ) {
-                                            is ListenTogether.SwitchPartyResult.Success -> null
-                                            is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                                switched.targetError
-                                            is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                                switched.targetError
-                                        }
-                                    } else {
-                                        ListenTogether.joinParty(open.preview.code, nickname)
-                                            .exceptionOrNull()?.message
-                                    }
-                                    failure = problem
-                                    busy = false
-                                    if (problem == null) {
-                                        codeInput = ""
-                                        sheet = null
-                                    }
-                                }
-                            },
+                            onJoin = { joinConfirmed(open) },
                         )
 
                         PartySheet.Invite -> InviteSheet(
