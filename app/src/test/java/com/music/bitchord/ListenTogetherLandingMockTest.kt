@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -179,23 +180,33 @@ class ListenTogetherLandingMockTest {
         HowRow(
             title = str(R.string.listen_together_how_queue),
             subtitle = str(R.string.listen_together_how_queue_sub),
+            icon = androidx.compose.material.icons.Icons.Rounded.Link,
         )
         HowRow(
             title = str(R.string.listen_together_how_add),
             subtitle = str(R.string.listen_together_how_add_sub),
+            icon = androidx.compose.material.icons.Icons.Rounded.Person,
         )
         HowRow(
             title = str(R.string.listen_together_how_code),
             subtitle = str(R.string.listen_together_how_code_sub),
+            icon = androidx.compose.material.icons.Icons.Rounded.Link,
         )
     }
 
     @Composable
-    private fun HowRow(title: String, subtitle: String) {
+    private fun HowRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            androidx.compose.material3.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(14.dp))
             Column {
                 Text(
                     text = title,
