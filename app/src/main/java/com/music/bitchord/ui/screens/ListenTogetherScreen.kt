@@ -358,6 +358,139 @@ fun ListenTogetherScreen(
         )
     }
 
+
+    // The page the party sheets draw over. The sheets below come after this
+    // Box so they are painted on top of it; hazeSource's zIndex orders Haze's
+    // own sampling pass and is not a Compose zIndex, so a sheet composed
+    // before this page would be drawn underneath it and never seen. -1 keeps
+    // this source below the app-level one (z 0) in Haze's compounding order,
+    // so the sheets' effect samples this page and nothing else; skipped
+    // entirely when frost is off, so the blur-off path adds no haze nodes.
+    Box(Modifier.then(if (frostEnabled) Modifier.hazeSource(sheetHaze, zIndex = -1f) else Modifier)) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            // The party sheets are inline now, in this tree rather than their
+            // own window: TalkBack stays off the page under one only if the
+            // page opts out while it is up.
+            .hiddenBehindSheet(sheet != null)
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding),
+    ) {
+        SettingsPageTitle(stringResource(R.string.listen_together))
+
+        if (!signedIn) {
+            SettingsGroup(footer = stringResource(R.string.listen_together_sign_in_footer), topSpacing = 0.dp) {
+                SettingsRow(
+                    icon = SfIcons.Login,
+                    title = stringResource(R.string.sign_in),
+                    subtitle = stringResource(R.string.not_signed_in),
+                    onClick = onSignIn,
+                )
+            }
+        }
+
+        if (!state.inParty) {
+            PartyLanding(
+                avatarUrl = ListenTogether.myAvatarUrl(),
+                enabled = signedIn && ListenTogether.hasServer && !busy,
+                // The last attempt's message does not belong on the next one.
+                onCreate = {
+                    failure = null
+                    sheetOpener = partyCreateFocus
+                    sheet = PartySheet.Create
+                },
+                onJoin = {
+                    failure = null
+                    sheetOpener = partyJoinFocus
+                    sheet = PartySheet.JoinCode
+                },
+                createFocus = partyCreateFocus,
+                joinFocus = partyJoinFocus,
+            )
+        } else {
+            InAParty(
+                state = state,
+                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
+                onShare = { sheet = PartySheet.Invite },
+                onShareLink = shareInvite,
+                onLeave = { scope.launch { ListenTogether.leaveParty() } },
+                onSetCapacity = ListenTogether::setMaxMembers,
+                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
+                onKick = ListenTogether::kick,
+            )
+            // Inside the party branch on purpose. A log of who skipped what is
+            // a thing to look back over while a party is running; on the page
+            // that offers to start one it is a list of somebody else's evening,
+            // under a button that has not been pressed yet.
+            PartyActivityList(activity)
+        }
+
+        // Only when nothing is covering it. A sheet is a drawer over the bottom
+        // of this page, and every failure it can produce is already shown
+        // inside it — printing the same line down here as well means printing
+        // it where it cannot be read.
+        if (sheet == null) {
+            (failure ?: state.error)?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = GROUP_INSET + 4.dp, end = GROUP_INSET + 4.dp, top = 12.dp),
+                )
+            }
+        }
+
+        // Last, and empty by default. Nobody setting up a party needs to think
+        // about an address — there is one built in — so this is where somebody
+        // running their own server comes looking, rather than the first thing
+        // everybody else has to read past.
+        //
+        // A row and a dialog rather than a box sitting open on the page. An
+        // address is typed once and then never again, and a field left on
+        // screen has to explain itself continuously: what the Save beside it
+        // applies to, why it greys out, what becomes of a half-typed address
+        // when the page is scrolled away from. Behind a row there is nothing
+        // half-typed to explain — the same shape as the ListenBrainz token.
+        SettingsGroup(
+            header = stringResource(R.string.listen_together_custom_server),
+            footer = stringResource(R.string.listen_together_custom_server_footer),
+        ) {
+            SettingsRow(
+                icon = SfIcons.Dns,
+                title = stringResource(R.string.listen_together_custom_server),
+                subtitleContent = {
+                    Text(
+                        text = customServer.ifBlank {
+                            stringResource(R.string.listen_together_using_default)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (customServer.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        ServerConnectionLine(connectionState)
+                    }
+                },
+                // Locked while in a party: changing the address under a live
+                // membership would leave this device holding a token for a
+                // server it no longer talks to, and the party unable to say
+                // why it went quiet.
+                enabled = !state.inParty && !busy,
+                onClick = onEditServer,
+                trailing = if (busy) ({ Spinner() }) else null,
+            )
+        }
+
+        Spacer(Modifier.height(32.dp))
+    }
+    }
+    // After the page, never before it: the page is opaque and fills the
+    // screen, so a sheet composed ahead of it is painted under it - the tap
+    // lands, the state flips, and nothing moves on screen. See the Box above.
     sheet?.let { open ->
         // Inline, so the party sheets frost over the page behind them; the
         // window sheet they replace could only ever be solid.
@@ -489,133 +622,6 @@ fun ListenTogetherScreen(
                 )
             }
         }
-    }
-
-    // The frost source the sheets above draw from. zIndex -1 keeps it below
-    // the app-level source (z 0) in Haze's compounding order, so the sheets'
-    // effect samples this page and nothing else; skipped entirely when frost
-    // is off, so the blur-off path adds no haze nodes.
-    Box(Modifier.then(if (frostEnabled) Modifier.hazeSource(sheetHaze, zIndex = -1f) else Modifier)) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            // The party sheets are inline now, in this tree rather than their
-            // own window: TalkBack stays off the page under one only if the
-            // page opts out while it is up.
-            .hiddenBehindSheet(sheet != null)
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(R.string.listen_together))
-
-        if (!signedIn) {
-            SettingsGroup(footer = stringResource(R.string.listen_together_sign_in_footer), topSpacing = 0.dp) {
-                SettingsRow(
-                    icon = SfIcons.Login,
-                    title = stringResource(R.string.sign_in),
-                    subtitle = stringResource(R.string.not_signed_in),
-                    onClick = onSignIn,
-                )
-            }
-        }
-
-        if (!state.inParty) {
-            PartyLanding(
-                avatarUrl = ListenTogether.myAvatarUrl(),
-                enabled = signedIn && ListenTogether.hasServer && !busy,
-                // The last attempt's message does not belong on the next one.
-                onCreate = {
-                    failure = null
-                    sheetOpener = partyCreateFocus
-                    sheet = PartySheet.Create
-                },
-                onJoin = {
-                    failure = null
-                    sheetOpener = partyJoinFocus
-                    sheet = PartySheet.JoinCode
-                },
-                createFocus = partyCreateFocus,
-                joinFocus = partyJoinFocus,
-            )
-        } else {
-            InAParty(
-                state = state,
-                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
-                onShare = { sheet = PartySheet.Invite },
-                onShareLink = shareInvite,
-                onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetCapacity = ListenTogether::setMaxMembers,
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
-                onKick = ListenTogether::kick,
-            )
-            // Inside the party branch on purpose. A log of who skipped what is
-            // a thing to look back over while a party is running; on the page
-            // that offers to start one it is a list of somebody else's evening,
-            // under a button that has not been pressed yet.
-            PartyActivityList(activity)
-        }
-
-        // Only when nothing is covering it. A sheet is a drawer over the bottom
-        // of this page, and every failure it can produce is already shown
-        // inside it — printing the same line down here as well means printing
-        // it where it cannot be read.
-        if (sheet == null) {
-            (failure ?: state.error)?.let { message ->
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = GROUP_INSET + 4.dp, end = GROUP_INSET + 4.dp, top = 12.dp),
-                )
-            }
-        }
-
-        // Last, and empty by default. Nobody setting up a party needs to think
-        // about an address — there is one built in — so this is where somebody
-        // running their own server comes looking, rather than the first thing
-        // everybody else has to read past.
-        //
-        // A row and a dialog rather than a box sitting open on the page. An
-        // address is typed once and then never again, and a field left on
-        // screen has to explain itself continuously: what the Save beside it
-        // applies to, why it greys out, what becomes of a half-typed address
-        // when the page is scrolled away from. Behind a row there is nothing
-        // half-typed to explain — the same shape as the ListenBrainz token.
-        SettingsGroup(
-            header = stringResource(R.string.listen_together_custom_server),
-            footer = stringResource(R.string.listen_together_custom_server_footer),
-        ) {
-            SettingsRow(
-                icon = SfIcons.Dns,
-                title = stringResource(R.string.listen_together_custom_server),
-                subtitleContent = {
-                    Text(
-                        text = customServer.ifBlank {
-                            stringResource(R.string.listen_together_using_default)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (customServer.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        ServerConnectionLine(connectionState)
-                    }
-                },
-                // Locked while in a party: changing the address under a live
-                // membership would leave this device holding a token for a
-                // server it no longer talks to, and the party unable to say
-                // why it went quiet.
-                enabled = !state.inParty && !busy,
-                onClick = onEditServer,
-                trailing = if (busy) ({ Spinner() }) else null,
-            )
-        }
-
-        Spacer(Modifier.height(32.dp))
-    }
     }
     }
 }
