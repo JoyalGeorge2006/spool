@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -152,12 +153,17 @@ class ListenTogetherSheetLayerTest {
 
             // And the sheet's own last control is inside the window, clear of
             // the bottom edge rather than behind it.
-            val sheetButton = compose.onNodeWithText(sheetButtonLabel).fetchSemanticsNode().boundsInRoot
+            // The label appears three times once the sheet is up - the page's
+            // own button, the sheet's merged container, and the sheet's button -
+            // so the check is on the lowest of them: nothing carrying that
+            // label may end below the window's own bottom edge.
             val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            val lowest = compose.onAllNodesWithText(sheetButtonLabel)
+                .fetchSemanticsNodes()
+                .maxOf { it.boundsInRoot.bottom }
             assertTrue(
-                "the sheet's $buttonLabel is not fully inside the window: " +
-                    "${sheetButton.bottom} of ${root.bottom}",
-                sheetButton.bottom <= root.bottom,
+                "the sheet's $sheetButtonLabel runs past the window: $lowest of ${root.bottom}",
+                lowest <= root.bottom,
             )
         } finally {
             AppSettings.setBlurEffects(originalBlur)
