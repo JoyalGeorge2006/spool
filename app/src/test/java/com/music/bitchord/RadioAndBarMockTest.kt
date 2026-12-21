@@ -40,7 +40,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers.Pixel7
-import com.music.bitchord.ui.components.BitChordIcons
+import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.screens.PartyInkButton
