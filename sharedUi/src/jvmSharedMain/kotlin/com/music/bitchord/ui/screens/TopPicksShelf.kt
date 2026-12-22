@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.gestures.ScrollableState
 import kotlinx.coroutines.delay
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.drawWithContent
@@ -105,6 +107,7 @@ import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.*
+import com.music.bitchord.ui.components.MOTION_FRAME_GAP_MS
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ShelfRow
 import com.music.bitchord.ui.components.SectionHeaderSkeleton
@@ -133,11 +136,11 @@ import kotlin.math.sin
 /** Width over height: Apple's cards are a 3:4 portrait. */
 private const val TOP_PICK_RATIO = 0.75f
 
-/** Two approved flat cards per view, the third peeking past the edge. */
-private const val TOP_PICK_FRACTION = 0.44f
+/** Share of the row a card takes, so the next one shows past it. */
+private const val TOP_PICK_FRACTION = 0.60f
 
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
-private val TOP_PICK_MAX_WIDTH = 210.dp
+private val TOP_PICK_MAX_WIDTH = 280.dp
 
 private val TopPickShape = RoundedCornerShape(12.dp)
 
@@ -231,28 +234,20 @@ internal fun TopPicksShelf(
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
     item(key = "skeleton:top-picks") {
-        // The Speed dial's own shape: nine square tiles in a 3x3 grid at the
-        // size the real ones draw, so the row the picks land in is already
-        // there. It used to be two wide cards - the old shelf's geometry -
-        // which read as a nameless grey box and jumped when nine replaced it.
-        // Flat tone, no shimmer: a moving highlight is a gradient.
         Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
-            BoxWithConstraints(Modifier.padding(horizontal = PAGE_GUTTER)) {
-                val tileDp = (maxWidth - 20.dp) / 3
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    repeat(3) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            repeat(3) {
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .height(tileDp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                )
-                            }
-                        }
+            BoxWithConstraints {
+                val cardWidth = topPickWidth(maxWidth)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    userScrollEnabled = false,
+                ) {
+                    items(2) {
+                        ShimmerBox(
+                            modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
+                            shape = TopPickShape,
+                        )
                     }
                 }
             }
@@ -504,75 +499,99 @@ private fun TopPickCard(
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
-    // The approved flat card: the artwork as a square block on top, the title
-    // and one quiet line under it on the card's own surface. No scrim, no
-    // small-caps eyebrow, no overlaid white type.
-    Column(
+    // BitChord's card: the artwork fills the whole card, edge to edge, and the
+    // caption sits on its foot. The eyebrow is the kind's own colour on a drawn
+    // card and a let-through white on a photo, so the same three lines read on
+    // any of them.
+    Box(
         modifier = modifier
+            .aspectRatio(TOP_PICK_RATIO)
             .clip(TopPickShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.5.dp, MaterialTheme.colorScheme.outline, TopPickShape)
+            .thumbnailBorder(TopPickShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            when (pick.kind) {
-                TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION -> {
-                    StationQueueArt(pick.images, Modifier.fillMaxSize(), px = cardPx, title = text.title)
-                }
-                TopPickKind.MOOD -> {
-                    MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, Modifier.fillMaxSize())
-                }
-                TopPickKind.ARTIST_AND_SIMILAR -> {
-                    ArtistCollageArt(pick.images, Modifier.fillMaxSize())
-                }
-                TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
-                    ReleaseArt(
-                        pick.images.firstOrNull(),
-                        Modifier.fillMaxSize(),
-                        px = cardPx,
-                    )
-                }
-                TopPickKind.DAILY, TopPickKind.RANDOM_DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY -> {
-                    DialCollageArt(
-                        pick.images,
-                        Modifier.fillMaxSize(),
-                        question = pick.kind == TopPickKind.RANDOM_DAILY,
-                        cellPx = cardPx / 2,
-                    )
-                }
-                TopPickKind.FEATURED_ARTIST -> {
-                    AsyncImage(
-                        model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+        val eyebrowColor: Color
+        val branded: Boolean
+        when (pick.kind) {
+            TopPickKind.PERSONAL_STATION -> {
+                PersonalStationArt(Modifier.fillMaxSize())
+                eyebrowColor = Color(0xFFFFD2DA)
+                branded = true
+            }
+            TopPickKind.DISCOVERY_STATION -> {
+                DiscoveryStationArt(Modifier.fillMaxSize())
+                eyebrowColor = Color(0xFFCDBDFF)
+                branded = true
+            }
+            TopPickKind.MOOD -> {
+                val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
+                MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, Modifier.fillMaxSize())
+                eyebrowColor = style.eyebrow
+                branded = true
+            }
+            TopPickKind.ARTIST_AND_SIMILAR -> {
+                ArtistCollageArt(pick.images, Modifier.fillMaxSize())
+                eyebrowColor = PhotoEyebrow
+                branded = true
+            }
+            TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
+                ReleaseArt(
+                    pick.images.firstOrNull(),
+                    Modifier.fillMaxSize(),
+                    px = cardPx,
+                )
+                eyebrowColor = PhotoEyebrow
+                branded = false
+            }
+            TopPickKind.FEATURED_ARTIST -> {
+                AsyncImage(
+                    model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // The caption sits on the picture's own darkened foot, as on
+                // Apple's photo cards, rather than on a band of flat black.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.45f to Color.Transparent,
+                                0.72f to Color.Black.copy(alpha = 0.45f),
+                                1f to Color.Black.copy(alpha = 0.82f),
+                            ),
+                        ),
+                )
+                eyebrowColor = PhotoEyebrow
+                branded = false
+            }
+            else -> {
+                DialCollageArt(
+                    pick.images,
+                    Modifier.fillMaxSize(),
+                    question = pick.kind == TopPickKind.RANDOM_DAILY,
+                    cellPx = cardPx / 2,
+                )
+                eyebrowColor = PhotoEyebrow
+                branded = false
             }
         }
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                text = text.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The old eyebrow line carries the only copy some kinds have under
-            // their title ("New from ..."); it serves as the quiet line here.
-            // Its height is the card's even when blank, so every card in the
-            // shelf stands the same height.
-            val line = text.subtitle.ifBlank { text.eyebrow }
-            Text(
-                text = line.ifBlank { " " },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (branded) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_logo),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 12.dp)
+                    .height(15.dp)
+                    .aspectRatio(730f / 484f),
             )
         }
+        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -737,82 +756,215 @@ private fun String?.whenArtworkReady(): String? = if (LocalArtworkImages.current
 
 
 
+/** One full breath of the stations' motion. Slow on purpose: it is a cover, not a spinner. */
+private const val STATION_PERIOD_MS = 9_000
+
+/**
+ * A 0→1 loop of [periodMs], held wherever it is while [LocalArtworkMotion] is
+ * off or [LocalArtworkScrolling] says a scroll is on, and carried on from
+ * there after: a loop that went back to its first frame at every scroll would
+ * jump. Read it only inside a draw lambda: then a frame of the loop costs a
+ * redraw of that one canvas and never a recomposition.
+ */
+@Composable
+private fun loopPhase(periodMs: Int): State<Float> {
+    val phase = remember { mutableFloatStateOf(0f) }
+    val running = LocalArtworkMotion.current
+    val scrolling = LocalArtworkScrolling.current
+    LaunchedEffect(running, periodMs, scrolling) {
+        if (!running) return@LaunchedEffect
+        var last = Long.MIN_VALUE
+        while (true) {
+            if (scrolling()) {
+                // No frames asked for until it's over, so nothing is redrawn;
+                // the time spent waiting isn't counted toward the loop.
+                snapshotFlow { scrolling() }.first { !it }
+                last = Long.MIN_VALUE
+            }
+            withFrameNanos { now ->
+                if (last != Long.MIN_VALUE) {
+                    phase.floatValue = (phase.floatValue + (now - last) / (periodMs * 1_000_000f)) % 1f
+                }
+                last = now
+            }
+            // A nine-second breath doesn't need every vsync, and each frame of
+            // it redraws the page under the glass — see MOTION_FRAME_GAP_MS.
+            delay(MOTION_FRAME_GAP_MS)
+        }
+    }
+    return phase
+}
+
+/**
+ * Keeps a card's drawn artwork as a finished picture between its own frames.
+ *
+ * With its loop held still for a scroll or for Now Playing passing over, a card
+ * still has to be put back on screen on every frame of that movement, and once
+ * more for each blur sampling the page. Drawn outright, that was every one of
+ * the card's stacked gradient paths each time, for a picture that hadn't
+ * changed. As a layer it is one texture, and a frame of the loop itself redraws
+ * this canvas without re-recording the card around it.
+ */
+private val RetainedArt = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
 private fun wave(phase: Float, offset: Float): Float = sin(2f * PI.toFloat() * (phase + offset))
 
-/** Outermost to innermost: where each arrow's tip rests, as a share of the width. */
-private val PersonalLayers = listOf(1.00f, 0.66f, 0.43f, 0.21f)
+/**
+ * Whatever a canvas can work out once per size rather than once per frame —
+ * brushes, fixed paths — rebuilt only when the card's size changes.
+ */
+private class SizeCache<T : Any>(private val build: (Size) -> T) {
+    private var size = Size.Unspecified
+    private var value: T? = null
+
+    fun get(current: Size): T {
+        val cached = value
+        if (cached != null && current == size) return cached
+        size = current
+        return build(current).also { value = it }
+    }
+}
+
+/** Outermost to innermost: where each arrow's tip rests, and its fold's two tones. */
+private val PersonalLayers = listOf(
+    Triple(1.00f, Color(0xFFFE5E83), Color(0xFFFA6196)),
+    Triple(0.66f, Color(0xFFFE5065), Color(0xFFFC657C)),
+    Triple(0.43f, Color(0xFFFB594C), Color(0xFFFC776D)),
+    Triple(0.21f, Color(0xFFFB6729), Color(0xFFF98A48)),
+)
+
+private class PersonalBrushes(val background: Brush, val layers: List<Brush>)
 
 /**
  * The personal station: arrows nested inside one another, all on the left
- * edge and pointing right, drawn in quiet ink tones over a neutral surface.
- * Their tips drift in and out of step, so the stack seems to fold and unfold.
+ * edge and pointing right, warm orange in the middle out to pink. Their tips
+ * drift in and out of step, so the stack seems to fold and unfold.
  */
 @Composable
 internal fun PersonalStationArt(modifier: Modifier) {
+    val phase by loopPhase(STATION_PERIOD_MS)
     val path = remember { Path() }
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier) {
+    val brushes = remember {
+        SizeCache { size ->
+            PersonalBrushes(
+                background = Brush.horizontalGradient(
+                    0f to Color(0xFFF7334F),
+                    0.38f to Color(0xFFFA6094),
+                    0.75f to Color(0xFFF02A4A),
+                    1f to Color(0xFFEE213D),
+                ),
+                // Each fold's shading runs to where its tip rests; the tip's
+                // swing is small enough that the shading needn't chase it.
+                layers = PersonalLayers.map { (rest, deep, light) ->
+                    Brush.horizontalGradient(listOf(deep, light), startX = 0f, endX = size.width * rest)
+                },
+            )
+        }
+    }
+    Canvas(modifier.then(RetainedArt)) {
         val w = size.width
         val h = size.height
-        drawRect(base)
-        PersonalLayers.forEachIndexed { index, rest ->
+        val cached = brushes.get(size)
+        drawRect(cached.background)
+        PersonalLayers.forEachIndexed { index, (rest, _, _) ->
+            // The outer arrow is pinned to the card's edge; the inner ones swing.
+            val tip = if (index == 0) rest else rest + 0.07f * wave(phase, index * 0.19f)
             path.reset()
             path.moveTo(0f, 0f)
-            path.lineTo(w * rest, h / 2f)
+            path.lineTo(w * tip, h / 2f)
             path.lineTo(0f, h)
             path.close()
-            drawPath(path, ink.copy(alpha = 0.26f - index * 0.05f))
+            drawPath(path, cached.layers[index])
         }
     }
 }
 
+private val DiscoveryTopColors = listOf(
+    Color(0xFF3A2496), Color(0xFF2F4FB0), Color(0xFF3B30A0),
+    Color(0xFF2E7FB8), Color(0xFF27988A), Color(0xFF3C8DA8),
+)
+private val DiscoveryBottomColors = listOf(
+    Color(0xFF3A2496), Color(0xFF333EA4), Color(0xFF2F62B6),
+    Color(0xFF288B99), Color(0xFF3477BA), Color(0xFF42A296),
+)
+
 /** Where each shard meets the edge, as a share of the width; the inner ones swing. */
 private val DiscoveryEdges = listOf(0f, 0.24f, 0.44f, 0.62f, 0.78f, 0.91f, 1.02f)
 
+private class DiscoveryBrushes(val background: Brush, val top: List<Brush>, val bottom: List<Brush>, val arrow: Brush)
+
 /**
- * The discovery station: an arrow across the card with a fan of shards
- * opening around its tip, in quiet ink tones, sweeping slowly to and fro.
+ * The discovery station: a violet arrow across the card with a fan of blue,
+ * indigo and teal shards opening around its tip, which sweep slowly to and fro.
  */
 @Composable
 internal fun DiscoveryStationArt(modifier: Modifier) {
+    val phase by loopPhase(STATION_PERIOD_MS)
     val path = remember { Path() }
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier) {
+    val brushes = remember {
+        SizeCache { size ->
+            val apex = Offset(size.width, size.height / 2f)
+            fun shards(edgeY: Float, colors: List<Color>) = (0 until DiscoveryEdges.lastIndex).map { i ->
+                val mid = size.width * (DiscoveryEdges[i] + DiscoveryEdges[i + 1]) / 2f
+                val base = colors[i % colors.size]
+                Brush.linearGradient(listOf(lerp(base, Color.White, 0.10f), base), start = apex, end = Offset(mid, edgeY))
+            }
+            DiscoveryBrushes(
+                background = Brush.linearGradient(
+                    listOf(Color(0xFF2A869F), Color(0xFF3477BA)),
+                    Offset.Zero,
+                    Offset(size.width, size.height),
+                ),
+                top = shards(0f, DiscoveryTopColors),
+                bottom = shards(size.height, DiscoveryBottomColors),
+                arrow = Brush.horizontalGradient(
+                    0f to Color(0xFF502798),
+                    0.55f to Color(0xFF421C88),
+                    1f to Color(0xFF4A2292),
+                ),
+            )
+        }
+    }
+    Canvas(modifier.then(RetainedArt)) {
         val w = size.width
         val h = size.height
-        drawRect(base)
-        fun fan(edgeY: Float) {
+        val cached = brushes.get(size)
+        drawRect(cached.background)
+        fun fan(edgeY: Float, shards: List<Brush>, offset: Float) {
             var previous = DiscoveryEdges[0]
             for (i in 1..DiscoveryEdges.lastIndex) {
-                val edge = DiscoveryEdges[i]
+                val rest = DiscoveryEdges[i]
+                val edge = if (i == DiscoveryEdges.lastIndex) rest else rest + 0.06f * wave(phase, offset + i * 0.11f)
                 path.reset()
                 path.moveTo(w, h / 2f)
                 path.lineTo(w * previous, edgeY)
                 path.lineTo(w * edge, edgeY)
                 path.close()
-                drawPath(path, ink.copy(alpha = 0.07f + (i - 1) * 0.02f))
+                drawPath(path, shards[i - 1])
                 previous = edge
             }
         }
-        fan(0f)
-        fan(h)
+        fan(0f, cached.top, 0f)
+        fan(h, cached.bottom, 0.5f)
 
+        // The arrow itself, with a darker inner arrow that breathes.
         path.reset()
         path.moveTo(0f, 0f)
         path.lineTo(w, h / 2f)
         path.lineTo(0f, h)
         path.close()
-        drawPath(path, ink.copy(alpha = 0.42f))
+        drawPath(path, cached.arrow)
+        val inner = 0.08f + 0.04f * wave(phase, 0.25f)
         path.reset()
-        path.moveTo(0f, h * 0.08f)
-        path.lineTo(w * 0.82f, h / 2f)
-        path.lineTo(0f, h * 0.92f)
+        path.moveTo(0f, h * inner)
+        path.lineTo(w * (0.9f - inner), h / 2f)
+        path.lineTo(0f, h * (1f - inner))
         path.close()
-        drawPath(path, base)
+        drawPath(path, DiscoveryInnerArrow)
     }
 }
+
+private val DiscoveryInnerArrow = Color(0xFF3C1981).copy(alpha = 0.35f)
 
 /** The approved song-cover treatment, clipped once at the card edge, never stretched. */
 @Composable
@@ -1023,6 +1175,48 @@ private class Frame(val left: Float, val top: Float, val side: Float) {
 }
 
 /**
+ * A mood as BitChord draws it: a flat colour, one pale outline emblem, and the
+ * length of the loop that emblem moves on.
+ */
+private class MoodStyle(
+    val background: Color,
+    val stroke: Color,
+    val periodMs: Int,
+    val eyebrow: Color = lerp(stroke, Color.White, 0.35f),
+)
+
+private fun TopPickMood.style(): MoodStyle = when (this) {
+    TopPickMood.ENERGY -> MoodStyle(Color(0xFF1EBD38), Color(0xFFE2F6A2), 3_000, Color(0xFFE8FF9C))
+    TopPickMood.RELAX -> MoodStyle(Color(0xFF31AFF3), Color(0xFFB4E9FF), 5_600, Color(0xFFD6F3FF))
+    TopPickMood.FEELING_BLUE -> MoodStyle(Color(0xFF253AB2), Color(0xFF6CC4FF), 3_700, Color(0xFFA9DBFF))
+    TopPickMood.FEEL_GOOD -> MoodStyle(Color(0xFFF2A900), Color(0xFFFFE8A0), 4_000, Color(0xFFFFF27A))
+    TopPickMood.FOCUS -> MoodStyle(Color(0xFFF28400), Color(0xFFFFD6A4), 3_600, Color(0xFFFFE2B8))
+    TopPickMood.HEARTBREAK -> MoodStyle(Color(0xFFEA3520), Color(0xFFFFA690), 2_700, Color(0xFFFFC9BC))
+    TopPickMood.LOVE -> MoodStyle(Color(0xFFF34CA0), Color(0xFFFFB8DC), 1_700, Color(0xFFFFD0EA))
+    TopPickMood.AFTER_HOURS -> MoodStyle(Color(0xFF3A1F78), Color(0xFFC9B6FF), 4_500)
+    TopPickMood.ALONE_TIME -> MoodStyle(Color(0xFF2C6E8C), Color(0xFFA9E2F5), 4_000)
+    TopPickMood.CHILL -> MoodStyle(Color(0xFF138A86), Color(0xFFA6F0E6), 5_000)
+    TopPickMood.COMMUTING -> MoodStyle(Color(0xFF17855F), Color(0xFFA8EFD0), 2_400)
+    TopPickMood.EATING_COOKING -> MoodStyle(Color(0xFFD9621A), Color(0xFFFFD3A8), 3_200)
+    TopPickMood.EVENING -> MoodStyle(Color(0xFF2A3A8C), Color(0xFFB8C6FF), 6_000)
+    TopPickMood.FITNESS -> MoodStyle(Color(0xFF8DB014), Color(0xFFEFFFA8), 2_000)
+    TopPickMood.GAMING -> MoodStyle(Color(0xFF239A2A), Color(0xFFB8FFB0), 6_000)
+    TopPickMood.HOME -> MoodStyle(Color(0xFF0E8A6C), Color(0xFFA8F2DB), 4_000)
+    TopPickMood.MORNING -> MoodStyle(Color(0xFFF08C1A), Color(0xFFFFE2A6), 5_000)
+    TopPickMood.MOTIVATION -> MoodStyle(Color(0xFFC01E4A), Color(0xFFFFB3C6), 1_800)
+    TopPickMood.OUTDOORS -> MoodStyle(Color(0xFF4C8A1E), Color(0xFFD4F5A8), 6_000)
+    TopPickMood.PARTY -> MoodStyle(Color(0xFFC2287A), Color(0xFFFFC0E0), 3_000)
+    TopPickMood.SLEEP -> MoodStyle(Color(0xFF26266E), Color(0xFFC2C6FF), 4_500)
+    TopPickMood.SOCIAL -> MoodStyle(Color(0xFFE0507A), Color(0xFFFFD0DE), 3_000)
+    TopPickMood.SPORTS -> MoodStyle(Color(0xFF1C6CD0), Color(0xFFB8D8FF), 3_000)
+    TopPickMood.SUMMERTIME -> MoodStyle(Color(0xFFFF8C00), Color(0xFFFFE6A8), 8_000)
+    TopPickMood.HOLIDAY -> MoodStyle(Color(0xFFC62828), Color(0xFFFFC8C8), 8_000)
+    TopPickMood.WEEKEND -> MoodStyle(Color(0xFF7A3CC2), Color(0xFFE2CCFF), 2_400)
+    TopPickMood.WELLBEING -> MoodStyle(Color(0xFF36A98A), Color(0xFFC6F7E6), 5_000)
+    TopPickMood.WORK -> MoodStyle(Color(0xFF3E63C9), Color(0xFFC4D2FF), 2_000)
+}
+
+/**
  * A mood's artwork. [square] is a Find Your Mood tile, where the emblem sits
  * in the middle; otherwise it's a tall Top Picks card and keeps to the part
  * above the caption.
@@ -1032,12 +1226,16 @@ internal fun MoodArt(
     mood: TopPickMood,
     modifier: Modifier,
     square: Boolean = false,
+    /** Drawn at rest, for a grid of them, and never asks for a frame. */
+    still: Boolean = false,
 ) {
+    val style = mood.style()
     val cache = remember(mood) { EmblemCache() }
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier) {
-        drawRect(base)
+    // Read only in the draw below, so a frame of the loop redraws this canvas
+    // and recomposes nothing.
+    val loop = if (still) null else loopPhase(style.periodMs)
+    Canvas(if (still) modifier else modifier.then(RetainedArt)) {
+        drawRect(style.background)
         val w = size.width
         val h = size.height
         val f = if (square) {
@@ -1050,7 +1248,7 @@ internal fun MoodArt(
             Frame(left = (w - side) / 2f, top = h * 0.37f - side / 2f, side = side)
         }
         val stroke = cache.stroke((if (square) 2.dp else 2.5.dp).toPx())
-        drawEmblem(mood, f, mood.stillPhase(), ink, stroke, cache)
+        drawEmblem(mood, f, loop?.value ?: mood.stillPhase(), style.stroke, stroke, cache)
     }
 }
 
