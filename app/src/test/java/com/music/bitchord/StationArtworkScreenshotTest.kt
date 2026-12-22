@@ -83,57 +83,34 @@ abstract class StationArtworkScreenshotTestBase {
                 }
             }
         } }
-        if(state=="loaded") {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("station-art-loaded",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
-            val capture="build/outputs/roborazzi/station_crop_${width}_${if(large)"2x" else "1x"}_${if(dark)"dark" else "light"}.png"
-            val frameCapture=capture.replace("station_crop_","station_crop_source_")
-            var frame: Bitmap? = null
-            // Same runner rule as PlayerDrawerFrostShotTest.captureAndStore: under the
-            // plain unit-test task the roborazzi default task type is None, so a bare
-            // captureRoboImage is a no-op and the read-back below fails. Force Record.
-            // Keep a bounded layout/draw settle budget. The fixture loader
-            // disables transitions, not decoding or any pixel assertion.
-            repeat(16) {
-                org.robolectric.shadows.ShadowLooper.idleMainLooper(64L, java.util.concurrent.TimeUnit.MILLISECONDS)
-                compose.mainClock.advanceTimeBy(64L)
-                compose.waitForIdle()
-            }
-            run {
-                val out = File(frameCapture)
-                out.parentFile?.mkdirs()
-                compose.onNodeWithTag("station-frame").captureRoboImage(out.absolutePath,
-                    RoborazziOptions(taskType = RoborazziTaskType.Record))
-                frame=android.graphics.BitmapFactory.decodeFile(out.absolutePath)
-            }
-            val hasArt=frame?.let { f ->
-                var count=0
-                for(y in 0 until f.height step 4) for(x in 0 until f.width step 4) {
-                    val c=f.getPixel(x,y)
-                    if(android.graphics.Color.red(c)>200 && android.graphics.Color.green(c)>150 && android.graphics.Color.blue(c)<140) count++
-                }
-                count>10
-            } ?: false
-            assertTrue("station artwork never faded in after pumping both clocks past the crossfade", hasArt)
-            val rendered=requireNotNull(frame) { "Actual full-frame PNG" }
-            val frameBounds=compose.onNodeWithTag("station-frame").fetchSemanticsNode().boundsInRoot
-            val artBounds=compose.onAllNodesWithTag("station-art-loaded",useUnmergedTree=true).onFirst().fetchSemanticsNode().boundsInRoot
-            val bitmap=Bitmap.createBitmap(rendered,(artBounds.left-frameBounds.left).toInt(),
-                (artBounds.top-frameBounds.top).toInt(),artBounds.width.toInt(),artBounds.height.toInt())
-            File(capture).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-            val edge=bitmap.getPixel(2,bitmap.height/2)
-            assertFalse("Embedded magenta edge should be cropped",
-                android.graphics.Color.red(edge)>204 && android.graphics.Color.blue(edge)>204 && android.graphics.Color.green(edge)<51)
-            assertTrue("Crop contains actual blue artwork, not a blank themed surface",
-                kotlin.math.abs(android.graphics.Color.red(edge)-42)<8 &&
-                kotlin.math.abs(android.graphics.Color.green(edge)-72)<8 &&
-                kotlin.math.abs(android.graphics.Color.blue(edge)-92)<8)
-            val gold=bitmap.getPixel(bitmap.width/2,(bitmap.height*0.25f).toInt())
-            assertTrue("Known gold record is present in rendered crop",
-                android.graphics.Color.red(gold)>200 && android.graphics.Color.green(gold)>150 && android.graphics.Color.blue(gold)<140)
-            bitmap.recycle();rendered.recycle()
-        } else {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("station-art-fallback",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
+        // The row is BitChord's now: the two station cards draw their own art
+        // rather than a collage of the queue's covers, so what this proves is
+        // that the art is drawn, that it is colour rather than the theme's grey
+        // surface, and that the card is the row's shape.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("station-art-drawn",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
+        repeat(16) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(64L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.mainClock.advanceTimeBy(64L)
+            compose.waitForIdle()
         }
+        val out = File("build/outputs/roborazzi/station_${state}_${width}_${if(large)"2x" else "1x"}_${if(dark)"dark" else "light"}.png")
+        out.parentFile?.mkdirs()
+        compose.onNodeWithTag("station-frame").captureRoboImage(out.absolutePath,
+            RoborazziOptions(taskType = RoborazziTaskType.Record))
+        val frame = android.graphics.BitmapFactory.decodeFile(out.absolutePath)
+        var coloured = 0
+        for (y in 0 until frame.height step 4) for (x in 0 until frame.width step 4) {
+            val c = frame.getPixel(x, y)
+            val r = android.graphics.Color.red(c)
+            val g = android.graphics.Color.green(c)
+            val b = android.graphics.Color.blue(c)
+            if (maxOf(r, g, b) - minOf(r, g, b) > 60) coloured++
+        }
+        assertTrue("station art never drew: the frame carries no colour", coloured > 200)
+        val artBounds = compose.onAllNodesWithTag("station-art-drawn",useUnmergedTree=true).onFirst().fetchSemanticsNode().boundsInRoot
+        val ratio = artBounds.width / artBounds.height
+        assertTrue("station card should be the row's 3:4 portrait, was $ratio", kotlin.math.abs(ratio - 0.75f) < 0.05f)
+        frame.recycle()
         compose.onNodeWithText("Your Station").performClick()
         compose.runOnIdle { assertEquals(picks.first().watch,taps.single().watch);assertEquals(picks.first().preparedSongs,taps.single().preparedSongs) }
         run {

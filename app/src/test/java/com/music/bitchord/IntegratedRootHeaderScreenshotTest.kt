@@ -89,7 +89,7 @@ abstract class IntegratedRootHeaderScreenshotTestBase {
    }
   } }
   if(page=="Listen") {
-   compose.waitUntil(10_000) { compose.onAllNodesWithTag(if(art)"station-art-loaded" else "station-art-fallback",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
+   compose.waitUntil(10_000) { compose.onAllNodesWithTag("station-art-drawn",useUnmergedTree=true).fetchSemanticsNodes().size==2 }
    compose.onNodeWithText("Your Station").performClick()
    compose.runOnIdle { assertEquals(prepared.first().preparedSongs,taps.single().preparedSongs) }
   }

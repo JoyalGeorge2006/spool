@@ -516,12 +516,12 @@ private fun TopPickCard(
         val branded: Boolean
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
-                PersonalStationArt(Modifier.fillMaxSize())
+                PersonalStationArt(Modifier.fillMaxSize().testTag("station-art-drawn"))
                 eyebrowColor = Color(0xFFFFD2DA)
                 branded = true
             }
             TopPickKind.DISCOVERY_STATION -> {
-                DiscoveryStationArt(Modifier.fillMaxSize())
+                DiscoveryStationArt(Modifier.fillMaxSize().testTag("station-art-drawn"))
                 eyebrowColor = Color(0xFFCDBDFF)
                 branded = true
             }
