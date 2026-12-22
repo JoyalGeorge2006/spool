@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -202,7 +203,7 @@ private val PLAYLIST_CARD_INSET = 14.dp
  * The card corners for the row at [position] of a [lastIndex]-long list:
  * rounded on the outer edge, square where the rows meet.
  */
-private fun playlistCardShape(position: Int, lastIndex: Int): RoundedCornerShape = when {
+private fun playlistCardShape(position: Int, lastIndex: Int): CornerBasedShape = when {
     lastIndex == 0 -> RoundedCornerShape(PLAYLIST_CARD_CORNER).continuous()
     position == 0 -> RoundedCornerShape(topStart = PLAYLIST_CARD_CORNER, topEnd = PLAYLIST_CARD_CORNER).continuous()
     position == lastIndex -> RoundedCornerShape(bottomStart = PLAYLIST_CARD_CORNER, bottomEnd = PLAYLIST_CARD_CORNER).continuous()

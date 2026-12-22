@@ -3782,11 +3782,6 @@ private fun BitChordApp(
                                 },
                                 onHistoryRemove = viewModel::removeSearch,
                                 onHistoryClear = viewModel::clearSearchHistory,
-                                // The browse grid is Explore's data; a card
-                                // opens its category page where it lives.
-                                    viewModel.openMoodGenre(item)
-                                    selectedTab = TAB_EXPLORE
-                                },
                                 onTypeaheadLongPress = openSongMenu,
                                 contentPadding = listPadding,
                                 // Snug under the bar rather than a page's breathing
