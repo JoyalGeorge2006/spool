@@ -12,7 +12,7 @@ mkdir -p emulator-screens emulator-diagnostics
 
 status=0
 ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest,com.music.bitchord.CaptionScrimMockDeviceTest \
   --no-daemon || status=$?
 echo "test exit $status" > emulator-diagnostics/test-exit.txt
 
