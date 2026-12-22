@@ -619,7 +619,7 @@ jobs:
           --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
           --tests 'com.music.bitchord.V6ScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=1 \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/proof.log
     - name: Upload the screenshots
       if: always()
