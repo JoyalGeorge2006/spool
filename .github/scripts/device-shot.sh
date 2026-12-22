@@ -13,6 +13,8 @@ mkdir -p emulator-screens emulator-diagnostics
 status=0
 ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest,com.music.bitchord.CaptionScrimMockDeviceTest \
+  -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g \
+  -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 \
   --no-daemon || status=$?
 echo "test exit $status" > emulator-diagnostics/test-exit.txt
 
