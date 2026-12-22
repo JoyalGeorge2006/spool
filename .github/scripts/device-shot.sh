@@ -22,9 +22,11 @@ sleep 3
 adb -s emulator-5554 wait-for-device
 adb -s emulator-5554 shell 'setprop dalvik.vm.heapgrowthlimit 512m'
 adb -s emulator-5554 shell 'setprop dalvik.vm.heapsize 512m'
-adb -s emulator-5554 shell 'stop'
-sleep 3
-adb -s emulator-5554 shell 'start'
+# A full reboot, not stop/start: the framework restart hung the last run for
+# half an hour with no log line to read. A reboot always comes back, and the
+# wait below is bounded.
+adb -s emulator-5554 reboot
+sleep 5
 adb -s emulator-5554 wait-for-device
 for _ in $(seq 1 90); do
   [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
