@@ -44,7 +44,7 @@ internal fun ApprovedPanelTextField(
     val focus = remember { FocusRequester() }
     Box(
         modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .background(container, RoundedCornerShape(12.dp))
+            .background(container, RoundedCornerShape(12.dp).continuous())
             .clickable(enabled = enabled, indication = null,
                 interactionSource = remember { MutableInteractionSource() }) { focus.requestFocus() }
             .padding(horizontal = 14.dp, vertical = 12.dp),

@@ -302,8 +302,8 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
             contentDescription = null,
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .thumbnailBorder(RoundedCornerShape(7.dp))
+                .clip(RoundedCornerShape(7.dp).continuous())
+                .thumbnailBorder(RoundedCornerShape(7.dp).continuous())
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(16.dp))
@@ -396,7 +396,7 @@ private fun NewPlaylistForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 16.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp).continuous())
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -523,7 +523,7 @@ internal fun RenamePlaylistForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 16.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp).continuous())
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -27,7 +27,7 @@ import com.music.bitchord.data.settings.AppSettings
 import dev.chrisbanes.haze.HazeState
 
 private val NOTICE_COLOR = Color(0xFF282828)
-private val NOTICE_SHAPE = RoundedCornerShape(5.dp)
+private val NOTICE_SHAPE = RoundedCornerShape(5.dp).continuous()
 
 /** A unique queue result, so repeating the same action restarts its lifetime. */
 data class QueueActionNotice(

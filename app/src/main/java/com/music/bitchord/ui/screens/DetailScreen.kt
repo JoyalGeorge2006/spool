@@ -203,10 +203,10 @@ private val PLAYLIST_CARD_INSET = 14.dp
  * rounded on the outer edge, square where the rows meet.
  */
 private fun playlistCardShape(position: Int, lastIndex: Int): RoundedCornerShape = when {
-    lastIndex == 0 -> RoundedCornerShape(PLAYLIST_CARD_CORNER)
-    position == 0 -> RoundedCornerShape(topStart = PLAYLIST_CARD_CORNER, topEnd = PLAYLIST_CARD_CORNER)
-    position == lastIndex -> RoundedCornerShape(bottomStart = PLAYLIST_CARD_CORNER, bottomEnd = PLAYLIST_CARD_CORNER)
-    else -> RoundedCornerShape(0.dp)
+    lastIndex == 0 -> RoundedCornerShape(PLAYLIST_CARD_CORNER).continuous()
+    position == 0 -> RoundedCornerShape(topStart = PLAYLIST_CARD_CORNER, topEnd = PLAYLIST_CARD_CORNER).continuous()
+    position == lastIndex -> RoundedCornerShape(bottomStart = PLAYLIST_CARD_CORNER, bottomEnd = PLAYLIST_CARD_CORNER).continuous()
+    else -> RoundedCornerShape(0.dp).continuous()
 }
 
 /** The framed sleeve on a release page, as a fraction of the page width. */
@@ -215,7 +215,7 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
+private val SLEEVE_SHAPE = RoundedCornerShape(12.dp).continuous()
 private val SLEEVE_SHADOW = 18.dp
 
 /**
@@ -238,7 +238,7 @@ private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
-private val PILL_SHAPE = RoundedCornerShape(12.dp)
+private val PILL_SHAPE = RoundedCornerShape(12.dp).continuous()
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -1123,7 +1123,7 @@ private fun ReleaseHeader(
                             if (id == null || onArtistClick == null) {
                                 m
                             } else {
-                                m.clip(RoundedCornerShape(6.dp))
+                                m.clip(RoundedCornerShape(6.dp).continuous())
                                     .clickable { onArtistClick(id, artist.artist) }
                             }
                         },
@@ -1418,7 +1418,7 @@ private fun ArtistHeader(
                 .padding(horizontal = ARTIST_CONTENT_GUTTER)
                 .fillMaxWidth()
                 .height(artHeight)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp).continuous())
                 .background(palette.elevated),
         ) {
             AsyncImage(
@@ -2436,8 +2436,8 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp).continuous())
+                .thumbnailBorder(RoundedCornerShape(10.dp).continuous())
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

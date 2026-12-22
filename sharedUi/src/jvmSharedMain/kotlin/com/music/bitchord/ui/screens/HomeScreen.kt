@@ -117,6 +117,7 @@ import com.music.bitchord.ui.components.feedMoreSkeleton
 import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.trackColumnWidth
+import com.music.bitchord.ui.components.continuous
 
 /** How far the Listen now heading and feed sit above the shared top inset. */
 private val HOME_TITLE_LIFT = 28.dp
@@ -472,7 +473,7 @@ private fun RecentShelf(
                     Column(
                         Modifier
                             .width(columnWidth)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(20.dp).continuous())
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
@@ -718,7 +719,7 @@ private fun MixCard(
     val text = cardText(pick, listenerName)
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp).continuous())
             .background(MaterialTheme.colorScheme.surface)
             .longPressMenuClickable(
                 onClick = { onClick(pick, text.title) },
@@ -1071,8 +1072,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp).continuous())
+                .thumbnailBorder(RoundedCornerShape(12.dp).continuous())
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1131,7 +1132,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp).continuous())
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1184,7 +1185,7 @@ private fun ServiceCard(icon: ImageVector) {
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp).continuous())
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
@@ -1225,8 +1226,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp).continuous())
+                        .thumbnailBorder(RoundedCornerShape(12.dp).continuous())
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

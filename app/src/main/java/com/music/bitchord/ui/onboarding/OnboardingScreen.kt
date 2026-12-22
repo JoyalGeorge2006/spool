@@ -75,6 +75,7 @@ import com.music.bitchord.sharedui.resources.ic_google_g
 import com.music.bitchord.sharedui.resources.ic_logo
 import org.jetbrains.compose.resources.painterResource
 import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.components.continuous
 
 /**
  * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
@@ -315,9 +316,9 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
         Modifier
             .fillMaxWidth()
             .height(64.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp).continuous())
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp).continuous())
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

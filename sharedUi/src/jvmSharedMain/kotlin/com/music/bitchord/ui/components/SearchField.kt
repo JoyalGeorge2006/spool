@@ -82,7 +82,7 @@ fun SearchField(
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
                         .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(cornerRadius))
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(cornerRadius).continuous())
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch

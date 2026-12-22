@@ -66,7 +66,7 @@ fun RowScope.SparkRatingAction(
     }
     Column(
         Modifier.weight(1f).fillMaxHeight()
-            .clip(RoundedCornerShape(14.dp)).background(colors.pressed)
+            .clip(RoundedCornerShape(14.dp).continuous()).background(colors.pressed)
             .semantics { selected = active }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),

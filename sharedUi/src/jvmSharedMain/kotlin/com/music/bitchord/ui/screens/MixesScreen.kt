@@ -56,6 +56,7 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.components.continuous
 
 /**
  * YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out
@@ -217,7 +218,7 @@ private fun StationTile(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(TILE_CORNER)
+    val shape = RoundedCornerShape(TILE_CORNER).continuous()
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -319,7 +320,7 @@ private fun FeatureCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
-    val shape = RoundedCornerShape(FEATURE_CORNER)
+    val shape = RoundedCornerShape(FEATURE_CORNER).continuous()
     Column(
         modifier = modifier
             .clip(shape)

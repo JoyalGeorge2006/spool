@@ -933,7 +933,7 @@ private fun EditorAlertAction(
     if (!fullHeight) {
         AlertAction(label, emphasised, onClick, destructive = destructive, enabled = enabled)
     } else {
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp).continuous())
             .background(MaterialTheme.colorScheme.surface)
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -962,7 +962,7 @@ internal fun AlertScaffold(
     pageSourceKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = RoundedCornerShape(ALERT_CORNER).continuous()
 
     Box(
         modifier = Modifier

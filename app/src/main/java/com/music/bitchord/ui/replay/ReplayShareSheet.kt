@@ -62,6 +62,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import com.music.bitchord.ui.components.continuous
 
 /**
  * The picture, and the apps that can take it.
@@ -129,7 +130,7 @@ fun ReplayShareSheet(
                 .fillMaxWidth(0.42f)
                 .align(Alignment.CenterHorizontally)
                 .aspectRatio(9f / 16f)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(18.dp).continuous())
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -225,7 +226,7 @@ internal fun ShareAction(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp).continuous())
             .background(background.copy(alpha = if (enabled) 1f else 0.4f))
             .clickable(enabled = enabled, onClick = onClick)
             // The sides carried nothing but the label's own advance, so the

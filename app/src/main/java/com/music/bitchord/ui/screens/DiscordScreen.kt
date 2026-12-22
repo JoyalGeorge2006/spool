@@ -73,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.music.bitchord.ui.components.continuous
 
 /** Which dot Discord draws on the avatar, and what it tells other people. */
 enum class DiscordPresenceStatus(val value: String, val label: String, val detail: String) {
@@ -486,7 +487,7 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .align(Alignment.End)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp).continuous())
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
             )
@@ -519,7 +520,7 @@ private fun RichPresencePreview(
         Spacer(Modifier.height(12.dp))
 
         Row(verticalAlignment = Alignment.Top) {
-            val artShape = RoundedCornerShape(6.dp)
+            val artShape = RoundedCornerShape(6.dp).continuous()
             if (song?.thumbnailUrl != null) {
                 AsyncImage(
                     model = song.artworkAt(CARD_ART_PX),
@@ -593,7 +594,7 @@ private fun ProgressLine(positionMs: Long, durationMs: Long) {
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(2.dp).continuous())
                 .background(MaterialTheme.colorScheme.outline),
         ) {
             Box(

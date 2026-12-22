@@ -195,7 +195,7 @@ fun FloatingBottomBar(
     // Large text gets two rows rather than clipped labels in four narrow cells.
     if (LocalDensity.current.fontScale >= 1.5f) {
         Column(modifier.windowInsetsPadding(floatingBarInsets).padding(horizontal = NAV_BAR_GUTTER)
-            .padding(bottom = NAV_BAR_LIFT).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .padding(bottom = NAV_BAR_LIFT).fillMaxWidth().clip(RoundedCornerShape(16.dp).continuous())
             .then(
                 if (frost) {
                     Modifier.hazeEffect(
@@ -210,12 +210,12 @@ fun FloatingBottomBar(
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 },
             )
-            .border(GLASS_EDGE_WIDTH, LocalHairline.current ?: MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+            .border(GLASS_EDGE_WIDTH, LocalHairline.current ?: MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp).continuous())
             .padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             tabs.withIndex().toList().chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     pair.forEach { (index, tab) ->
-                        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp).continuous())
                             .background(if (index == selectedIndex) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f) else Color.Transparent)
                             .selectable(selected = index == selectedIndex, role = Role.Tab, onClick = { onTabSelected(index) }).heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -232,7 +232,7 @@ fun FloatingBottomBar(
     }
     // The approved dock: a rounded rectangle detached from the screen's
     // edges rather than the capsule pill it replaces.
-    val dockShape = RoundedCornerShape(16.dp)
+    val dockShape = RoundedCornerShape(16.dp).continuous()
     val container = MaterialTheme.colorScheme.surface
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     // The glass settle is exactly the motion "reduce animation" promises to
@@ -335,7 +335,7 @@ fun FloatingBottomBar(
                         scaleX = 1f + lag * STRETCH
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp).continuous())
                     // The approved selection: a soft neutral tonal highlight.
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
             )
@@ -442,7 +442,7 @@ private fun BottomBarItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp).continuous())
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

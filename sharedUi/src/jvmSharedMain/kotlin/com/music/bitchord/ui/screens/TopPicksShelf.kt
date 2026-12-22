@@ -121,6 +121,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import com.music.bitchord.ui.components.continuous
 
 /*
  * Home's "Top Picks for You": Apple Music's lead row of tall cards, each one
@@ -142,7 +143,7 @@ private const val TOP_PICK_FRACTION = 0.60f
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
 private val TOP_PICK_MAX_WIDTH = 280.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(12.dp).continuous()
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -1850,7 +1851,7 @@ fun MoodGridPage(
 /** Country and languages as a full-width card with a Change button. */
 @Composable
 private fun MoodRegionCard(label: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(20.dp).continuous()
     androidx.compose.foundation.layout.Row(
         Modifier
             .fillMaxWidth()
@@ -1891,7 +1892,7 @@ private fun MoodRegionCard(label: String, onClick: () -> Unit) {
 @Composable
 private fun ChangeButton(onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(17.dp)).background(Color(0xFF343434)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(17.dp).continuous()).background(Color(0xFF343434)).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text("Change  \u203a", fontSize = 13.sp, color = Color(0xFFEEEEEE))
     }
@@ -1906,8 +1907,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(12.dp).continuous())
+                .thumbnailBorder(RoundedCornerShape(12.dp).continuous()),
         ) {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with

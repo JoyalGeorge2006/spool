@@ -196,6 +196,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.components.continuous
 
 
 /** Collapsed-header geometry, shared by the layout and its animation. */
@@ -420,7 +421,7 @@ private class DockFrame {
     fun cornerShape(radius: Dp): Shape {
         if (radius != cornerRadius) {
             cornerRadius = radius
-            corner = RoundedCornerShape(radius)
+            corner = RoundedCornerShape(radius).continuous()
         }
         return corner
     }
@@ -446,7 +447,7 @@ private class DockFrame {
 private class LandscapeDockPose(val left: Float, val top: Float, val scale: Float)
 
 /** The placeholder tile's corners — one shape, not a new one every frame it moves. */
-private val TileShape = RoundedCornerShape(8.dp)
+private val TileShape = RoundedCornerShape(8.dp).continuous()
 
 /**
  * [content], for as long as [shown] says so.
@@ -2132,8 +2133,8 @@ fun NowPlayingScreen(
                                     .width(38.dp)
                                     .height(5.dp)
                                     .graphicsLayer { alpha = 1f }
-                                    .shadow(0.dp, RoundedCornerShape(3.dp), clip = false)
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .shadow(0.dp, RoundedCornerShape(3.dp).continuous(), clip = false)
+                                    .clip(RoundedCornerShape(3.dp).continuous())
                                     .additiveChrome(LocalPlayerChrome.current)
                                     .background(chromeWhite(0.70f)),
                             )
@@ -3087,7 +3088,7 @@ fun NowPlayingScreen(
                                     tint = chromeWhite(1f),
                                     modifier = Modifier
                                         .size(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(12.dp).continuous())
                                         .background(chromeWhite(0.08f))
                                         .clickable {
                                             haptics.play(if (liked) Haptic.ToggleOff else Haptic.ToggleOn)

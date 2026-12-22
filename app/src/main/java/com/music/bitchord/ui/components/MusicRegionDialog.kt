@@ -101,7 +101,7 @@ fun MusicRegionDialog(
             ) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp).continuous())
                         .clickable { AppSettings.setMusicRegionAuto(!state.auto) }
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +121,7 @@ fun MusicRegionDialog(
                 }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp).continuous())
                         .clickable { choosingCountry = true }
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -172,7 +172,7 @@ fun MusicRegionDialog(
 private fun MusicRegionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp).continuous())
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

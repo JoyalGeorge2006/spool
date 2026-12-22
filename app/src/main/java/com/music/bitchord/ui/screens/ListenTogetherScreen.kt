@@ -106,6 +106,7 @@ import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.components.continuous
 
 internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Whitespace -> R.string.listen_together_err_whitespace
@@ -565,7 +566,7 @@ fun ListenTogetherScreen(
                     restoreFocusTo = sheetOpener,
                     paneTitle = stringResource(R.string.listen_together),
                     containerColor = MaterialTheme.colorScheme.surface,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp).continuous(),
                     // The sheet's primary control is drawn in this pinned slot,
                     // so it cannot scroll away and never lands under the
                     // gesture bar. See [InlineFrostSheet].
@@ -795,7 +796,7 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
 private const val INVITE_SHEET_DELAY_MS = 1_000L
 
 /** The six cells of [PartyCodeField], and the Join button under them. */
-internal val CODE_CELL_SHAPE = RoundedCornerShape(12.dp)
+internal val CODE_CELL_SHAPE = RoundedCornerShape(12.dp).continuous()
 
 /**
  * The party code, entered as six cells rather than one box.
@@ -929,7 +930,7 @@ private fun CodeCell(
                     .size(width = 2.dp, height = 22.dp)
                     .background(
                         MaterialTheme.colorScheme.primary.copy(alpha = alpha),
-                        RoundedCornerShape(1.dp),
+                        RoundedCornerShape(1.dp).continuous(),
                     ),
             )
         }
@@ -1090,13 +1091,13 @@ private fun NowPlayingInTheParty(state: ListenTogether.State) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(6.dp)),
+                        .clip(RoundedCornerShape(6.dp).continuous()),
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(6.dp).continuous())
                         .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1195,7 +1196,7 @@ private fun WhoControlsSegmented(hostOnly: Boolean, onSelect: (Boolean) -> Unit)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp).continuous())
             .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f))
             .padding(3.dp),
     ) {
@@ -1207,7 +1208,7 @@ private fun WhoControlsSegmented(hostOnly: Boolean, onSelect: (Boolean) -> Unit)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp).continuous())
                     .background(
                         if (selected) MaterialTheme.colorScheme.onBackground
                         else MaterialTheme.colorScheme.onBackground.copy(alpha = 0f),

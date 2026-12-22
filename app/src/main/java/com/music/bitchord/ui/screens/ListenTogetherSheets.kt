@@ -50,6 +50,7 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.PartyPreview
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.components.QrCode
+import com.music.bitchord.ui.components.continuous
 
 /**
  * Which of the party sheets is up, if any.
@@ -116,7 +117,7 @@ internal fun PartyInkButton(label: String, enabled: Boolean, onClick: () -> Unit
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(10.dp).continuous(),
         modifier = modifier.fillMaxWidth().height(52.dp),
     ) {
         Text(
@@ -133,7 +134,7 @@ internal fun PartyOutlineButton(label: String, enabled: Boolean, onClick: () -> 
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(10.dp).continuous(),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f),
@@ -388,7 +389,7 @@ internal fun CreatePartyAction(busy: Boolean, enabled: Boolean, onCreate: () -> 
     Button(
         onClick = onCreate,
         enabled = enabled && !busy,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(10.dp).continuous(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
     ) {
         Text(
@@ -476,7 +477,7 @@ internal fun JoinPartyAction(code: String, busy: Boolean, enabled: Boolean, onSu
     Button(
         onClick = onSubmit,
         enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(10.dp).continuous(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
     ) {
         Text(
@@ -648,7 +649,7 @@ internal fun JoinConfirmActions(
         Button(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(10.dp).continuous(),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -723,7 +724,7 @@ internal fun InviteSheet(
                 Box(
                     modifier = Modifier
                         .size(width = 34.dp, height = 42.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp).continuous())
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {

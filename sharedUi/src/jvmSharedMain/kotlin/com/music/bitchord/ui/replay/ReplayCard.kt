@@ -39,6 +39,7 @@ import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
+import com.music.bitchord.ui.components.continuous
 
 /**
  * One headline number, as a card you could keep in a wallet.
@@ -282,7 +283,7 @@ private val EmbossShadow = Shadow(
     blurRadius = 4f,
 )
 
-private val CardShape = RoundedCornerShape(20.dp)
+private val CardShape = RoundedCornerShape(20.dp).continuous()
 
 /** Whose card it is when there is no signed-in account to name. */
 

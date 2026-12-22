@@ -61,9 +61,10 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.components.continuous
 
-private val DrawerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-private val ControlShape = RoundedCornerShape(16.dp)
+private val DrawerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp).continuous()
+private val ControlShape = RoundedCornerShape(16.dp).continuous()
 private val ScrimColor = Color.Black.copy(alpha = 0.5f)
 private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100

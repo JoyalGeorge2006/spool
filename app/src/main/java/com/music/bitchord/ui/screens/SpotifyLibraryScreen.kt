@@ -47,6 +47,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.data.spotify.SpotifyPlaylist
 import com.music.bitchord.data.spotify.SpotifyTrack
+import com.music.bitchord.ui.components.continuous
 
 /**
  * The signed-in Spotify account's playlists. A tap opens one as an ordinary
@@ -168,7 +169,7 @@ private fun LibraryRow(
             model = imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp).continuous()),
         )
         Column(Modifier.weight(1f)) {
             Text(

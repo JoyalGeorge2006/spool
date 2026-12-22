@@ -128,7 +128,7 @@ fun AppLanguageDialog(
         return
     }
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(20.dp).continuous()
     // Full script tag (zh-Hant / zh-Hans preserved); legacy bare "zh" reads as Simplified.
     val currentLanguage = com.music.bitchord.data.LocaleTags.normalizeAppTag(
         AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
@@ -175,7 +175,7 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp).continuous())
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )

@@ -198,6 +198,7 @@ import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
+import com.music.bitchord.ui.components.continuous
 
 /**
  * Grouped settings, in the shape phones have taught people to expect: inset
@@ -1691,7 +1692,7 @@ fun SettingsScreen(
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
         AlertDialog(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(20.dp).continuous(),
             containerColor = rootColors.surface,
             titleContentColor = rootColors.onSurface,
             textContentColor = rootColors.onSurfaceVariant,
@@ -1721,7 +1722,7 @@ fun SettingsScreen(
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
         AlertDialog(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(20.dp).continuous(),
             containerColor = rootColors.surface,
             titleContentColor = rootColors.onSurface,
             textContentColor = rootColors.onSurfaceVariant,
@@ -1748,7 +1749,7 @@ fun SettingsScreen(
 
     if (showPerformanceWarning) {
         AlertDialog(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(20.dp).continuous(),
             containerColor = rootColors.surface,
             titleContentColor = rootColors.onSurface,
             textContentColor = rootColors.onSurfaceVariant,
@@ -1782,7 +1783,7 @@ fun SettingsScreen(
 
     if (showPerformanceConfirmation) {
         AlertDialog(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(20.dp).continuous(),
             containerColor = rootColors.surface,
             titleContentColor = rootColors.onSurface,
             textContentColor = rootColors.onSurfaceVariant,
@@ -2097,12 +2098,12 @@ internal fun PaletteCards(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp).continuous())
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(
                         width = if (isSelected) 2.dp else 1.dp,
                         color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(16.dp).continuous(),
                     )
                     .clickable { onSelect(mode) }
                     .padding(14.dp),
@@ -2414,10 +2415,10 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(20.dp)
+internal val GroupShape = RoundedCornerShape(20.dp).continuous()
 
 /** The approved (22:11) Settings home card: a tighter corner than the old group. */
-internal val HomeGroupShape = RoundedCornerShape(16.dp)
+internal val HomeGroupShape = RoundedCornerShape(16.dp).continuous()
 private val LocalApprovedSettingsDetail = staticCompositionLocalOf { false }
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
@@ -2723,7 +2724,7 @@ internal fun SettingsRow(
             Box(
                 modifier = Modifier
                     .size(ICON_TILE_SIZE)
-                    .clip(RoundedCornerShape(ICON_TILE_CORNER))
+                    .clip(RoundedCornerShape(ICON_TILE_CORNER).continuous())
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2738,7 +2739,7 @@ internal fun SettingsRow(
             Box(
                 modifier = Modifier
                     .size(ICON_TILE_SIZE)
-                    .clip(RoundedCornerShape(ICON_TILE_CORNER))
+                    .clip(RoundedCornerShape(ICON_TILE_CORNER).continuous())
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2893,7 +2894,7 @@ internal fun Badge(text: String, monochrome: Boolean = false) {
         color = if (monochrome) MaterialTheme.colorScheme.onSurfaceVariant
         else MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(5.dp).continuous())
             .background(
                 if (monochrome) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
                 else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -3033,7 +3034,7 @@ internal fun SegmentedControl(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     group.forEach { (index, label) ->
                         val selected = index == selectedIndex
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp).continuous())
                             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
                             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(index) })
                             .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -3053,7 +3054,7 @@ internal fun SegmentedControl(
     }
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup().alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(13.dp).continuous())
             .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f))
             .padding(3.dp),
     ) {
@@ -3061,7 +3062,7 @@ internal fun SegmentedControl(
             val selected = index == selectedIndex
             Box(
                 modifier = Modifier.weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp).continuous())
                     .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(index) })
                     .heightIn(min = 48.dp)

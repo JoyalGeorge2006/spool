@@ -67,6 +67,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.components.continuous
 
 /**
  * The widest the two columns are allowed to get between them, centred in
@@ -110,7 +111,7 @@ internal enum class PlayerPane { Main, Lyrics, Queue }
 internal val LANDSCAPE_ART_CORNER = 10.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
-private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
+private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER).continuous()
 
 /** Room above the landscape columns for the sheet's drag handle. */
 private val LANDSCAPE_HANDLE_STRIP = 24.dp
@@ -253,8 +254,8 @@ internal fun LandscapePlayerLayout(
                     .offset(y = 8.dp)
                     .width(38.dp)
                     .height(5.dp)
-                    .shadow(0.dp, RoundedCornerShape(3.dp), clip = false)
-                    .clip(RoundedCornerShape(3.dp))
+                    .shadow(0.dp, RoundedCornerShape(3.dp).continuous(), clip = false)
+                    .clip(RoundedCornerShape(3.dp).continuous())
                     .additiveChrome(LocalPlayerChrome.current)
                     .background(chromeWhite(0.70f)),
             )

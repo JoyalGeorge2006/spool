@@ -449,8 +449,8 @@ fun MiniPlayer(
                 modifier = Modifier
                     .size(width = artWidth, height = 40.dp)
                     .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .clip(RoundedCornerShape(ART_CORNER).continuous())
+                    .thumbnailBorder(RoundedCornerShape(ART_CORNER).continuous())
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork)

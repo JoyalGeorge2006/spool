@@ -22,6 +22,7 @@ import coil3.compose.AsyncImage
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.components.continuous
 
 /** Pinned playback and a clear way back. No surface or moving artwork is created. */
 @Composable
@@ -61,7 +62,7 @@ internal fun PlayerSectionHeader(
                 Icon(Icons.Rounded.KeyboardArrowDown, stringResource(Res.string.spool_back_to_player))
             }
             if (!largeText) AsyncImage(model = artwork, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)))
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp).continuous()))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable(onClick = onReturn)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Text(artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
