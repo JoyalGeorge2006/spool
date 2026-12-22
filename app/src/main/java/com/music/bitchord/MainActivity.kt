@@ -619,7 +619,9 @@ private fun BitChordApp(
     // Explore's categories load the first time Explore or Search is shown,
     // not at launch beside Home: Search's browse grid reuses them.
     LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE || selectedTab == TAB_SEARCH) viewModel.onExploreShown()
+        // Explore is the only page that carries the categories now; Search's
+        // browse grid, which reused them, is gone.
+        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
         // The Radio page is one request of its own, and only for a signed-in
         // listener: signed out it shows the way in instead.
         if (selectedTab == TAB_RADIO) viewModel.onMixesShown()
@@ -3770,10 +3772,8 @@ private fun BitChordApp(
                                 },
                                 onHistoryRemove = viewModel::removeSearch,
                                 onHistoryClear = viewModel::clearSearchHistory,
-                                moodGenres = exploreState,
                                 // The browse grid is Explore's data; a card
                                 // opens its category page where it lives.
-                                onMoodGenreClick = { item ->
                                     viewModel.openMoodGenre(item)
                                     selectedTab = TAB_EXPLORE
                                 },

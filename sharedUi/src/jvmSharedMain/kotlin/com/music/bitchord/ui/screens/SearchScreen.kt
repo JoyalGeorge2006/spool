@@ -78,8 +78,6 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.playingRowMatcher
-import com.music.bitchord.data.model.MoodGenre
-import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
@@ -133,13 +131,6 @@ fun SearchScreen(
     onHistoryClear: () -> Unit,
     /** Long-press handler for typeahead rows — opens the song actions sheet. */
     onTypeaheadLongPress: ((Song) -> Unit)? = null,
-    /**
-     * Explore's mood and genre categories, reused here as the idle page's
-     * browse grid; null hides the grid (the desktop's search is results only).
-     */
-    moodGenres: UiState<List<MoodGenreSection>>? = null,
-    /** A browse-grid card opens its category page. */
-    onMoodGenreClick: (MoodGenre) -> Unit = {},
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     /**
@@ -341,8 +332,10 @@ fun SearchScreen(
                     }
                 }
                 results == null -> {
-                    // The idle page: what was searched before, then Explore's
-                    // categories as an artwork-led browse grid below them.
+                    // The idle page: what was searched before, and nothing else.
+                    // It used to carry Explore's mood and genre categories as a
+                    // browse grid; Explore already is that page, so the grid is
+                    // gone rather than repeated here.
                     if (history.isNotEmpty()) {
                         recentSearches(
                             history = history,
@@ -354,9 +347,7 @@ fun SearchScreen(
                             onClear = onHistoryClear,
                             onSongSwipe = onSongSwipe,
                         )
-                    }
-                    moodGenreBrowse(moodGenres, onMoodGenreClick)
-                    if (history.isEmpty() && moodGenres !is UiState.Success) {
+                    } else {
                         item { MessageState(stringResource(Res.string.search_empty)) }
                     }
                 }
@@ -1142,77 +1133,6 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
         }
     }
 }
-
-/**
- * The idle Search page's browse grid: Explore's mood and genre categories,
- * each card the category's real cover art edge to edge with the label over a
- * soft shade at the bottom-left. Two columns, like the Explore grid on a
- * phone; the card art arrives lazily (MainViewModel.loadMoodGenreArtwork), so
- * a card first draws its category colour and swaps the cover in.
- */
-private fun LazyListScope.moodGenreBrowse(
-    state: UiState<List<MoodGenreSection>>?,
-    onCategoryClick: (MoodGenre) -> Unit,
-) {
-    when (state) {
-        null, is UiState.Error -> Unit
-        UiState.Loading -> {
-            item(key = "moods:header") { MoodBrowseHeader() }
-            item(key = "moods:skeleton") {
-                Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
-                    repeat(3) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(SEARCH_MOOD_SPACING),
-                            modifier = Modifier.padding(bottom = SEARCH_MOOD_SPACING),
-                        ) {
-                            repeat(2) {
-                                ShimmerBox(Modifier.weight(1f).aspectRatio(MOOD_ARTWORK_ASPECT), MOOD_ARTWORK_SHAPE)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        is UiState.Success -> {
-            // The server's grouping only decides the order; the grid reads as
-            // one, the same flattening Explore applies.
-            val cards = state.data.flatMap(MoodGenreSection::items)
-                .distinctBy { it.browseId to it.params }
-            if (cards.isEmpty()) return
-            item(key = "moods:header") { MoodBrowseHeader() }
-            items(cards.chunked(2), key = { row -> "moods:${row.first().browseId}|${row.first().params}" }) { row ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(SEARCH_MOOD_SPACING),
-                    modifier = Modifier
-                        .padding(horizontal = PAGE_GUTTER)
-                        .padding(bottom = SEARCH_MOOD_SPACING),
-                ) {
-                    row.forEach { item ->
-                        MoodGenreArtworkCard(
-                            item = item,
-                            onClick = { onCategoryClick(item) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    // A short last row keeps its card the size of a full row's.
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoodBrowseHeader() {
-    Text(
-        text = stringResource(Res.string.browse_moods_genres),
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 10.dp),
-    )
-}
-
-private val SEARCH_MOOD_SPACING = 12.dp
 
 /** How far an addon row the quality setting won't play is dimmed; Material's disabled level. */
 private const val BLOCKED_ROW_ALPHA = 0.38f
