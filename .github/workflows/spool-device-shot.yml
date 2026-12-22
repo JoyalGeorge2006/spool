@@ -53,7 +53,7 @@ jobs:
           mkdir -p emulator-screens emulator-diagnostics
           status=0
           ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
-            -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest \
             --no-daemon || status=$?
           echo "test exit $status" | tee emulator-diagnostics/test-exit.txt
           adb -s emulator-5554 shell run-as app.spool.music.dev ls files 2>/dev/null || true
