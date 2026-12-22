@@ -136,10 +136,13 @@ abstract class CaptionScrimScreenshotTestBase {
                     }
                 }
             }
+            // Only the cards. The earlier version also waited for a card
+            // reading "Daily", and this fixture has none - it is a collage, a
+            // station and a release - so every run sat here for the full 20
+            // seconds and then failed on a timeout, in both themes.
             compose.waitUntil(20_000) {
-                compose.onAllNodesWithText("Daily").fetchSemanticsNodes().isNotEmpty() &&
-                    compose.onAllNodesWithTag("top-pick-card", useUnmergedTree = true)
-                        .fetchSemanticsNodes().size >= 3
+                compose.onAllNodesWithTag("top-pick-card", useUnmergedTree = true)
+                    .fetchSemanticsNodes().size >= 3
             }
             repeat(16) {
                 org.robolectric.shadows.ShadowLooper.idleMainLooper(64L, java.util.concurrent.TimeUnit.MILLISECONDS)
