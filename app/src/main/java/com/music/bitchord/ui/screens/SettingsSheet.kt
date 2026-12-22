@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
@@ -254,6 +255,8 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /** Opens the App icon page, which is a page of pictures rather than a choice. */
+    onAppIcon: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -288,6 +291,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val appIcon by AppSettings.appIcon.collectAsStateWithLifecycle()
     val paletteMode by AppSettings.paletteMode.collectAsStateWithLifecycle()
     val themeStyle by AppSettings.themeStyle.collectAsStateWithLifecycle()
     val blurEffects by AppSettings.blurEffects.collectAsStateWithLifecycle()
@@ -1167,6 +1171,16 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.font_subtitle),
                     value = appFont.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
+                )
+            }
+            val appIconTitle = stringResource(R.string.app_icon)
+            row(appIconTitle, "icon", "launcher icon", "app icon") {
+                SettingsRow(
+                    icon = Icons.Rounded.Apps,
+                    title = appIconTitle,
+                    subtitle = stringResource(R.string.app_icon_subtitle),
+                    value = stringResource(appIcon.label),
+                    onClick = onAppIcon,
                 )
             }
             val coloursTitle = stringResource(R.string.colours)

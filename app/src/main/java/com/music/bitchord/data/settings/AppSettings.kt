@@ -460,6 +460,9 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+    /** Which launcher icon is in use — see [com.music.bitchord.AppIconChoice]. */
+    val appIcon = MutableStateFlow(com.music.bitchord.AppIconChoice.DEFAULT)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1156,6 +1159,7 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        appIcon.value = com.music.bitchord.AppIconChoice.of(prefs.getString(KEY_APP_ICON, null))
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -1563,6 +1567,12 @@ object AppSettings {
     fun setShowListenTogetherButton(value: Boolean) {
         showListenTogetherButton.value = value
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
+    }
+
+    fun setAppIcon(value: com.music.bitchord.AppIconChoice) {
+        appIcon.value = value
+        prefs.edit().putString(KEY_APP_ICON, value.name).apply()
+        com.music.bitchord.AppIcon.apply(applicationContext, value)
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -2550,6 +2560,7 @@ object AppSettings {
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
+    private const val KEY_APP_ICON = "app_icon"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_PALETTE = "palette_mode"
     private const val KEY_THEME_STYLE = "theme_style"

@@ -33,6 +33,9 @@ sealed interface AppRoute {
 
     /** The listening stats page, opened from Replay's own actions. */
     data object Stats : AppRoute
+
+    /** The App icon page, opened from Appearance in Settings. */
+    data object AppIcon : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
@@ -67,7 +70,7 @@ internal fun AppRoute.keepsSettingsChrome(): Boolean = when (this) {
     AppRoute.Profile, AppRoute.SwitchProfile, AppRoute.ManageAccounts,
     AppRoute.AccountScrobbling, AppRoute.Sources, AppRoute.ListenTogether,
     AppRoute.WearOs, AppRoute.Equalizer, AppRoute.EqualizerPresets,
-    AppRoute.AppUpdates, AppRoute.AboutDeveloper, AppRoute.CreditsLicenses,
+    AppRoute.AppUpdates, AppRoute.AboutDeveloper, AppRoute.CreditsLicenses, AppRoute.AppIcon,
     is AppRoute.LicenseNotice, AppRoute.Discord, AppRoute.Spotify -> true
     // Replay is also a Library page; its Settings-origin stack preserves Settings chrome.
     AppRoute.Replay, AppRoute.Stats, AppRoute.History, AppRoute.Downloads,

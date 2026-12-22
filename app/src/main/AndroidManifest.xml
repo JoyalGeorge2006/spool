@@ -286,6 +286,214 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Launcher icon 02: Pixel. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon02"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_02"
+            android:roundIcon="@mipmap/ic_spool_02"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 03: Neon. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon03"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_03"
+            android:roundIcon="@mipmap/ic_spool_03"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 04: Retro. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon04"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_04"
+            android:roundIcon="@mipmap/ic_spool_04"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 05: Hand-drawn. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon05"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_05"
+            android:roundIcon="@mipmap/ic_spool_05"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 06: Photographic. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon06"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_06"
+            android:roundIcon="@mipmap/ic_spool_06"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 07: Cute pink. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon07"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_07"
+            android:roundIcon="@mipmap/ic_spool_07"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 08: Cute mint. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon08"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_08"
+            android:roundIcon="@mipmap/ic_spool_08"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 09: Dark. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon09"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_09"
+            android:roundIcon="@mipmap/ic_spool_09"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 10: Light. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_10"
+            android:roundIcon="@mipmap/ic_spool_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 11: Gradient mesh. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon11"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_11"
+            android:roundIcon="@mipmap/ic_spool_11"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 12: Frost. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon12"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_12"
+            android:roundIcon="@mipmap/ic_spool_12"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 13: Synthwave. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon13"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_13"
+            android:roundIcon="@mipmap/ic_spool_13"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Launcher icon 14: Pixel art. Disabled until the picker chooses it, so a
+             fresh install shows one icon and not thirteen. -->
+        <activity-alias
+            android:name=".LauncherIcon14"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spool_14"
+            android:roundIcon="@mipmap/ic_spool_14"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity-alias
             android:name=".LauncherDefault"
             android:enabled="true"

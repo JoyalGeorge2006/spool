@@ -400,6 +400,7 @@ import com.music.bitchord.ui.replay.ReplayShareSheet
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
+import com.music.bitchord.ui.screens.AppIconPage
 import com.music.bitchord.ui.stats.StatsScreen
 import com.music.bitchord.ui.stats.rememberStatsState
 import com.music.bitchord.ui.theme.BitChordTheme
@@ -3308,6 +3309,8 @@ private fun BitChordApp(
                                 onRemoveAccount = { selected -> viewModel.removeAccount(selected.accountId) },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.AppIcon) {
+                            AppIconPage(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.AppUpdates) {
                             AppUpdatesPage(contentPadding = listPadding, onContinue = { navigator.pop() })
                         } else if (pageRoute == AppRoute.AboutDeveloper) {
@@ -3332,6 +3335,7 @@ private fun BitChordApp(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
+                                onAppIcon = { navigator.push(AppRoute.AppIcon) },
                                 onAppUpdates = { navigator.push(AppRoute.AppUpdates) },
                                 onAboutDeveloper = { navigator.push(AppRoute.AboutDeveloper) },
                                 onCreditsLicenses = { navigator.push(AppRoute.CreditsLicenses) },
@@ -4099,6 +4103,7 @@ private fun BitChordApp(
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
                         AppRoute.Stats -> stringResource(R.string.stats)
+                        AppRoute.AppIcon -> stringResource(R.string.app_icon)
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title

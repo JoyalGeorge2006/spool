@@ -1608,4 +1608,37 @@
     <string name="stats_footnote_single">Counted on this phone, inside Spool only. One play is one play, and the page fills in as you listen.</string>
     <string name="stats_no_days_yet">No day stands out yet.</string>
     <string name="stats_hours_not_kept_yet">Hours are counted from this version on, so this chart fills in as you listen.</string>
+    <!-- App icon page: the fourteen launcher icons. Names are proper nouns and
+         style lines describe the artwork, so neither is translated. -->
+    <string name="app_icon_pixel" translatable="false">Pixel</string>
+    <string name="app_icon_neon" translatable="false">Neon</string>
+    <string name="app_icon_retro" translatable="false">Retro</string>
+    <string name="app_icon_hand_drawn" translatable="false">Hand-drawn</string>
+    <string name="app_icon_photographic" translatable="false">Photographic</string>
+    <string name="app_icon_cute_pink" translatable="false">Cute pink</string>
+    <string name="app_icon_cute_mint" translatable="false">Cute mint</string>
+    <string name="app_icon_dark" translatable="false">Dark</string>
+    <string name="app_icon_light" translatable="false">Light</string>
+    <string name="app_icon_mesh" translatable="false">Gradient mesh</string>
+    <string name="app_icon_frost" translatable="false">Frost</string>
+    <string name="app_icon_synthwave" translatable="false">Synthwave</string>
+    <string name="app_icon_pixel_art" translatable="false">Pixel art</string>
+    <string name="app_icon_style_default" translatable="false">Cream and ink</string>
+    <string name="app_icon_style_pixel" translatable="false">26px grid, unsmoothed</string>
+    <string name="app_icon_style_neon" translatable="false">Lit from inside on black</string>
+    <string name="app_icon_style_retro" translatable="false">Banded sunset sky</string>
+    <string name="app_icon_style_hand_drawn" translatable="false">Paper and a wobbled pen line</string>
+    <string name="app_icon_style_photographic" translatable="false">Lens gradient and a real shadow</string>
+    <string name="app_icon_style_cute_pink" translatable="false">Pastel pink and sparkles</string>
+    <string name="app_icon_style_cute_mint" translatable="false">Mint to lavender</string>
+    <string name="app_icon_style_dark" translatable="false">Near black with a sheen</string>
+    <string name="app_icon_style_light" translatable="false">White tile, ink mark</string>
+    <string name="app_icon_style_mesh" translatable="false">Vivid multi colour</string>
+    <string name="app_icon_style_frost" translatable="false">The app's own frost material</string>
+    <string name="app_icon_style_synthwave" translatable="false">Palms and a neon sunset</string>
+    <string name="app_icon_style_pixel_art" translatable="false">Pink and green dither, his own</string>
+    <string name="app_icon_subtitle">The icon on your home screen</string>
+    <string name="app_icon_in_use">In use</string>
+    <string name="app_icon_note_title">How the change lands</string>
+    <string name="app_icon_note">Your launcher draws the icon, so it appears when the launcher next refreshes - usually within a moment, sometimes not until it restarts. A shortcut already on your home screen can keep the old icon until you add it again. Nothing inside the app changes.</string>
 </resources>

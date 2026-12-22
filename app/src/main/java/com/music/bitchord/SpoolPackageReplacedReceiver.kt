@@ -8,7 +8,7 @@ import android.content.Intent
 class SpoolPackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        runCatching { AppIcon.ensureSingleLogo(context) }
+        runCatching { AppIcon.apply(context, com.music.bitchord.data.settings.AppSettings.appIcon.value) }
             .onFailure { android.util.Log.w("spool", "Launcher upgrade repair will retry on app start", it) }
     }
 }

@@ -64,10 +64,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // First, so a crash anywhere below is written down and counted.
         com.music.bitchord.diagnostics.CrashLog.init(this)
         com.music.bitchord.data.UpdateDownloads.initialize(this)
-        // Old icon aliases still launch after upgrade and already carry spool's
-        // single logo. Normalize them only after enabling the default entry.
-        runCatching { AppIcon.ensureSingleLogo(this) }
-            .onFailure { android.util.Log.w("spool", "Launcher migration will retry on next start", it) }
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
@@ -146,6 +142,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        // The launcher entry the user picked, made the only one. After
+        // [AppSettings.init] rather than before it: read earlier, every launch
+        // would put the default icon back and switch the chosen one off. Old
+        // icon aliases still launch after upgrade and already carry spool's
+        // single logo, so they are normalized here too.
+        runCatching { AppIcon.apply(this, AppSettings.appIcon.value) }
+            .onFailure { android.util.Log.w("spool", "Launcher migration will retry on next start", it) }
         com.music.bitchord.ui.SpoolMotionPolicy.install(this)
         // Restores a party this device is still a member of, so a process death
         // mid-session is something the rest of the party never sees. The socket
