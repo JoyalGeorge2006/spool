@@ -4345,6 +4345,11 @@ private fun BitChordApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                        // Tapping the tab that is already showing puts that page
+                        // back at its top, as BitChord's bar does.
+                        onActiveTabTap = {
+                            scope.launch { currentListState.animateScrollToItem(0) }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else Column(

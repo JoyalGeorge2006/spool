@@ -108,14 +108,17 @@ fun GlassNavBar(
     dock: PlayerDock? = null,
     /** Dragging the bar's player up into the full player. */
     pull: MiniPlayerPull? = null,
+    /** Called when the user taps the tab that is already showing: back to the top. */
+    onActiveTabTap: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
-    // v6: flat ink-on-surface content - no glass luminance sampling.
-    val contentColor = MaterialTheme.colorScheme.onSurface
+    // Read off the glass: the tab and label colour follows what is behind it,
+    // as Apple's does.
+    val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
@@ -132,15 +135,8 @@ fun GlassNavBar(
     // order, which is where the shape wants it anyway.
     val standaloneIndex = tabs.lastIndex
 
-    // v6: flat surface with a hairline - no liquid glass.
-    val outline = LocalHairline.current ?: MaterialTheme.colorScheme.outline
-    val container = MaterialTheme.colorScheme.surface
-    val glassSurface: @Composable () -> Modifier = {
-        Modifier
-            .clip(pillShape)
-            .background(container)
-            .border(GLASS_EDGE_WIDTH, outline, pillShape)
-    }
+    // The theme's own glass tint, as the liquid top bar has it — no white wash.
+    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -227,6 +223,9 @@ fun GlassNavBar(
                 bottom = INLINE_LIFT,
             ),
         ),
+        // Expanded, Search is the pill's fifth tab, with its label; collapsed,
+        // it is the circle at the end of the row.
+        mergeStandaloneWhenExpanded = true,
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
         contentKey = remember(selectedIndex, tabs, contentColor) {
@@ -237,48 +236,41 @@ fun GlassNavBar(
             val isSelected = index == selectedIndex
             val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
-                if (!isSelected) haptics.play(Haptic.Select)
-                currentOnTabSelected(index)
+                if (isSelected) {
+                    // Already here: the tap means "back to the top", as it does
+                    // in BitChord and in Apple Music.
+                    onActiveTabTap()
+                } else {
+                    haptics.play(Haptic.Select)
+                    currentOnTabSelected(index)
+                }
+            }
+            val icon = @Composable {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = tint,
+                    modifier = Modifier.size(TAB_ICON_SIZE),
+                )
+            }
+            val title = @Composable {
+                Text(
+                    text = tab.label,
+                    style = tabLabelStyle(),
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // The library's Tab stacks the glyph and the label
+                    // with nothing between them; the plain bar spaces
+                    // them, and this is where that gap goes.
+                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                )
             }
             if (index == standaloneIndex) {
-                standaloneTab(
-                    key = index,
-                    icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
-                    },
-                    onClick = onClick,
-                )
+                // Titled for the expanded bar, where it is the pill's last tab.
+                standaloneTab(key = index, icon = icon, onClick = onClick, title = title)
             } else {
-                tab(
-                    key = index,
-                    icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
-                    },
-                    title = {
-                        Text(
-                            text = tab.label,
-                            style = tabLabelStyle(),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // The library's Tab stacks the glyph and the label
-                            // with nothing between them; the plain bar spaces
-                            // them, and this is where that gap goes.
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                        )
-                    },
-                    onClick = onClick,
-                )
+                tab(key = index, icon = icon, title = title, onClick = onClick)
             }
         }
     }
