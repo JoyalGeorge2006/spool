@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -30,8 +31,13 @@ internal fun PlayerSwipePages(
     val pager = rememberPagerState(initialPage = selected.ordinal, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     val latestSelected by rememberUpdatedState(onSelected)
+    // A pager settle is a spring, not a fixed duration: a tween takes the same
+    // time whether the page is a millimetre away and already still or a whole
+    // width away and still moving, which is the "it snaps" half of the feel.
+    // The spring keeps the velocity the finger left behind.
+    val settle = if (reduceMotion) tween(0) else spring(dampingRatio = 0.9f, stiffness = 400f)
     LaunchedEffect(selected) {
-        if (pager.currentPage != selected.ordinal && !pager.isScrollInProgress) pager.animateScrollToPage(selected.ordinal, animationSpec = tween(if (reduceMotion) 0 else 260))
+        if (pager.currentPage != selected.ordinal && !pager.isScrollInProgress) pager.animateScrollToPage(selected.ordinal, animationSpec = settle)
     }
     LaunchedEffect(pager) {
         snapshotFlow { if (!pager.isScrollInProgress) pager.settledPage else null }
@@ -39,11 +45,11 @@ internal fun PlayerSwipePages(
     }
     Column(modifier) {
         PlayerPaneTabRow(selected = tabs[pager.currentPage], onSelect = { tab ->
-            scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = tween(if (reduceMotion) 0 else 260)) }
+            scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = settle) }
         })
         CompositionLocalProvider(LocalPlayerPageGestures provides true) {
             HorizontalPager(state = pager, beyondViewportPageCount = 2,
-                flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = tween(if (reduceMotion) 0 else 260)),
+                flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = settle),
                 key = { tabs[it].name }, modifier = Modifier.weight(1f).bleedHorizontally(PLAYER_GUTTER).fillMaxWidth().testTag("player-section-pager")) { index ->
                 Box(Modifier.fillMaxSize().clipToBounds().padding(horizontal = if (tabs[index] == PlayerPaneTab.RELATED) 0.dp else PLAYER_GUTTER).testTag("player-page-${tabs[index].name}")) { content(tabs[index]) }
             }
