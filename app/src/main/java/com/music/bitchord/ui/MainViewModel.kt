@@ -14,6 +14,7 @@ import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.Taste
@@ -1967,9 +1968,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            // Warm Explore behind the home shelves so the first visit to the
-            // tab lands on content instead of a spinner.
-            onExploreShown()
+            // Explore is not warmed here. Its category list plus one browse per
+            // category for thumbnails is ~40 requests and tens of megabytes of
+            // JSON, and fired at launch it competed with Home's own shelves on
+            // the same host and the same radio. It loads when the tab opens.
         }
     }
 
@@ -4184,9 +4186,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun Throwable.friendly(): String {
         errorLocaleTag = currentAppLocaleTag()
+        // A name that would not resolve is the shape both failures arrive in:
+        // the phone being offline, and YouTube Music being unreachable from a
+        // phone that is online (a DNS server that was not answering yet after
+        // a network change, a captive portal, a VPN coming up). Calling both
+        // "No internet connection" is what told him he was offline while he
+        // was not — and the retry then worked, because the network had only
+        // been unreachable for that first request.
+        val unresolvedName = message?.contains("resolve host", true) == true ||
+            message?.contains("Unable to resolve", true) == true
         return when {
-            message?.contains("resolve host", true) == true ||
-                message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
+            unresolvedName && !NetworkStatus.isOnline(getApplication()) ->
+                text(R.string.no_internet_connection)
+            // Online, so the connection is not the answer: report the failure
+            // that happened, with the retry button the error state already has.
+            unresolvedName -> text(R.string.something_went_wrong)
             message?.contains("401") == true || message?.contains("403") == true ->
                 text(R.string.youtube_request_rejected)
             else -> message ?: text(R.string.something_went_wrong)

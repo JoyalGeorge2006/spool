@@ -27,6 +27,7 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.WatchTarget
 import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -44,6 +45,16 @@ object YtMusicRepository {
 
     private const val TAG = "BitChord"
     private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
+
+    /**
+     * Category pages already in flight, by the same key as the cache.
+     *
+     * Two callers want the same one at the same moment on every cold start: a
+     * mood tile asking for its own cover, and Explore's thumbnail pass, which
+     * walks every category. Without this both requests go out, and the page is
+     * one to three megabytes of JSON each time.
+     */
+    private val moodGenreFlights = ConcurrentHashMap<String, CompletableDeferred<Result<List<HomeShelf>>>>()
     /**
      * The core personalised feed. It stays deliberately independent from the
      * optional shelves below: callers can paint this response immediately,
@@ -296,9 +307,23 @@ object YtMusicRepository {
         // The shelves YouTube returns depend on the country, so the country is part of the key.
         val key = "$region:$browseId:${params.orEmpty()}"
         moodGenreShelfCache[key]?.let { return Result.success(it) }
-        return call("mood-genre:$browseId") {
-            InnertubeParser.parseHome(Innertube.browse(browseId, params, region))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
+        // A second ask for a page already on its way waits for that answer
+        // instead of sending the same request again.
+        val mine = CompletableDeferred<Result<List<HomeShelf>>>()
+        moodGenreFlights.putIfAbsent(key, mine)?.let { running -> return running.await() }
+        return try {
+            val result = call("mood-genre:$browseId") {
+                InnertubeParser.parseHome(Innertube.browse(browseId, params, region))
+            }
+            result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) }
+            mine.complete(result)
+            result
+        } catch (e: Throwable) {
+            mine.complete(Result.failure(e))
+            throw e
+        } finally {
+            moodGenreFlights.remove(key, mine)
+        }
     }
 
     /** A category card borrows the first real cover from the playlists it opens. */

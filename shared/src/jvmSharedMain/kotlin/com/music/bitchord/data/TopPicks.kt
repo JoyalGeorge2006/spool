@@ -70,6 +70,9 @@ object TopPicks {
 
     private const val TAG = "BitChord"
 
+    /** How many stations are prepared at once — see [prepareStations]. */
+    private const val STATION_FAN_OUT = 4
+
     /** How many artists get a page fetched — and so a card. */
     private const val ARTISTS = 3
 
@@ -544,28 +547,28 @@ object TopPicks {
                 ?.takeIf { (marked, cached) -> cached.images.isNotEmpty() && marked.elapsedNow() < PREPARED_COVERS_TTL }
                 ?.second
         }
-        // The row as it will be shown. A snapshot always carries the caller's
-        // own row with one tile replaced, so re-emitting one can never blank a
-        // tile that already had art.
-        val lock = Any()
-        val soFar = picks.toMutableList()
+        // Only a few stations are prepared at a time. All nine at once put up to
+        // thirty requests in the air at the same moment as Home's own shelves,
+        // and everything on the page waited behind them.
+        val gate = Semaphore(STATION_FAN_OUT)
         val prepared = picks.mapIndexed { index, pick -> async {
             val hit = fresh[index]
-            val result = when {
+            when {
                 hit != null -> pick.copy(images = hit.images, preparedSongs = hit.preparedSongs)
+                // A mood tile draws its own artwork — see [MoodArt] — so a cover
+                // fetched here was never shown. The queue behind it is fetched on
+                // the tap, where the listener actually asked for it; preparing
+                // three of them cost a category page and three playlist queues
+                // each, for a picture nothing draws.
+                pick.kind == TopPickKind.MOOD -> pick
                 !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
                 // A station that misses the ceiling keeps whatever cover the
                 // row already lent it. Dropping to an empty tile is what left
                 // nine grey squares on a slow connection.
-                else -> withTimeoutOrNull(ceilingMillis) { prepareStationArtwork(pick) { queue(it) } } ?: pick
-            }
-            if (result !== pick) {
-                if (publishesArt(pick, result, onlyFillEmpty)) {
-                    val snapshot = synchronized(lock) { soFar[index] = result; soFar.toList() }
-                    onProgress?.invoke(snapshot)
+                else -> gate.withPermit {
+                    withTimeoutOrNull(ceilingMillis) { prepareStationArtwork(pick) { queue(it) } } ?: pick
                 }
             }
-            result
         } }.awaitAll()
         prepared.forEachIndexed { index, pick ->
             if (pick !== picks[index] && pick.images.isNotEmpty()) {
@@ -581,6 +584,10 @@ object TopPicks {
             .filter { it.startsWith("http") }.distinct()
         val filled = fillCovers(deduped, pool, DialCovers.rotation)
         DialCovers.remember(filled.flatMap { it.images })
+        // One publish per pass, not one per tile. Each tile that answered used
+        // to repaint the whole row, and those repaints were what a tap landed
+        // behind. The row is published when the pass settles.
+        if (filled != picks) onProgress?.invoke(filled)
         filled
     }
 
