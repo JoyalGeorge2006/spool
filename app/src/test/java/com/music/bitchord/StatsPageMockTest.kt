@@ -74,11 +74,13 @@ class StatsPageMockTest {
 
     @Test fun populatedLightBelow() = shot("stats_page_light_below", dark = false, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1000)
 
+    @Test fun populatedLightLists() = shot("stats_page_light_lists", dark = false, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1700)
+
     @Test fun populatedDark() = shot("stats_page_dark", dark = true, fill = Fill.Populated, hour = HourChart.Bars, scroll = 0)
 
     @Test fun populatedDarkBelow() = shot("stats_page_dark_below", dark = true, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1000)
 
-    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial, scroll = 1000)
+    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial, scroll = 1180)
 
     @Test fun emptyLight() = shot("stats_empty_light", dark = false, fill = Fill.Empty, hour = HourChart.Bars, scroll = 0)
 
@@ -507,31 +509,33 @@ class StatsPageMockTest {
             0.42f, 0.38f, 0.44f, 0.52f, 0.66f, 0.58f, 0.3f, 0.12f,
         )
         Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val centre = Offset(size.width / 2f, size.height / 2f)
-                    val inner = size.minDimension * 0.34f
-                    val outer = size.minDimension * 0.5f
+                    val inner = size.minDimension * 0.30f
+                    val span = size.minDimension * 0.19f
+                    val width = (2 * Math.PI * inner / values.size * 0.55).toFloat()
                     values.forEachIndexed { index, value ->
-                        val sweep = 360f / values.size
-                        val start = -90f + index * sweep + 1.2f
-                        val radius = inner + (outer - inner) * value.coerceAtLeast(0.06f)
-                        val paint = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = (outer - inner) * 0.62f,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                        val angle = (-90f + index * (360f / values.size)) * Math.PI / 180.0
+                        val outer = inner + span * value.coerceAtLeast(0.08f)
+                        val start = Offset(
+                            (centre.x + inner * Math.cos(angle)).toFloat(),
+                            (centre.y + inner * Math.sin(angle)).toFloat(),
                         )
-                        drawArc(
+                        val end = Offset(
+                            (centre.x + outer * Math.cos(angle)).toFloat(),
+                            (centre.y + outer * Math.sin(angle)).toFloat(),
+                        )
+                        drawLine(
                             color = if (index == peak) {
-                                androidx.compose.ui.graphics.Color.Black
+                                androidx.compose.ui.graphics.Color(0xFF121212)
                             } else {
-                                androidx.compose.ui.graphics.Color.Gray.copy(alpha = 0.28f)
+                                androidx.compose.ui.graphics.Color(0xFFD9D9D9)
                             },
-                            startAngle = start,
-                            sweepAngle = sweep - 2.4f,
-                            useCenter = false,
-                            topLeft = Offset(centre.x - radius, centre.y - radius),
-                            size = Size(radius * 2f, radius * 2f),
-                            style = paint,
+                            start = start,
+                            end = end,
+                            strokeWidth = width,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
                         )
                     }
                 }
@@ -549,6 +553,12 @@ class StatsPageMockTest {
                     )
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Most active: 1 pm",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 
