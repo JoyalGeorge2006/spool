@@ -1,11 +1,5 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.ui.Modifier
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeEffectScope
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -44,22 +38,4 @@ object FrostMaterial {
         ),
         fallbackTint = HazeTint(containerColor),
     )
-}
-
-/**
- * BitChord's own haze effect, ported as it stands: Haze's visual style, sampled
- * at a third of the resolution. Haze 1.x otherwise processes every effect at
- * full resolution, even when a blur this wide makes those extra pixels
- * invisible - which is what the mini player was paying for on every frame of
- * every scroll. A third is what the glass surfaces already sample at, so the
- * frosted bar and the glass bar cost the same per frame.
- */
-@OptIn(ExperimentalHazeApi::class)
-fun Modifier.optimizedHazeEffect(
-    state: HazeState,
-    style: HazeStyle = HazeStyle.Unspecified,
-    block: (HazeEffectScope.() -> Unit)? = null,
-): Modifier = hazeEffect(state, style) {
-    inputScale = HazeInputScale.Fixed(0.33f)
-    block?.invoke(this)
 }

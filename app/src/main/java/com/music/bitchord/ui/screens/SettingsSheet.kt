@@ -191,7 +191,6 @@ import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PaletteMode
 import com.music.bitchord.data.settings.ThemeStyle
-import com.music.bitchord.data.settings.SurfaceMaterial
 import com.music.bitchord.ui.theme.LocalHairline
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
@@ -291,7 +290,6 @@ fun SettingsScreen(
     val paletteMode by AppSettings.paletteMode.collectAsStateWithLifecycle()
     val themeStyle by AppSettings.themeStyle.collectAsStateWithLifecycle()
     val blurEffects by AppSettings.blurEffects.collectAsStateWithLifecycle()
-    val surfaceMaterial by AppSettings.surfaceMaterial.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1208,27 +1206,6 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setBlurEffects(!blurEffects) },
                 )
-            }
-            // Which of the two materials the blurred surfaces are drawn in. Nothing
-            // to choose between while blur is off, so the row waits for it.
-            if (blurEffects) {
-                val materialTitle = stringResource(R.string.surface_material)
-                row(materialTitle, "material", "glass", "frosted", "blur") {
-                    SettingsRow(
-                        icon = SfIcons.BlurOn,
-                        title = materialTitle,
-                        subtitle = stringResource(R.string.surface_material_subtitle),
-                    )
-                    SegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.surface_glass),
-                            stringResource(R.string.surface_frosted),
-                        ),
-                        selectedIndex = SurfaceMaterial.entries.indexOf(surfaceMaterial),
-                        onSelect = { AppSettings.setSurfaceMaterial(SurfaceMaterial.entries[it]) },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    )
-                }
             }
         }
 

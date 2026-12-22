@@ -74,6 +74,7 @@ import com.music.bitchord.ui.player.rememberPlayerPlayPauseMotion
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
+import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -419,9 +420,9 @@ fun MiniPlayer(
                 if (reduceDynamicBlur) {
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
+                    Modifier.hazeEffect(
+                        hazeState,
+                        HazeMaterials.thin(MaterialTheme.colorScheme.surface),
                     )
                 },
             )

@@ -358,10 +358,6 @@
     <string name="theme_style_vibrant">Vibrant</string>
     <string name="blur_effects">ബ്ലർ ഇഫക്ടുകൾ</string>
     <string name="blur_effects_subtitle">മിനി പ്ലേയറും നാവിഗേഷൻ ബാറും മഞ്ഞുപോലെ മസൂരിപ്പിക്കുക. പിന്തുണയില്ലാത്തിടത്ത് കട്ടിയുള്ള ബദൽ.</string>
-    <string name="surface_material">ഉപരിതല വസ്തു</string>
-    <string name="surface_material_subtitle">ബ്ലർ ഇഫക്ടുകൾ ഓണായിരിക്കുമ്പോൾ ബാറും പ്ലേയറും ഏത് വസ്തുവിൽ വരയ്ക്കണം.</string>
-    <string name="surface_glass">ഗ്ലാസ്</string>
-    <string name="surface_frosted">ഫ്രോസ്റ്റഡ് ബ്ലർ</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · യഥാർത്ഥ കട്ടിയുള്ള വെയ്റ്റുകൾ</string>
     <string name="font_geist_subtitle">Geist · Vercel</string>

@@ -606,14 +606,7 @@ private fun BitChordApp(
     val rootSheetHost = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
-    // BitChord's glass bar is the bar, on every page, at every tab count. It is
-    // a layout as much as a material - the now playing controls docked into the
-    // tab row, the pair folding together on scroll - so which bar draws must not
-    // hang on whether the glass can be sampled. The app's flat-glass setting
-    // still governs the other glass surfaces; this one is asked for by name.
-    // Devices without RenderEffect keep the stacked bars, whose own frost is
-    // their fallback.
-    val glassActive = isGlassSupported()
+    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
     // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
     // now-playing-and-tabs component is a layout, not an effect, and dropping
     // back to the two stacked bars would be answering a question about material
@@ -4350,11 +4343,6 @@ private fun BitChordApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        // Tapping the tab that is already showing puts that page
-                        // back at its top, as BitChord's bar does.
-                        onActiveTabTap = {
-                            scope.launch { currentListState.animateScrollToItem(0) }
-                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else Column(
