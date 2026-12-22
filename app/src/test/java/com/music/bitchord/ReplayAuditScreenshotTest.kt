@@ -41,7 +41,7 @@ class ReplayAuditScreenshotTest {
             compose.setContent { BitChordTheme(darkTheme=dark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     if(page != null) ReplayStories(summary, page, {}, {}, paused=true)
-                    else ReplayScreen(ReplayState(ReplayPeriod.THIS_YEAR,summary,false,"01/26"),"Fixture listener",{}, {}, {}, {_,_->}, {_,_,_,_->}, {}, PaddingValues(), landingPage=if(charts) ReplayStoryPage.SONGS else ReplayStoryPage.INTRO)
+                    else ReplayScreen(ReplayState(ReplayPeriod.THIS_YEAR,summary,false,"01/26"),"Fixture listener",{}, {}, {}, {_,_->}, {_,_,_,_->}, {}, {}, PaddingValues(), landingPage=if(charts) ReplayStoryPage.SONGS else ReplayStoryPage.INTRO)
                 }
             } }
             compose.waitForIdle()

@@ -50,10 +50,10 @@ class StatsPageRenderTest {
     fun darkTop() = shot("stats_page_dark", dark = true, state = populated(), row = 0)
 
     @Test
-    fun empty() = shot("stats_page_empty", dark = false, state = empty(), row = 0)
+    fun empty() = shot("stats_page_empty", dark = false, state = emptyState(), row = 0)
 
     @Test
-    fun oneSong() = shot("stats_page_one_song", dark = false, state = oneSong(), row = 0)
+    fun oneSong() = shot("stats_page_one_song", dark = false, state = oneSongState(), row = 0)
 
     private fun shot(name: String, dark: Boolean, state: StatsState, row: Int) {
         captureRoboImage("build/outputs/roborazzi/$name.png") {
@@ -136,7 +136,7 @@ class StatsPageRenderTest {
         )
     }
 
-    private fun oneSong(): StatsState {
+    private fun oneSongState(): StatsState {
         val songs = listOf(song("Akhiyon Se Goli Maare", "Jaspinder Narula, Sonu Nigam", 1, 252_000L))
         val artists = listOf(artist("Sonu Nigam", 1, 3 * 60_000L))
         val hours = List(24) { if (it == 21) 252_000L else 0L }
@@ -165,5 +165,5 @@ class StatsPageRenderTest {
         )
     }
 
-    private fun empty() = StatsState(range = StatsRange.WEEK, summary = null, loading = false)
+    private fun emptyState() = StatsState(range = StatsRange.WEEK, summary = null, loading = false)
 }

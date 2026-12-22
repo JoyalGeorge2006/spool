@@ -51,7 +51,7 @@ class BroadDialogScreenshotTest {
                         "replay_empty", "replay_loading" -> com.music.bitchord.ui.replay.ReplayScreen(
                             state = com.music.bitchord.ui.replay.ReplayState(com.music.bitchord.data.stats.ReplayPeriod.THIS_YEAR, null, page == "replay_loading", null),
                             holder = "Fixture listener", onPeriodChange = {}, onOpenStory = {}, onPlaySong = {},
-                            onOpenArtist = { _, _ -> }, onOpenAlbum = { _, _, _, _ -> }, onShare = {}, contentPadding = PaddingValues())
+                            onOpenArtist = { _, _ -> }, onOpenAlbum = { _, _, _, _ -> }, onShare = {}, onOpenStats = {}, contentPadding = PaddingValues())
                     }
                 }
             } }

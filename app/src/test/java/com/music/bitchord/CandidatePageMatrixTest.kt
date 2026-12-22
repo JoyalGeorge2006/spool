@@ -68,7 +68,7 @@ abstract class CandidatePageMatrixBase {
       page=="AccountScrobbling" -> AccountAndScrobblingScreen(signedIn=false,account=null,channelName=null,onSignIn={},onSwitchChannel={},onSignOut={},onOpenListenBrainzLogin={},onOpenLastfmLogin={},onOpenDiscord={},onOpenSpotify={},contentPadding=padding,onProfileClick={})
       page=="LocalMusic" -> fixture.LocalMusicShot(padding)
       page=="MoodCategory" -> MoodGenrePlaylistsScreen("Focus",UiState.Success(listOf(HomeShelf("Playlists",listOf(ShelfItem("Quiet focus","Playlist",null,null,"fixture:focus"))))),rememberLazyListState(),{},{},padding)
-      page=="Replay" -> com.music.bitchord.ui.replay.ReplayScreen(com.music.bitchord.ui.replay.ReplayState(com.music.bitchord.data.stats.ReplayPeriod.THIS_YEAR,ReplayAuditScreenshotTest().summary,false,"01/26"),"Fixture listener",{},{},{},{_,_->},{_,_,_,_->},{},padding)
+      page=="Replay" -> com.music.bitchord.ui.replay.ReplayScreen(com.music.bitchord.ui.replay.ReplayState(com.music.bitchord.data.stats.ReplayPeriod.THIS_YEAR,ReplayAuditScreenshotTest().summary,false,"01/26"),"Fixture listener",{},{},{},{_,_->},{_,_,_,_->},{},{},padding)
       page=="History" -> HistoryScreen(UiState.Success(List(12){Song("history:$it","Fixture track ${it+1}","Fixture artist",null)}),rememberLazyListState(),{_,_->},{},{},{},padding)
       page=="Downloads" -> DownloadManagerPage({},padding)
       page=="Moods" -> MoodGridPage(rememberLazyGridState(),{_,_->},padding)
