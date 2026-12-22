@@ -304,7 +304,9 @@ import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.music.bitchord.ui.components.LocalCaptionScrimBlur
 import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.components.rememberFrostEnabled
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
@@ -501,11 +503,18 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                // Captions drawn on artwork blur what is under them on the same
+                // terms every other frosted surface does: the Blur effects switch
+                // and a phone that can run a real blur. With either missing the
+                // scrim's gradient is the whole scrim, which is what it is
+                // designed to carry.
+                val captionScrimBlur = rememberFrostEnabled()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalSurfaceMaterial provides surfaceMaterial,
                     LocalAppBackdrop provides appBackdrop,
+                    LocalCaptionScrimBlur provides captionScrimBlur,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
