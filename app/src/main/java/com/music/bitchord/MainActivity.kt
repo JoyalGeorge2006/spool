@@ -3655,7 +3655,10 @@ private fun BitChordApp(
                                 // The dial covers follow the wallpaper when Material
                                 // You is the chosen palette, and keep the fixed four
                                 // otherwise.
-                                materialYouCovers = paletteMode == com.music.bitchord.data.settings.PaletteMode.MATERIAL_YOU,
+                                // Read here rather than through the theme scope's
+                                // paletteMode: this call sits outside that block.
+                                materialYouCovers = AppSettings.paletteMode.collectAsStateWithLifecycle().value ==
+                                    com.music.bitchord.data.settings.PaletteMode.MATERIAL_YOU,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
