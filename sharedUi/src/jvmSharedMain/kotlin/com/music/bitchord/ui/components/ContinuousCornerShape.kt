@@ -90,35 +90,36 @@ class ContinuousCornerShape(
         val h = size.height
         // A radius that fills the short side is a capsule end: an exact circle.
         val capsule = maxRadius
-        // Each corner gets as much of the solved blend as its own sides can hold.
-        val kTopLeft = minOf(blendFit(topLeft, w), blendFit(topLeft, h))
-        val kTopRight = minOf(blendFit(topRight, w), blendFit(topRight, h))
-        val kBottomRight = minOf(blendFit(bottomRight, w), blendFit(bottomRight, h))
-        val kBottomLeft = minOf(blendFit(bottomLeft, w), blendFit(bottomLeft, h))
+        // A corner keeps the G3 blend only where both of its sides have room for
+        // it; anywhere else it is drawn as the plain rounded corner it was before.
+        val g3TopLeft = blendFits(topLeft, w) && blendFits(topLeft, h)
+        val g3TopRight = blendFits(topRight, w) && blendFits(topRight, h)
+        val g3BottomRight = blendFits(bottomRight, w) && blendFits(bottomRight, h)
+        val g3BottomLeft = blendFits(bottomLeft, w) && blendFits(bottomLeft, h)
 
         val path = Path()
         // Clockwise from the top edge, each corner drawn from the edge running
         // into it ([inward] along that edge) to the edge leaving it ([outward]).
-        path.moveTo(topLeft * edgeReach(kTopLeft), 0f)
+        path.moveTo(topLeft * if (g3TopLeft) G3_EDGE else 1f, 0f)
         path.corner(
             corner = Offset(w, 0f), radius = topRight,
             inward = Offset(1f, 0f), outward = Offset(0f, 1f),
-            capsuleRadius = capsule, k = kTopRight,
+            capsuleRadius = capsule, g3 = g3TopRight,
         )
         path.corner(
             corner = Offset(w, h), radius = bottomRight,
             inward = Offset(0f, 1f), outward = Offset(-1f, 0f),
-            capsuleRadius = capsule, k = kBottomRight,
+            capsuleRadius = capsule, g3 = g3BottomRight,
         )
         path.corner(
             corner = Offset(0f, h), radius = bottomLeft,
             inward = Offset(-1f, 0f), outward = Offset(0f, -1f),
-            capsuleRadius = capsule, k = kBottomLeft,
+            capsuleRadius = capsule, g3 = g3BottomLeft,
         )
         path.corner(
             corner = Offset.Zero, radius = topLeft,
             inward = Offset(0f, -1f), outward = Offset(1f, 0f),
-            capsuleRadius = capsule, k = kTopLeft,
+            capsuleRadius = capsule, g3 = g3TopLeft,
         )
         path.close()
         return Outline.Generic(path)
@@ -195,27 +196,22 @@ private fun g3Curvature(t: Float): Float =
     (3f * t * t - 2f * t * t * t) + G3_BUMP * t * t * (1f - t) * (1f - t)
 
 /**
- * How far in from the edge a corner reaches, in radii, at blend [k]. [k] is 1
- * wherever the corner has room for the solved blend and shrinks when it does
- * not; the whole half scales with it, so the curve keeps its shape and only
- * gets tighter.
- */
-private fun edgeReach(k: Float): Float = G3_EDGE * k
-
-/**
- * How much of the solved blend a corner of [radius] has room for: two corners
- * share every side, and each takes [edgeReach] plus a half along it, so a side
- * of length [edge] holds a corner only while
- * `2 * k * (G3_EDGE + G3_HALF_LENGTH) * radius <= edge`.
+ * The rule for a corner that is too big for its box: **it stays a plain rounded
+ * corner.**
  *
- * Without this a large radius on a short side had both corners reaching past
- * each other: the blends crossed and the path left its own bounds, which is
- * what spilled the Top Picks cards' corners past their edges.
+ * Two corners share every side, and a G3 corner takes [G3_EDGE] plus a half
+ * along each of its sides, so a side of length [edge] holds the solved blend
+ * only while `2 * (G3_EDGE + G3_HALF_LENGTH) * radius <= edge` - about a fifth
+ * of the side. Past that the blends of two corners on the same side would have
+ * to cross, and a curve squeezed to fit reads as a pinch, which is worse than
+ * the plain corner it replaced. So where the blend does not fit, the corner is
+ * drawn exactly as it was before G3: a quarter circle of the same radius.
+ *
+ * This is a floor, not an optimisation. The G3 blend is used where it has room
+ * and nowhere else, so no radius on any surface can produce a bad corner.
  */
-private fun blendFit(radius: Float, edge: Float): Float {
-    if (radius <= 0f || edge <= 0f) return 1f
-    return (edge / (2f * (G3_EDGE + G3_HALF_LENGTH) * radius)).coerceIn(0.05f, 1f)
-}
+private fun blendFits(radius: Float, edge: Float): Boolean =
+    radius > 0f && 2f * (G3_EDGE + G3_HALF_LENGTH) * radius <= edge
 
 /**
  * One corner, from the end of the straight edge running into it to the start of
@@ -228,17 +224,19 @@ private fun Path.corner(
     inward: Offset,
     outward: Offset,
     capsuleRadius: Float,
-    k: Float,
+    g3: Boolean,
 ) {
     if (radius <= 0f) {
         lineTo(corner.x, corner.y)
         return
     }
-    if (radius >= capsuleRadius - 0.01f) {
+    // A capsule end, and a corner too big for its box, are both the plain
+    // quarter circle of their radius - the second by the rule on [blendFits].
+    if (!g3 || radius >= capsuleRadius - 0.01f) {
         arcCorner(corner, radius, inward, outward)
         return
     }
-    val reach = edgeReach(k) * radius
+    val reach = G3_EDGE * radius
     // [inward] points along the edge in the direction the path is travelling, so
     // the blend starts that far *behind* the corner, on the edge.
     val start = corner - inward * reach
@@ -248,7 +246,7 @@ private fun Path.corner(
     // integrating a second half is what keeps the two exactly symmetric: the
     // earlier second walk started on the wrong side of the corner and left the
     // shape's own bounds.
-    val first = g3Half(corner, radius, inward, outward, k)
+    val first = g3Half(corner, radius, inward, outward)
     first.forEach { lineTo(it.x, it.y) }
     for (i in first.indices.reversed()) {
         val p = reflectAcrossBisector(corner, inward, outward, first[i])
@@ -268,24 +266,20 @@ private fun g3Half(
     radius: Float,
     from: Offset,
     to: Offset,
-    k: Float,
 ): List<Offset> {
-    // The half is shorter at a smaller [k], so its curvature is correspondingly
-    // tighter: the profile still integrates to exactly 45 degrees, which is what
-    // lands the two halves on the bisector instead of short of it.
-    val length = G3_HALF_LENGTH * radius * k
+    val length = G3_HALF_LENGTH * radius
     val ds = length / G3_STEPS
     // Heading starts straight along the edge, toward the corner.
     var hx = -from.x
     var hy = -from.y
-    var x = corner.x - from.x * edgeReach(k) * radius
-    var y = corner.y - from.y * edgeReach(k) * radius
+    var x = corner.x - from.x * G3_EDGE * radius
+    var y = corner.y - from.y * G3_EDGE * radius
     // Which way the heading turns to come round toward [to].
     val sign = if (hx * to.y - hy * to.x > 0f) 1f else -1f
     val points = ArrayList<Offset>(G3_STEPS)
     for (i in 0 until G3_STEPS) {
         val t = (i + 0.5f) / G3_STEPS
-        val angle = sign * g3Curvature(t) * ds / (radius * k)
+        val angle = sign * g3Curvature(t) * ds / radius
         val c = cos(angle)
         val sn = sin(angle)
         val nx = hx * c - hy * sn
