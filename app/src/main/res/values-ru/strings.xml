@@ -1625,4 +1625,6 @@
     <string name="conflict_skip_many">Пропустить эти файлы</string>
     <string name="conflict_toggle_hint">Только если остаются другие конфликты</string>
     <string name="radio">Радио</string>
+    <string name="show_best_part">Кнопка «Лучший момент»</string>
+    <string name="show_best_part_subtitle">Кнопка на обложке, которая переходит к самому переслушиваемому моменту песни</string>
 </resources>

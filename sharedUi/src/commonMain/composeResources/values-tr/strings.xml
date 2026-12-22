@@ -242,4 +242,6 @@
     <string name="less">Az</string>
     <string name="mixes_yours">Mikslerin</string>
     <string name="mixes_none">Henüz miks yok. Dinlemeye devam et, YouTube Music senin için miksler oluşturacak.</string>
+    <string name="best_part">ബെസ്റ്റ് പാർട്ട്</string>
+    <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
 </resources>

@@ -241,4 +241,6 @@
     <string name="less">Ít</string>
     <string name="mixes_yours">Mix của bạn</string>
     <string name="mixes_none">Chưa có mix nào. Hãy tiếp tục nghe và YouTube Music sẽ tạo mix cho bạn.</string>
+    <string name="best_part">ബെസ്റ്റ് പാർട്ട്</string>
+    <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
 </resources>

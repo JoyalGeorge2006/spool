@@ -1593,4 +1593,6 @@
     <string name="conflict_skip_many">Diese Dateien überspringen</string>
     <string name="conflict_toggle_hint">Nur wenn weitere Konflikte vorliegen</string>
     <string name="radio">Radio</string>
+    <string name="show_best_part">Schaltfläche „Bester Teil“</string>
+    <string name="show_best_part_subtitle">Eine Schaltfläche auf dem Cover, die zur meistwiederholten Stelle des Songs springt</string>
 </resources>

@@ -241,4 +241,6 @@
     <string name="less">少</string>
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暂无混音。继续收听，YouTube Music 会为你生成混音。</string>
+    <string name="best_part">ബെസ്റ്റ് പാർട്ട്</string>
+    <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
 </resources>

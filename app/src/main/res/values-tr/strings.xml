@@ -1550,4 +1550,6 @@
     <string name="conflict_skip_many">Bu dosyaları atla</string>
     <string name="conflict_toggle_hint">Yalnızca başka çakışmalar kaldığında</string>
     <string name="radio">Radyo</string>
+    <string name="show_best_part">En İyi Kısım düğmesi</string>
+    <string name="show_best_part_subtitle">Kapak üzerinde, şarkının en çok tekrar dinlenen kısmına atlayan bir düğme</string>
 </resources>

@@ -1576,4 +1576,6 @@
     <string name="conflict_skip_many">ข้ามไฟล์เหล่านี้</string>
     <string name="conflict_toggle_hint">เฉพาะเมื่อยังมีข้อขัดแย้งอื่น</string>
     <string name="radio">วิทยุ</string>
+    <string name="show_best_part">ปุ่มท่อนที่ดีที่สุด</string>
+    <string name="show_best_part_subtitle">ปุ่มบนภาพปกที่ข้ามไปยังท่อนของเพลงที่คนเปิดซ้ำมากที่สุด</string>
 </resources>

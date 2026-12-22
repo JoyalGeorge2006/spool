@@ -1598,4 +1598,6 @@
     <string name="conflict_skip_many">Ignorar estes arquivos</string>
     <string name="conflict_toggle_hint">Somente quando houver mais conflitos</string>
     <string name="radio">Rádio</string>
+    <string name="show_best_part">Botão Melhor parte</string>
+    <string name="show_best_part_subtitle">Um botão na capa que pula para a parte da música mais repetida</string>
 </resources>

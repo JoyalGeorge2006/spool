@@ -1598,4 +1598,6 @@
     <string name="conflict_skip_many">דילוג על הקבצים האלה</string>
     <string name="conflict_toggle_hint">רק כשנותרו התנגשויות נוספות</string>
     <string name="radio">רדיו</string>
+    <string name="show_best_part">כפתור החלק הטוב ביותר</string>
+    <string name="show_best_part_subtitle">כפתור על העטיפה שמדלג לחלק בשיר שמשמיעים שוב הכי הרבה</string>
 </resources>

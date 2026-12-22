@@ -1818,6 +1818,17 @@ fun NowPlayingScreen(
                                     // the sleeve: the cover in the bar has none.
                                     .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
                             )
+                            // Best Part sits on the artwork itself, as BitChord
+                            // draws it: bottom-left here, clear of the stats.
+                            BestPartPill(
+                                song = song,
+                                position = position,
+                                onSeek = onSeek,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(12.dp)
+                                    .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
+                            )
                         }
                     },
                     actions = {},
@@ -2857,6 +2868,22 @@ fun NowPlayingScreen(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .graphicsLayer {
+                                            alpha = 1f - p() * 2f
+                                        },
+                                )
+                            }
+                            // Best Part sits on the artwork itself, as BitChord
+                            // draws it: bottom-right, where the sleeve's own
+                            // corner is, and away with the sleeve.
+                            WhileShown({ !collapsePastHalf }) {
+                                BestPartPill(
+                                    song = song,
+                                    position = position,
+                                    onSeek = onSeek,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(12.dp)
                                         .graphicsLayer {
                                             alpha = 1f - p() * 2f
                                         },

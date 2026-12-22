@@ -1475,4 +1475,6 @@
     <string name="music_region_uncovered">ഈ രാജ്യത്തിനുള്ള ഭാഷാ പട്ടിക ഇതുവരെ ലഭ്യമല്ല. മൂഡുകൾ ഈ രാജ്യത്തെ സംഗീതം തന്നെ ഉപയോഗിക്കും.</string>
     <string name="music_region_confirm">നിങ്ങൾ കേൾക്കുന്ന ഭാഷകൾ തിരഞ്ഞെടുക്കൂ. സ്ഥലം നോക്കി ഒന്നും അനുമാനിക്കില്ല.</string>
     <string name="radio">റേഡിയോ</string>
+    <string name="show_best_part">ബെസ്റ്റ് പാർട്ട് ബട്ടൺ</string>
+    <string name="show_best_part_subtitle">ആളുകൾ ഏറ്റവും കൂടുതൽ വീണ്ടും കേൾക്കുന്ന ഭാഗത്തേക്ക് പോകുന്ന ബട്ടൺ ആർട്ട്വർക്കിൽ</string>
 </resources>
