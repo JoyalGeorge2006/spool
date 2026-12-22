@@ -258,12 +258,11 @@ class V6ScreenshotTest {
     }
 
     /**
-     * The REAL SearchScreen in its idle state with stand-in recents and
-     * mood/genre categories, plus the app's actual chrome (MiniPlayer +
-     * FloatingBottomBar with Search selected). Fixture data, real composables:
-     * search field, Recent searches, and the artwork-led Browse moods &
-     * genres grid (covers null in the fixture, so cards draw their category
-     * colour placeholders).
+     * The REAL SearchScreen in its idle state with stand-in recents, plus the
+     * app's actual chrome (MiniPlayer + FloatingBottomBar with Search
+     * selected). Fixture data, real composables: the search field and Recent
+     * searches. The browse moods and genres grid is no longer here - Joyal took
+     * it out on 2026-12-22 because Explore already carries it.
      */
     @Composable
     internal fun SearchWithChrome(rootPadding: PaddingValues = PaddingValues(0.dp), chrome: Boolean = true, floatingHeader: Boolean = false) {
@@ -515,19 +514,6 @@ class V6ScreenshotTest {
             SearchHistoryEntity("t2", "lo-fi beats to study", "Chill Corner", null, EntityType.TRACK),
             SearchHistoryEntity("t3", "Neon Skyline", "Vega Noir", null, EntityType.TRACK),
         )
-        val moods = listOf(
-            MoodGenreSection(
-                title = "Moods & genres",
-                items = listOf(
-                    MoodGenre("Commute", "mg1", null, thumbnailUrl = null, stripeColor = 0xFFD9A441),
-                    MoodGenre("Diwali", "mg2", null, thumbnailUrl = null, stripeColor = 0xFF8A93A6),
-                    MoodGenre("Feel good", "mg3", null, thumbnailUrl = null, stripeColor = 0xFF4E7C59),
-                    MoodGenre("Focus", "mg4", null, thumbnailUrl = null, stripeColor = 0xFF6E6E78),
-                    MoodGenre("Party", "mg5", null, thumbnailUrl = null, stripeColor = 0xFF5B4E8C),
-                    MoodGenre("Romance", "mg6", null, thumbnailUrl = null, stripeColor = 0xFF9C4A3C),
-                ),
-            ),
-        )
         SearchScreen(
             query = "",
             onQueryChange = {},
@@ -556,8 +542,6 @@ class V6ScreenshotTest {
             onHistoryClick = {},
             onHistoryRemove = {},
             onHistoryClear = {},
-            moodGenres = UiState.Success(moods),
-            onMoodGenreClick = {},
             contentPadding = rootPadding,
             topPadding = 0.dp,
             showField = true,
