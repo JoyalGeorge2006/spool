@@ -3640,32 +3640,35 @@ private fun BitChordApp(
                                 state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesListState,
-                                // A tap on the Radio page plays the mix instead of
-                                // opening it as a page first. Every card on this page
-                                // is a queue - a station, a mix, a mood's supermix -
-                                // and playing it is what tapping one means.
+                                // A tap on the Radio page does both: it starts the
+                                // mix and it opens the mix's page, so the music is
+                                // already going when the page arrives. Every card
+                                // here is a queue - a named station, a My Mix, a
+                                // mood's supermix and its numbered mixes - and both
+                                // halves of that are what tapping one means.
                                 //
-                                // The page is still one hold away: onItemLongPress
-                                // opens the same album / playlist menu it always did,
-                                // so a tap that now plays does not take away the way
-                                // to see the list behind it. And a mix whose tracks
-                                // cannot be fetched opens as a page rather than doing
-                                // nothing, which is the old behaviour as a fallback.
+                                // The queue is built here and handed to the service;
+                                // the page owns none of it. That is what keeps a fast
+                                // back-out safe: closing the page pops a route and
+                                // nothing else, and the mix carries on from the
+                                // player's own queue. The page's playing row comes
+                                // from the player rather than from the page, so it
+                                // marks the track as soon as the queue starts.
+                                //
+                                // Holding a card still opens the album / playlist
+                                // menu it always did, so the way to see the list
+                                // behind a mix without playing it is one hold away.
                                 onItemClick = { item ->
                                     val browseId = item.browseId
                                     if (browseId != null) {
-                                        val openAsPage: () -> Unit = {
-                                            viewModel.openDetail(
-                                                browseId = browseId,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                            )
-                                        }
                                         viewModel.collectSongs(browseId, item.thumbnailUrl) { result ->
                                             val songs = result.getOrNull()
                                             if (songs.isNullOrEmpty()) {
-                                                openAsPage()
+                                                Toast.makeText(
+                                                    context,
+                                                    R.string.couldnt_load_tracks,
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
                                             } else {
                                                 playFrom(
                                                     songs.map { song ->
@@ -3680,6 +3683,12 @@ private fun BitChordApp(
                                                 )
                                             }
                                         }
+                                        viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,
