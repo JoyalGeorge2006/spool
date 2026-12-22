@@ -2140,6 +2140,55 @@ private fun BitChordApp(
      * below, so a card that plays a song offers the track menu and a card that
      * opens a page offers the album / playlist one.
      */
+    /**
+     * A collection card - an album, a playlist, a mix - tapped: it plays.
+     *
+     * The queue is built here, from the same track list the page shows, and
+     * handed to the playback service. Nothing downstream owns it: the page the
+     * tap also opens draws its playing row from the player, so it marks the
+     * track as soon as the queue starts, and closing that page pops a route and
+     * touches nothing else.
+     *
+     * An artist is the one collection that does not play: an artist page is a
+     * shelf of their work rather than a queue of it, so a tap on one still only
+     * opens it.
+     */
+    val playCollection: (ShelfItem, PlaybackSourceType) -> Unit = { item, sourceType ->
+        val browseId = item.browseId
+        if (browseId != null && viewModel.browseTypeOf(browseId) != BrowseType.ARTIST) {
+            viewModel.collectSongs(browseId, item.thumbnailUrl) { result ->
+                val songs = result.getOrNull()
+                if (!songs.isNullOrEmpty()) {
+                    playFrom(
+                        songs.map { song ->
+                            song.copy(
+                                playbackSource = item.title,
+                                playbackSourceType = sourceType,
+                                playbackSourceId = browseId,
+                            )
+                        },
+                        0,
+                        QueueSource(item.title, sourceType, browseId),
+                    )
+                }
+            }
+        }
+    }
+
+    /** A collection card tapped: it plays and it opens, both. See [playCollection]. */
+    val openAndPlay: (ShelfItem, PlaybackSourceType) -> Unit = { item, sourceType ->
+        val browseId = item.browseId
+        if (browseId != null) {
+            playCollection(item, sourceType)
+            viewModel.openDetail(
+                browseId = browseId,
+                title = item.title,
+                subtitle = item.subtitle,
+                thumbnailUrl = item.thumbnailUrl,
+            )
+        }
+    }
+
     val onShelfLongPress: (ShelfItem) -> Unit = { item ->
         val song = shelfSong(item)
         if (song != null) openSongMenu(song) else onBrowseLongPress(item)
@@ -2267,12 +2316,7 @@ private fun BitChordApp(
             // exactly as one opened from the Library tab stacks over that, so
             // back from the release lands on the grid rather than skipping
             // past it.
-            viewModel.openDetail(
-                browseId = id,
-                title = item.title,
-                subtitle = item.subtitle,
-                thumbnailUrl = item.thumbnailUrl,
-            )
+            openAndPlay(item, PlaybackSourceType.BROWSE)
         }
     }
     // Takes a list so a single tap on an album/playlist header can queue the
@@ -3437,6 +3481,7 @@ private fun BitChordApp(
                                         playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
                                     } else {
                                         item.browseId?.let { id ->
+                                            playCollection(item, PlaybackSourceType.BROWSE)
                                             viewModel.openDetail(
                                                 browseId = id,
                                                 title = item.title,
@@ -3549,11 +3594,9 @@ private fun BitChordApp(
                                             song,
                                             QueueSource(shelfTitle, PlaybackSourceType.HOME),
                                         )
-                                        browseId != null -> viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
+                                        browseId != null -> openAndPlay(
+                                            item,
+                                            PlaybackSourceType.HOME,
                                         )
                                     }
                                 },
@@ -3611,13 +3654,8 @@ private fun BitChordApp(
                                                     category.browseId,
                                                 ),
                                             )
-                                        } ?: item.browseId?.let { browseId ->
-                                            viewModel.openDetail(
-                                                browseId = browseId,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                            )
+                                        } ?: if (item.browseId != null) {
+                                            openAndPlay(item, PlaybackSourceType.EXPLORE)
                                         }
                                     },
                                     onRetry = { viewModel.openMoodGenre(category) },
@@ -3640,17 +3678,17 @@ private fun BitChordApp(
                                 state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesListState,
-                                // A mix opens as the playlist it is, as its card
-                                // does on Home and in the web player.
+                                // A tap on the Radio page does both: it starts the
+                                // mix and it opens the mix's page, so the music is
+                                // already going when the page arrives. Every card
+                                // here is a queue - a named station, a My Mix, a
+                                // mood's supermix and its numbered mixes.
+                                //
+                                // Holding a card still opens the album / playlist
+                                // menu it always did, so the way to see the list
+                                // behind a mix without playing it is one hold away.
                                 onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
+                                    openAndPlay(item, PlaybackSourceType.BROWSE)
                                 },
                                 onItemLongPress = onShelfLongPress,
                                 onRetry = viewModel::loadMixes,
@@ -3724,6 +3762,9 @@ private fun BitChordApp(
                                             BrowseType.OTHER -> EntityType.OTHER
                                         },
                                     ))
+                                    // A row that is a collection plays as well as
+                                    // opening; an artist row only opens.
+                                    playCollection(item, PlaybackSourceType.SEARCH)
                                     viewModel.openDetail(
                                         browseId = item.browseId,
                                         title = item.title,
