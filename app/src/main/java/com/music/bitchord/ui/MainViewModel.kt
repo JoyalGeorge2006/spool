@@ -18,6 +18,7 @@ import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.Taste
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.model.KeyedMix
@@ -1915,7 +1916,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val generation = homeLoadGeneration.incrementAndGet()
         val listenerGeneration = Innertube.listenerGeneration
         homeLoadListenerGeneration = listenerGeneration
-        _home.value = UiState.Loading
+        // A reload with a feed already on screen keeps it there. Blanking to
+        // Loading is what turned a failed refresh into an error page with the
+        // shelves gone: he had a page, the refresh did not land, and he lost
+        // the page as well as the refresh. Account switches clear it before
+        // they get here, so nothing stale survives that.
+        if (_home.value !is UiState.Success) _home.value = UiState.Loading
         homeContinuation = null
         homeSeenTitles.clear()
         _homeLoadingMore.value = false
@@ -4213,25 +4219,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun Throwable.friendly(): String {
         errorLocaleTag = currentAppLocaleTag()
-        // A name that would not resolve is the shape both failures arrive in:
-        // the phone being offline, and YouTube Music being unreachable from a
-        // phone that is online (a DNS server that was not answering yet after
-        // a network change, a captive portal, a VPN coming up). Calling both
-        // "No internet connection" is what told him he was offline while he
-        // was not — and the retry then worked, because the network had only
-        // been unreachable for that first request.
-        val unresolvedName = message?.contains("resolve host", true) == true ||
-            message?.contains("Unable to resolve", true) == true
-        return when {
-            unresolvedName && !NetworkStatus.isOnline(getApplication()) ->
-                text(R.string.no_internet_connection)
-            // Online, so the connection is not the answer: report the failure
-            // that happened, with the retry button the error state already has.
-            unresolvedName -> text(R.string.something_went_wrong)
-            message?.contains("401") == true || message?.contains("403") == true ->
-                text(R.string.youtube_request_rejected)
-            else -> message ?: text(R.string.something_went_wrong)
-        }
+        // The detail belongs in the log, never on the screen. This used to end
+        // with `message ?: ...`, so any exception the cases above did not name
+        // was printed verbatim - which is how "Socket timeout has expired
+        // [url=https://music.youtube.com/youtubei/v1/browse?prettyPrint=false&
+        // hl=en, socket_timeout=20000] ms" ended up in front of the listener.
+        TrackLog.w(
+            "BitChord",
+            "request failed: ${this::class.java.simpleName}: $message",
+        )
+        return text(failureTextRes(message, NetworkStatus.isOnline(getApplication())))
     }
 
     private fun text(id: Int): String = localizedString(getApplication(), id)
@@ -4254,6 +4251,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
  * the syllable preference pick a different answer from the same providers, so
  * a change in either is a new lookup, as switching a source on or off is.
  */
+/**
+ * Which sentence a failed request gets.
+ *
+ * A resource id, not a string, and that is the point: there is no path from an
+ * exception's own text to the screen. Every failure lands on one of these four
+ * sentences and the detail goes to the log.
+ */
+internal fun failureTextRes(message: String?, online: Boolean): Int {
+    // A name that would not resolve is the shape both failures arrive in: the
+    // phone being offline, and YouTube Music being unreachable from a phone
+    // that is online (a DNS server that was not answering yet after a network
+    // change, a captive portal, a VPN coming up). Calling both "No internet
+    // connection" is what told him he was offline while he was not — and the
+    // retry then worked, because the network had only been unreachable for
+    // that first request.
+    val unresolvedName = message?.contains("resolve host", true) == true ||
+        message?.contains("Unable to resolve", true) == true
+    // A socket that timed out is the network being slow, not the app failing,
+    // and it is the one failure a listener sees most often.
+    val timedOut = message?.contains("timeout", true) == true ||
+        message?.contains("timed out", true) == true
+    return when {
+        unresolvedName && !online -> R.string.no_internet_connection
+        unresolvedName || timedOut -> R.string.something_went_wrong
+        message?.contains("401") == true || message?.contains("403") == true ->
+            R.string.youtube_request_rejected
+        else -> R.string.something_went_wrong
+    }
+}
+
 internal fun lyricsLookupKey(
     videoId: String,
     sources: Set<LyricsSource>,
