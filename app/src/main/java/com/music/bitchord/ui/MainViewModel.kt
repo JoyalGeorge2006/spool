@@ -1662,14 +1662,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Home stays exactly as it was, so a shelf someone was eyeing doesn't
      * vanish because a track started playing.
      */
+    /**
+     * Whether the feed on screen already carries a Recents shelf.
+     *
+     * "Jump back in" is the one section on Home that does not arrive with the
+     * feed: it is a second request (FEmusic_history) behind a full parse of
+     * that page. The placeholder exists to hold its place while that request
+     * is out, and it should only be drawn when there is no shelf there yet.
+     */
+    private fun homeHasRecents(): Boolean =
+        (_home.value as? UiState.Success)?.data?.any {
+            it.title.equals(YtMusicRepository.RECENT_TITLE, ignoreCase = true)
+        } == true
+
     private fun refreshHomeRecents() {
         if (!_signedIn.value) return
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
-        // The slot is reserved for as long as this request can still land: the
+        // The slot is reserved only while the shelf has nothing in it. The
         // shelf is prepended above everything already on screen, and a prepend
-        // with nothing holding its place is what pushed the whole page down.
-        _homeRecentlyPlayedLoading.value = true
+        // with nothing holding its place is what pushed the whole page down —
+        // but with a Recents shelf already there, reserving it again inserts a
+        // skeleton above the shelf it is about to replace, which is what made
+        // this section look like it reloaded every time the tab came back.
+        _homeRecentlyPlayedLoading.value = !homeHasRecents()
         viewModelScope.launch {
             try {
                 YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
@@ -1941,7 +1957,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val cacheFile = File(getApplication<Application>().filesDir, HOME_FEED_FILE)
             val cached = withContext(Dispatchers.IO) { HomeFeedCache.read(cacheFile, identity) }
             val paintedFromCache = cached != null && isCurrentHomeLoad(identity, generation)
-            if (paintedFromCache) _home.value = UiState.Success(cached!!)
+            if (paintedFromCache) {
+                _home.value = UiState.Success(cached!!)
+                // The stored feed carries its own Recents shelf, so the slot is
+                // already filled: no skeleton above it while the live history
+                // is on its way.
+                if (homeHasRecents()) _homeRecentlyPlayedLoading.value = false
+            }
             launch {
                 try {
                     YtMusicRepository.home()
