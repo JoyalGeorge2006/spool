@@ -547,6 +547,9 @@ object AppSettings {
     /** Music videos are square wherever they show — see [com.music.bitchord.ui.components.VideoThumbnails]. */
     val squareVideoThumbnails = MutableStateFlow(false)
 
+    /** The Best Part button on the player's artwork: skip to the bit people replay. */
+    val showBestPart = MutableStateFlow(true)
+
     /** Analyzes audio waveform/envelope to align matching playback moment between versions. */
     val smartVersionAlignment = MutableStateFlow(false)
 
@@ -1097,6 +1100,7 @@ object AppSettings {
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         mp3Export.value = prefs.getBoolean(KEY_MP3_EXPORT, false)
+        showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         mp3ExportedIds.value = prefs.getStringSet(KEY_MP3_EXPORTED_IDS, emptySet()).orEmpty()
         mp3ExportFolder.value = prefs.getString(KEY_MP3_EXPORT_FOLDER, "").orEmpty()
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1732,6 +1736,11 @@ object AppSettings {
     fun setHideHomeMoods(value: Boolean) {
         hideHomeMoods.value = value
         prefs.edit().putBoolean(KEY_HIDE_HOME_MOODS, value).apply()
+    }
+
+    fun setShowBestPart(value: Boolean) {
+        showBestPart.value = value
+        prefs.edit().putBoolean(KEY_BEST_PART, value).apply()
     }
 
     fun setSquareVideoThumbnails(value: Boolean) {
@@ -2556,6 +2565,7 @@ object AppSettings {
     private const val KEY_MUSIC_COUNTRY = "music_country"
     private const val KEY_MUSIC_LANGUAGES = "music_languages"
     private const val KEY_SQUARE_VIDEO_THUMBNAILS = "square_video_thumbnails"
+    private const val KEY_BEST_PART = "show_best_part"
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
