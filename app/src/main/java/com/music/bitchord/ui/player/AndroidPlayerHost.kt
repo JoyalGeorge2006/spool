@@ -142,10 +142,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.music.bitchord.ui.components.rememberRemoteArtworkUrl(song)
 
+    // The fallback is an answer, not a failure: it is where the analysis puts
+    // the best part when nothing stood out, and a button that does something
+    // beats one that vanishes. Only a start of zero is nothing to seek to
+    // (a track too short to have a best part), so only that stays null.
     override suspend fun bestPartMs(song: Song): Long? =
-        com.music.bitchord.ui.replay.year.BestParts.startFor(app, song)
-            .takeIf { it.source != com.music.bitchord.ui.replay.year.BestPartStart.Source.FALLBACK }
-            ?.startMs
+        com.music.bitchord.ui.replay.year.BestParts.startFor(app, song).startMs.takeIf { it > 0 }
 
     // Lazy, all three: the player is not the first thing the process does, and
     // none of these objects should be woken for a launch that never opens it.

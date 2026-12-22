@@ -1,12 +1,11 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -26,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -63,6 +63,15 @@ private const val FADE_MS = 220
  */
 private const val PILL_INK = 0.62f
 
+/**
+ * How far the chip dims when it has nothing to offer.
+ *
+ * Still drawn, so the player's layout does not move and the listener is not
+ * left wondering where the button went; clearly not live, so it does not
+ * invite a tap that would do nothing.
+ */
+private const val DIM_INK = 0.45f
+
 /** The chip's hairline, so it keeps an edge where the cover behind it is dark. */
 private const val PILL_HAIRLINE = 0.30f
 
@@ -90,7 +99,8 @@ internal fun BestPartPill(
     val start by produceState<Long?>(null, song.videoId) {
         value = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
     }
-    // Remembered per track: having been heard is what puts the button away.
+    // Remembered per track: having been heard is what quiets the button, not
+    // what removes it.
     var heard by remember(song.videoId) { mutableStateOf(false) }
     val at = start
     // Read through derivedStateOf, so the pill recomposes as the playhead
@@ -113,12 +123,20 @@ internal fun BestPartPill(
     val chrome = LocalPlayerChrome.current
     val label = stringResource(Res.string.best_part)
     val description = stringResource(Res.string.best_part_description)
-    AnimatedVisibility(
-        visible = at != null && ahead && !heard && !mixing,
-        enter = fadeIn(tween(FADE_MS)),
-        exit = fadeOut(tween(FADE_MS)),
-        modifier = modifier,
-    ) {
+    // It never goes away. A chip that is on one track and not the next reads
+    // as broken rather than as honest, and the place it sits belongs to the
+    // player's layout, not to the analysis having liked this particular song.
+    // What changes is the state it is in: live while there is a best part
+    // still ahead, dimmed but present once it has been heard or passed, and
+    // dimmed and inert on a track that has none.
+    val actionable = at != null
+    val live = actionable && ahead && !heard && !mixing
+    val ink by animateFloatAsState(
+        targetValue = if (live) 1f else DIM_INK,
+        animationSpec = tween(FADE_MS),
+        label = "bestPartInk",
+    )
+    Box(modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -126,10 +144,11 @@ internal fun BestPartPill(
                 .clip(CircleShape)
                 // Dark enough to carry white type on any cover, still a tint rather
                 // than a band: see PILL_INK for the measurement that set it.
+                .alpha(ink)
                 .background(Color.Black.copy(alpha = PILL_INK))
                 .border(0.5.dp, chromeWhite(PILL_HAIRLINE), CircleShape)
                 .additiveChrome(chrome)
-                .clickable(role = Role.Button) {
+                .clickable(enabled = actionable, role = Role.Button) {
                     val target = at ?: return@clickable
                     haptics.play(Haptic.Tap)
                     heard = true
