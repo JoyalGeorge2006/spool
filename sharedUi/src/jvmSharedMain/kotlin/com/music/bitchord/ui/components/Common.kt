@@ -426,6 +426,9 @@ fun SongRow(
     }
 }
 
+/** How far a row has to be dragged before it commits: 35 percent of its width. */
+private const val SWIPE_COMMIT_FRACTION = 0.35f
+
 /**
  * Wraps content with a swipe gesture revealing [QueueSwipeBackground] that
  * triggers [onSwipeToQueue] when swiped past 35% of width and snaps back.
@@ -436,10 +439,7 @@ fun SongRow(
 fun SwipeToQueueBox(
     onSwipeToQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    content: /** How far a row has to be dragged before it commits: 35 percent of its width. */
-private const val SWIPE_COMMIT_FRACTION = 0.35f
-
-@Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     if (onSwipeToQueue == null) {
         content()
