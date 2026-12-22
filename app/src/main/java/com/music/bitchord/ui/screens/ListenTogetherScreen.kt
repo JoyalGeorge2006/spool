@@ -106,6 +106,41 @@ import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * How long a create or a join may take before the page gives up and says so.
+ *
+ * The party server is a network away and its read timeout is open-ended, so a
+ * call that never answers is possible. Without a bound, that call leaves the
+ * page busy forever, and both buttons disabled with it: from the outside, the
+ * two buttons simply do nothing.
+ */
+private const val PARTY_CALL_TIMEOUT_MS = 20_000L
+
+/**
+ * A party failure in words that say what happened.
+ *
+ * An exception's own text belongs in the log, not on the page: the same rule
+ * the Home feed's errors follow. Everything that means "the server did not
+ * answer" gets the one sentence the server row already uses, so the page and
+ * the row cannot describe the same failure two different ways.
+ */
+private fun partyFailureWords(context: android.content.Context, failure: Throwable): String {
+    var cause: Throwable? = failure
+    var depth = 0
+    while (cause != null && depth < 4) {
+        when (cause) {
+            is java.net.SocketTimeoutException,
+            is java.net.UnknownHostException,
+            is java.net.ConnectException,
+            -> return context.getString(R.string.listen_together_server_offline)
+        }
+        cause = cause.cause
+        depth++
+    }
+    return context.getString(R.string.something_went_wrong)
+}
 
 internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Whitespace -> R.string.listen_together_err_whitespace
@@ -393,6 +428,17 @@ fun ListenTogetherScreen(
             }
         }
 
+        if (!ListenTogether.hasServer) {
+            // One line, beside the buttons it explains: with no party server to
+            // reach, create and join are both disabled, and this is the reason.
+            Text(
+                text = stringResource(R.string.listen_together_server_offline),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+
         if (!state.inParty) {
             PartyLanding(
                 avatarUrl = ListenTogether.myAvatarUrl(),
@@ -498,48 +544,82 @@ fun ListenTogetherScreen(
         busy = true
         failure = null
         scope.launch {
-            failure = ListenTogether.createParty(nickname, maxMembers).exceptionOrNull()?.message
-            busy = false
-            if (failure == null) showInviteAfterCreate()
+            try {
+                // The party server is a network away, and its read timeout is
+                // open-ended. A call that never answers used to leave [busy]
+                // set for good, which is both buttons dead until the app is
+                // restarted: the one shape of "the buttons do nothing" that
+                // needs no other explanation.
+                var answered = false
+                val result = withTimeoutOrNull(PARTY_CALL_TIMEOUT_MS) {
+                    val outcome = runCatching { ListenTogether.createParty(nickname, maxMembers) }
+                    answered = true
+                    outcome
+                }
+                failure = when {
+                    !answered || result == null ->
+                        context.getString(R.string.listen_together_server_offline)
+                    else -> result.exceptionOrNull()?.let { partyFailureWords(context, it) }
+                }
+                if (failure == null) showInviteAfterCreate()
+            } finally {
+                busy = false
+            }
         }
     }
     val joinConfirmed: (PartySheet.Confirm) -> Unit = { invite ->
-                        busy = true
-                        failure = null
-                        scope.launch {
-                            // A server named on the invite itself always wins,
-                            // whether this device is idle or already live: it
-                            // is the one place the target the preview came
-                            // from is actually known. Otherwise, already being
-                            // in a party means a switch, which keeps this
-                            // device where it is if the new party turns it
-                            // away.
-                            val problem = if (invite.server != null || state.inParty) {
-                                val target = ListenTogether.resolveSwitchTarget(invite.server, customServer)
-                                when (
-                                    val switched = ListenTogether.switchPartyWithRecovery(
-                                        target,
-                                        invite.preview.code,
-                                        nickname,
-                                    )
-                                ) {
-                                    is ListenTogether.SwitchPartyResult.Success -> null
-                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                        switched.targetError
-                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                        switched.targetError
-                                }
-                            } else {
-                                ListenTogether.joinParty(invite.preview.code, nickname)
-                                    .exceptionOrNull()?.message
+        busy = true
+        failure = null
+        scope.launch {
+            try {
+                // Same bound as a create: a join that never answers must give
+                // the buttons back, and say why, rather than sitting on them.
+                var answered = false
+                val outcome = withTimeoutOrNull(PARTY_CALL_TIMEOUT_MS) {
+                    val attempt = runCatching {
+                        // A server named on the invite itself always wins,
+                        // whether this device is idle or already live: it is
+                        // the one place the target the preview came from is
+                        // actually known. Otherwise, already being in a party
+                        // means a switch, which keeps this device where it is
+                        // if the new party turns it away.
+                        if (invite.server != null || state.inParty) {
+                            val target = ListenTogether.resolveSwitchTarget(invite.server, customServer)
+                            when (
+                                val switched = ListenTogether.switchPartyWithRecovery(
+                                    target,
+                                    invite.preview.code,
+                                    nickname,
+                                )
+                            ) {
+                                is ListenTogether.SwitchPartyResult.Success -> null
+                                is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
+                                    switched.targetError
+                                is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
+                                    switched.targetError
                             }
-                            failure = problem
-                            busy = false
-                            if (problem == null) {
-                                codeInput = ""
-                                sheet = null
-                            }
+                        } else {
+                            ListenTogether.joinParty(invite.preview.code, nickname)
+                                .exceptionOrNull()?.let { partyFailureWords(context, it) }
                         }
+                    }
+                    answered = true
+                    attempt
+                }
+                val words: String? = if (!answered || outcome == null) {
+                    context.getString(R.string.listen_together_server_offline)
+                } else {
+                    outcome.getOrElse { partyFailureWords(context, it) }
+                }
+                failure = words
+                if (words == null) {
+                    codeInput = ""
+                    sheet = null
+                }
+            } finally {
+                busy = false
+            }
+        }
     }
 
     // The party sheets. Drawn at the app root when there is one - above the
