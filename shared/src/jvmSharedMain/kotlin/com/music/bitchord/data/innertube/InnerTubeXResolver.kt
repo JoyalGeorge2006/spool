@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -76,6 +77,7 @@ object InnerTubeXResolver {
     private var prefs: ConfigStore? = null
     private var poTokens: TokenProvider? = null
     private var playerDir: File? = null
+    @Volatile
     private var warmup: Job? = null
 
     /**
@@ -230,6 +232,13 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
     ): Extracted? {
+        // A tap in the first seconds after launch used to race the warm-up:
+        // the same player config, player-JS solve and BotGuard mint the warm-up
+        // is already paying for, done a second time on the play path — the path
+        // that measures 8.7 s cold, and 15-20 s on a track that needs a token.
+        // Waiting for it is the cheaper of the two, and it is bounded: a
+        // warm-up that is stuck must not hold a tap for longer than this.
+        withTimeoutOrNull(WARMUP_WAIT_MS) { warmup?.join() }
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
@@ -336,5 +345,8 @@ object InnerTubeXResolver {
     private const val MAX_REMEMBERED = 64
     /** Off the cold-start path; the first tap on a track is rarely sooner. */
     private const val WARM_DELAY_MS = 2_000L
+
+    /** How long a tap waits for the warm-up already in flight — see [extract]. */
+    private const val WARMUP_WAIT_MS = 1_500L
     private const val KEPT_PLAYERS = 3
 }
