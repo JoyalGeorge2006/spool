@@ -3652,6 +3652,10 @@ private fun BitChordApp(
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion && !showDiwali,
+                                // The dial covers follow the wallpaper when Material
+                                // You is the chosen palette, and keep the fixed four
+                                // otherwise.
+                                materialYouCovers = paletteMode == com.music.bitchord.data.settings.PaletteMode.MATERIAL_YOU,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(

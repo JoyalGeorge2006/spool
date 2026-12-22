@@ -200,6 +200,8 @@ fun HomeScreen(
     onMoodsShowAll: () -> Unit = {},
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
+    /** Whether the drawn dial covers take their hues from the Material You palette. */
+    materialYouCovers: Boolean = false,
 ) {
     // Top Picks' motion waits for the feed; its pictures do not. Holding the
     // pictures back until the feed landed told every tile it had no image for
@@ -209,6 +211,7 @@ fun HomeScreen(
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides true,
+        LocalMaterialYouCovers provides materialYouCovers,
     ) {
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.

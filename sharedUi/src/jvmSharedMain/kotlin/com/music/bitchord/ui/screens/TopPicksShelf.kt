@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,6 +60,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeJoin
@@ -99,6 +102,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1012,7 +1017,7 @@ private val DialFalloff = floatArrayOf(1f, 0.882f, 0.607f, 0.325f, 0.135f, 0.044
 private val DialShardEdges = floatArrayOf(0f, 0.22f, 0.42f, 0.60f, 0.77f, 0.91f, 1.03f)
 
 /** One lobe of a bloom: where it rests, how wide it is, its hue and its strength. */
-private class DialLobe(val x: Float, val y: Float, val sigma: Float, val hue: Color, val strength: Float)
+private data class DialLobe(val x: Float, val y: Float, val sigma: Float, val hue: Color, val strength: Float)
 
 /** A dial's bloom: two or three lobes of one hue family, and how far it dims leftward. */
 private class DialBloom(val lobes: List<DialLobe>, val asym: Float)
@@ -1026,6 +1031,81 @@ private class DialBloom(val lobes: List<DialLobe>, val asym: Float)
  * green for the songs it has never played, violet for what it keeps coming
  * back to, and steel with a cold core for the one that is different every tap.
  */
+/**
+ * Whether the covers take their hues from the Material You palette.
+ *
+ * The theme's own colours are the source, not a second set of them: a
+ * wallpaper change repaints the scheme, the card recomposes, and the four
+ * covers come back in the new palette without a rebuild.
+ */
+val LocalMaterialYouCovers = compositionLocalOf { false }
+
+/**
+ * The same four covers in the theme's palette, when Material You is on.
+ *
+ * Four different roles, not one colour at four tints, so the dials stay
+ * distinguishable at a glance: primary for Daily, tertiary for Fresh,
+ * secondary for Replay Daily, and the neutral for Random Daily with the
+ * accent as its cold core. Off, the fixed four are exactly as they were.
+ */
+private fun dynamicDialBloom(kind: TopPickKind, scheme: ColorScheme): DialBloom? {
+    val fixed = DialBlooms[kind] ?: return null
+    val base = when (kind) {
+        TopPickKind.DAILY -> scheme.primary
+        TopPickKind.FRESH -> scheme.tertiary
+        TopPickKind.REPLAY_DAILY -> scheme.secondary
+        TopPickKind.RANDOM_DAILY -> scheme.surfaceVariant
+        else -> return null
+    }
+    val deep = lerp(base, Color.Black, 0.35f)
+    val light = if (kind == TopPickKind.RANDOM_DAILY) {
+        scheme.primary
+    } else {
+        lerp(base, Color.White, 0.45f)
+    }
+    return DialBloom(
+        lobes = listOf(
+            fixed.lobes[0].copy(hue = base),
+            fixed.lobes[1].copy(hue = deep),
+            fixed.lobes[2].copy(hue = light),
+        ),
+        asym = fixed.asym,
+    )
+}
+
+/**
+ * The frost's coarse noise, built once and shared by every tile of a size.
+ *
+ * A low-resolution field scaled up is what reads as frosted glass; per-pixel
+ * noise reads as film grain, and rebuilding either per frame would be a texture
+ * allocation on every frame of every tile. Four tiles of one size share this
+ * one bitmap: 54 by 71 texels, about 15 kB.
+ */
+private object FrostTexture {
+    private var key = 0
+    private var cached: ImageBitmap? = null
+
+    fun of(widthPx: Int, heightPx: Int): ImageBitmap {
+        val wanted = widthPx * 100_000 + heightPx
+        cached?.let { if (key == wanted) return it }
+        val texelsW = (widthPx / 8).coerceIn(8, 96)
+        val texelsH = (heightPx / 8).coerceIn(8, 128)
+        val image = ImageBitmap(texelsW, texelsH)
+        val canvas = androidx.compose.ui.graphics.Canvas(image)
+        val paint = androidx.compose.ui.graphics.Paint()
+        val random = Random(23)
+        for (y in 0 until texelsH) {
+            for (x in 0 until texelsW) {
+                paint.color = Color.White.copy(alpha = 0.03f + random.nextFloat() * 0.13f)
+                canvas.drawRect(Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f), paint)
+            }
+        }
+        key = wanted
+        cached = image
+        return image
+    }
+}
+
 private val DialBlooms: Map<TopPickKind, DialBloom> = mapOf(
     TopPickKind.DAILY to DialBloom(
         listOf(
@@ -1070,6 +1150,8 @@ private class DialArt(
     val foot: Brush,
     val grain: List<Offset>,
     val dots: List<Offset>,
+    val frost: ImageBitmap,
+    val specks: List<Offset>,
 )
 
 private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
@@ -1113,7 +1195,13 @@ private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
     // Fine grain over the whole tile, and a dot grid barely there: both are one
     // draw call, both are worked out once for this size.
     val random = Random(11)
-    val grain = List(((w * h) / 16f).toInt().coerceIn(0, 40_000)) {
+    // The coarse field carries the frost now, so the per-pixel layer only has
+    // to be a light tooth over it: a quarter of the points this used to draw.
+    val grain = List(((w * h) / 64f).toInt().coerceIn(0, 12_000)) {
+        Offset(random.nextFloat() * w, random.nextFloat() * h)
+    }
+    // About one pixel in seven hundred, lifted: the sparkle in frosted glass.
+    val specks = List(((w * h) / 700f).toInt().coerceIn(0, 4_000)) {
         Offset(random.nextFloat() * w, random.nextFloat() * h)
     }
     val step = (w / 41.5f).coerceAtLeast(3f)
@@ -1153,6 +1241,8 @@ private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
         ),
         grain = grain,
         dots = dots,
+        frost = FrostTexture.of(w.toInt(), h.toInt()),
+        specks = specks,
     )
 }
 
@@ -1207,7 +1297,17 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
     drawRect(art.leftDim)
     drawRect(art.vignette)
     art.shards.forEach { (path, brush) -> drawPath(path, brush) }
+    // The frost sits over the light, under the foot: the bloom is seen through
+    // it, which is the whole difference between frosted glass and a gradient.
+    drawImage(
+        image = art.frost,
+        dstOffset = IntOffset.Zero,
+        dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+        alpha = 0.85f,
+        filterQuality = FilterQuality.Low,
+    )
     drawRect(art.foot)
+    drawPoints(art.specks, PointMode.Points, Color.White, strokeWidth = 1.6f, alpha = 0.10f)
     drawPoints(art.grain, PointMode.Points, Color.White, strokeWidth = 1f, alpha = 0.045f)
     drawPoints(art.dots, PointMode.Points, Color.White, strokeWidth = 1.1f, alpha = 0.035f)
 }
@@ -1226,7 +1326,11 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
  */
 @Composable
 internal fun DialCoverArt(kind: TopPickKind, modifier: Modifier = Modifier) {
-    val bloom = DialBlooms[kind] ?: return
+    val scheme = MaterialTheme.colorScheme
+    val materialYou = LocalMaterialYouCovers.current
+    val bloom = remember(kind, materialYou, scheme.primary, scheme.secondary, scheme.tertiary, scheme.surfaceVariant) {
+        if (materialYou) dynamicDialBloom(kind, scheme) else DialBlooms[kind]
+    } ?: return
     val phase by dialPhase()
     val art = remember(bloom) { SizeCache { size -> buildDialArt(bloom, size) } }
     Canvas(modifier.then(RetainedArt).testTag("dial-cover-art")) {
