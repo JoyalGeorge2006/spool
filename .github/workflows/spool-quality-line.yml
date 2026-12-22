@@ -152,11 +152,8 @@ jobs:
           }
         }
         EOF
-    # One worker on purpose. Robolectric's native graphics unpacks its runtime
-    # into a shared temp directory, and two test JVMs doing that at once race:
-    # the loser aborts the whole process with a fatal JniConstants "Class not
-    # found: java/nio/<Buffer>" instead of throwing, which kills the job with
-    # exit 134 and no failing test to read. One JVM cannot race itself.
+    # One worker on purpose: with two, the abort below was certain; with one it
+    # is occasional, and the retry catches what is left of it.
     - name: Unit tests (shared JVM + app dev unit tests)
       # Two attempts, because Robolectric's native runtime aborts the whole test
       # JVM at random: a fatal JniConstants "Class not found: java/nio/<Buffer>",
