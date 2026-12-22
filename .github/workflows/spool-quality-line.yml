@@ -152,11 +152,16 @@ jobs:
           }
         }
         EOF
+    # One worker on purpose. Robolectric's native graphics unpacks its runtime
+    # into a shared temp directory, and two test JVMs doing that at once race:
+    # the loser aborts the whole process with a fatal JniConstants "Class not
+    # found: java/nio/<Buffer>" instead of throwing, which kills the job with
+    # exit 134 and no failing test to read. One JVM cannot race itself.
     - name: Unit tests (shared JVM + app dev unit tests)
       run: |
         set -o pipefail
         bash gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:testDevDebugUnitTest \
-          --no-daemon --console=plain --max-workers=2 -Pbitchord.bundleWear=false \
+          --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
     - name: Upload test reports
@@ -607,7 +612,7 @@ jobs:
           --tests 'com.music.bitchord.CaptionScrimScreenshotTest_dark' \
           --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
           --tests 'com.music.bitchord.V6ScreenshotTest' \
-          -Proborazzi.test.record=true --max-workers=2 \
+          -Proborazzi.test.record=true --max-workers=1 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/proof.log
     - name: Upload the screenshots
