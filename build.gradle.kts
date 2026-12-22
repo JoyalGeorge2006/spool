@@ -2,6 +2,13 @@
 buildscript {
     repositories {
         google()
+        // The buildscript classpath is what the 429s actually hit: Gradle could
+        // not fetch the Kotlin plugin at configuration time, so the build failed
+        // before compiling anything. Google's mirror of Central serves the same
+        // artifacts without the rate limit; Central stays behind it as the
+        // fallback for anything the mirror does not carry.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
+        mavenCentral()
     }
     dependencies {
         /*

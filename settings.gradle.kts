@@ -1,6 +1,12 @@
 pluginManagement {
     repositories {
         google()
+        // Google's own mirror of Maven Central. Central rate-limits the shared
+        // CI runners (HTTP 429 during configuration, which fails the build before
+        // anything compiles), and this is the same artifacts from a host that
+        // does not. The originals stay below it: anything the mirror does not
+        // carry falls through to them.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -9,6 +15,12 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Google's own mirror of Maven Central. Central rate-limits the shared
+        // CI runners (HTTP 429 during configuration, which fails the build before
+        // anything compiles), and this is the same artifacts from a host that
+        // does not. The originals stay below it: anything the mirror does not
+        // carry falls through to them.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
         // NewPipeExtractor is published via JitPack.
         maven("https://jitpack.io")
