@@ -81,7 +81,7 @@ class ApprovedDesignChangesTest {
    compose.waitForIdle()
    when(page) {
     "home"->{
-     val shelf=compose.onNodeWithText("Made for tonight").fetchSemanticsNode().boundsInRoot
+     val shelf=compose.onNodeWithText("Top Picks for You").fetchSemanticsNode().boundsInRoot
      val sign=compose.onNodeWithText("Sign in to YouTube Music").fetchSemanticsNode().boundsInRoot
      assertTrue("P001 music precedes existing banner",shelf.bottom<sign.top)
      compose.onNodeWithText("Sign in with Google").performClick();assertEquals(1,signIns)
