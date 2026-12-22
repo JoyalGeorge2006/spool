@@ -348,14 +348,24 @@ class PartySync(
             focusLost = false
             return
         }
-        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS &&
-            ListenTogether.state.value.inParty
-        ) {
-            Log.i(TAG, "another app took the audio; dropping out of the party until asked back")
-            focusLost = true
-            deferredPlayPending = false
-            startJob?.cancel()
-        }
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) onFocusLost()
+    }
+
+    /**
+     * Another app has taken the audio.
+     *
+     * Called both from the player's own callback and, now that the focus
+     * request belongs to the service rather than to Media3, directly from the
+     * focus change that caused it: the pause the service issues carries no
+     * reason of its own, so this is the only place the party can learn that
+     * the pause was not the listener's.
+     */
+    fun onFocusLost() {
+        if (!ListenTogether.state.value.inParty) return
+        Log.i(TAG, "another app took the audio; dropping out of the party until asked back")
+        focusLost = true
+        deferredPlayPending = false
+        startJob?.cancel()
     }
 
     /**

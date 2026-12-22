@@ -632,10 +632,14 @@ class PlaybackService : MediaLibraryService() {
             loudnessB.setDuck(duck)
         }
         when (decision.transport) {
-            FocusTransport.PAUSE -> target.setPlayWhenReady(
-                false,
-                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
-            )
+            FocusTransport.PAUSE -> {
+                // The party hears it before the player does: a pause issued
+                // here carries no reason of its own, and a party that cannot
+                // tell a focus pause from the listener's own would press play
+                // again a tick later, under the other app's audio.
+                partySync?.onFocusLost()
+                target.pause()
+            }
             FocusTransport.RESUME -> target.play()
             FocusTransport.NONE -> Unit
         }
