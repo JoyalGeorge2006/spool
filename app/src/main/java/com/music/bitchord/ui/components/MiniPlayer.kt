@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,17 +36,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import com.music.bitchord.playback.PlaybackPosition
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -63,26 +61,25 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.sharedui.resources.Res as SharedRes
-import com.music.bitchord.sharedui.resources.ic_player_next
 import com.music.bitchord.ui.components.thumbnailBorder
-import com.music.bitchord.ui.theme.LocalHairline
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
-import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.PlayerSkipGlyph
+import com.music.bitchord.ui.player.PlayerSkipMotion
+import com.music.bitchord.ui.player.rememberPlayerSkipMotion
+import com.music.bitchord.ui.player.PlayerPlayPauseGlyph
+import com.music.bitchord.ui.player.rememberPlayerPlayPauseMotion
+import com.music.bitchord.ui.player.AndroidMusicVideo
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
-import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -93,12 +90,6 @@ import kotlin.math.sqrt
 private val GLYPH_SLOT = 40.dp
 
 /**
- * The centre play/pause button's touch target: the approved 44dp, carrying
- * the progress ring around it.
- */
-private val PLAY_SLOT = 44.dp
-
-/**
  * The play and skip glyphs themselves.
  *
  * Deliberately grown inside [GLYPH_SLOT] rather than by growing the slot: the
@@ -107,13 +98,7 @@ private val PLAY_SLOT = 44.dp
  * taller, which is not what a bigger glyph is being asked for. At 32 there is
  * still 4dp of clearance to the slot's edge on every side.
  */
-private val GLYPH_SIZE = 24.dp
-
-/** The play and pause glyphs inside the ringed centre button. */
-private val CENTER_GLYPH_SIZE = 26.dp
-
-/** The progress ring's stroke around the centre button. */
-private val RING_STROKE = 2.5.dp
+private val GLYPH_SIZE = 32.dp
 
 /** The spinner that stands in for the play glyph, kept in proportion to it. */
 private val SPINNER_SIZE = 22.dp
@@ -136,7 +121,7 @@ private val TRANSPORT_GAP = 8.dp
  * Vertical padding, which with the 40dp artwork sets the bar's height at 56dp
  * and so its pill radius at 28.
  */
-private val ROW_PADDING_VERTICAL = 10.dp
+private val ROW_PADDING_VERTICAL = 8.dp
 
 /**
  * Horizontal padding, deliberately larger than the vertical.
@@ -364,14 +349,11 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
         .graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f }
 }
 
-/** The mini player's cover for a music video: 16:9 at the cover's 44dp height. */
-private val VIDEO_ART_WIDTH = 78.dp
-
-/** The square artwork's edge. */
-private val ART_SIZE = 44.dp
+/** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
+private val VIDEO_ART_WIDTH = 71.dp
 
 /** Frosted mini player that rides just above the floating tab bar. */
-@OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun MiniPlayer(
     song: Song,
@@ -384,8 +366,6 @@ fun MiniPlayer(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    /** False on a queue's first track: the glyph greys out instead of restarting the song. */
-    previousEnabled: Boolean = true,
     onExpand: () -> Unit,
     /** @see com.music.bitchord.data.listentogether.ListenTogether.State.controlsLocked */
     controlsLocked: Boolean = false,
@@ -394,23 +374,25 @@ fun MiniPlayer(
     dock: PlayerDock? = null,
     /** Dragging the bar up into the player. */
     pull: MiniPlayerPull? = null,
+    /** False while the expanded player covers this bar. */
+    animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
-    /** Whitelists the keyed page area for the frost, as in [FloatingBottomBar]. */
-    pageSourceKey: Any? = null,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    // Blur effects (Appearance): frosts the bar over what scrolls beneath it,
-    // Android 12+ only. Haze's material carries the tint, so the glyphs keep
-    // their contrast on the same layer that blurs. Off, or below 12: the flat
-    // v6 surface.
-    val frost = rememberFrostEnabled()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
+    val playPauseMotion = rememberPlayerPlayPauseMotion(
+        isPlaying = isPlaying,
+        active = animationsActive && !isLoading,
+        reduceMotion = reduceAnimation,
+    )
     // percent rather than a dp figure, so the corner stays exactly half the
     // height if the row's contents ever change it — which is what keeps a pill
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
     // directly below it, so the two shapes are the same family.
-    // v6: the one elevated surface in the app - a flat 12dp card with a hairline,
-    // detached from the screen's edges and matched to the dock below it.
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(percent = 50)
     // The ring's two inks, captured here: the draw below runs in the draw
     // phase, where reading the theme would recompose nothing but still be
     // wrong to do per frame.
@@ -418,7 +400,7 @@ fun MiniPlayer(
     val ringInk = MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = BAR_GUTTER)
             // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
                 pull = pull,
@@ -435,20 +417,16 @@ fun MiniPlayer(
             )
             .clip(shape)
             .then(
-                if (frost) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = SpoolFrost.style(MaterialTheme.colorScheme.surface),
-                    ) {
-                        if (pageSourceKey != null) {
-                            canDrawArea = { area -> area.key === pageSourceKey }
-                        }
-                    }
-                } else {
+                if (reduceDynamicBlur) {
                     Modifier.background(MaterialTheme.colorScheme.surface)
+                } else {
+                    Modifier.optimizedHazeEffect(
+                        state = hazeState,
+                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
+                    )
                 },
             )
-            .border(0.5.dp, LocalHairline.current ?: MaterialTheme.colorScheme.outline, shape)
+            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -463,21 +441,34 @@ fun MiniPlayer(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val artWidth = ART_SIZE
+            // A music video plays here at its own 16:9, as the web player's
+            // mini player does, rather than cropped into the square cover.
+            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val artWidth by animateDpAsState(
+                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
+                label = "miniArtWidth",
+            )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = ART_SIZE)
+                    .size(width = artWidth, height = 40.dp)
                     .playerDockArt(dock, ART_CORNER)
                     .clip(RoundedCornerShape(ART_CORNER))
                     .thumbnailBorder(RoundedCornerShape(ART_CORNER))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                AsyncImage(
-                    model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                MiniPlayerArtwork(song, autoMixArtwork)
+                // A music video keeps playing in the cover's place, cropped to
+                // it, as the web player's mini player does — the full player,
+                // when it is up, takes the picture over.
+                if (showsPicture) {
+                    AndroidMusicVideo(
+                        videoId = song.videoId,
+                        fit = false,
+                        onRenderedChanged = {},
+                        modifier = Modifier.fillMaxSize(),
+                        priority = 0,
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -485,88 +476,77 @@ fun MiniPlayer(
                 // out at its end, as on the glass bar's mini player.
                 ExplicitSongTitle(
                     song = song,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )
                 FadingLine(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the card keeps its shape — see [controlsLocked].
-            val lockedAlpha = if (controlsLocked) 0.3f else 1f
-            val previousAlpha = if (previousEnabled) lockedAlpha else 0.3f
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipPrevious)
-                    onPrevious()
-                },
-                enabled = !controlsLocked && previousEnabled,
-                modifier = Modifier.size(GLYPH_SLOT),
-            ) {
-                MiniPlayerPreviousGlyph(
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = previousAlpha),
-                )
-            }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Play/pause with the track's progress wrapped around it as a thin
-            // ring: neutral track, ink progress, rounded cap, starting at the
-            // top and running clockwise. The playhead is read in the draw
-            // phase, so the twice-a-second tick repaints this box and nothing
-            // else — see [PlaybackPosition].
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(PLAY_SLOT)
-                    .drawBehind {
-                        val duration = durationMs
-                        val pos = position ?: return@drawBehind
-                        if (duration <= 0L) return@drawBehind
-                        val fraction = (pos.positionMs.toFloat() / duration.toFloat())
-                            .coerceIn(0f, 1f)
-                        val strokePx = RING_STROKE.toPx()
-                        val diameter = minOf(size.width, size.height) - strokePx
-                        val topLeft = Offset(
-                            (size.width - diameter) / 2f,
-                            (size.height - diameter) / 2f,
-                        )
-                        val arcSize = Size(diameter, diameter)
-                        val style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        drawCircle(ringTrack, radius = diameter / 2f, style = style)
-                        if (fraction > 0f) {
-                            drawArc(
-                                color = ringInk,
-                                startAngle = -90f,
-                                sweepAngle = 360f * fraction,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = style,
-                            )
-                        }
-                    },
-            ) {
-                if (isLoading) {
+            if (isLoading) {
+                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onBackground,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(SPINNER_SIZE),
                     )
-                } else {
+                }
+            } else {
+                // Play/pause with the track's progress wrapped around it as a
+                // thin ring: neutral track, ink progress, rounded cap, starting
+                // at the top and running clockwise. The playhead is read in the
+                // draw phase, so the twice-a-second tick repaints this box and
+                // nothing else — see [PlaybackPosition].
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(PLAY_SLOT)
+                        .drawBehind {
+                            val total = durationMs
+                            val pos = position ?: return@drawBehind
+                            if (total <= 0L) return@drawBehind
+                            val fraction = (pos.positionMs.toFloat() / total.toFloat())
+                                .coerceIn(0f, 1f)
+                            val strokePx = RING_STROKE.toPx()
+                            val diameter = minOf(size.width, size.height) - strokePx
+                            val topLeft = Offset(
+                                (size.width - diameter) / 2f,
+                                (size.height - diameter) / 2f,
+                            )
+                            val arcSize = Size(diameter, diameter)
+                            val style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            drawCircle(ringTrack, radius = diameter / 2f, style = style)
+                            if (fraction > 0f) {
+                                drawArc(
+                                    color = ringInk,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * fraction,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = style,
+                                )
+                            }
+                        },
+                ) {
                     IconButton(
                         onClick = {
                             haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            playPauseMotion.onTap()
                             onPlayPause()
                         },
                         modifier = Modifier.size(PLAY_SLOT),
                     ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        PlayerPlayPauseGlyph(
+                            motion = playPauseMotion,
+                            play = Icons.Rounded.PlayArrow,
+                            pause = Icons.Rounded.Pause,
+                            playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                            pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                             contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(CENTER_GLYPH_SIZE),
@@ -575,19 +555,35 @@ fun MiniPlayer(
                 }
             }
             Spacer(Modifier.width(TRANSPORT_GAP))
+            // Faded and inert rather than removed while the host holds the
+            // controls, so the bar keeps its shape — see [controlsLocked].
             IconButton(
                 onClick = {
                     haptics.play(Haptic.SkipNext)
+                    nextMotion.onTap()
                     onNext()
                 },
                 enabled = !controlsLocked,
                 modifier = Modifier.size(GLYPH_SLOT),
             ) {
                 MiniPlayerNextGlyph(
-                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = lockedAlpha),
+                    motion = nextMotion,
+                    tint = MaterialTheme.colorScheme.onBackground
+                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
+    val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+    val modifier = Modifier.fillMaxSize()
+    if (autoMixArtwork != null) {
+        autoMixArtwork(model, modifier)
+    } else {
+        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
     }
 }
 
@@ -599,30 +595,10 @@ fun MiniPlayer(
  * tall — and squashed by the same 0.85, so the two players' next buttons
  * read as one glyph at two sizes. Shared with the glass bar's docked player.
  */
-/**
- * Previous, drawn with the player's own rewind glyph — the mirror of
- * [MiniPlayerNextGlyph], same size and squash, so the mini player's pair
- * reads as one family instead of mixing the Material bar-and-triangle with
- * the player's double triangle.
- */
 @Composable
-internal fun MiniPlayerPreviousGlyph(tint: Color) {
-    Icon(
-        // The next glyph mirrored: exactly the player's own rewind look without
-        // a second resource to keep in step.
-        painter = painterResource(SharedRes.drawable.ic_player_next),
-        contentDescription = stringResource(R.string.widget_previous),
-        tint = tint,
-        modifier = Modifier
-            .size(NEXT_GLYPH_SIZE)
-            .graphicsLayer { scaleY = 0.85f; scaleX = -1f },
-    )
-}
-
-@Composable
-internal fun MiniPlayerNextGlyph(tint: Color) {
-    Icon(
-        painter = painterResource(SharedRes.drawable.ic_player_next),
+internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
+    PlayerSkipGlyph(
+        motion = motion,
         contentDescription = stringResource(R.string.widget_next),
         tint = tint,
         modifier = Modifier
@@ -632,3 +608,8 @@ internal fun MiniPlayerNextGlyph(tint: Color) {
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+/** The ringed play button's box, and the stroke that draws its track. */
+private val PLAY_SLOT = 44.dp
+private val CENTER_GLYPH_SIZE = 26.dp
+private val RING_STROKE = 2.5.dp
