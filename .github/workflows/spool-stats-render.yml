@@ -40,7 +40,8 @@ jobs:
           --tests 'com.music.bitchord.StatsPageRenderTest' \
           --tests 'com.music.bitchord.StatsRangeTest' \
           --tests 'com.music.bitchord.AppIconPageRenderTest' \
-          -Proborazzi.test.record=true --max-workers=2 \
+          --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
+          -Proborazzi.test.record=true --max-workers=1 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/render.log
     - name: Upload the frames
