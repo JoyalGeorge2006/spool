@@ -428,7 +428,7 @@ fun SongRow(
 
 /**
  * Wraps content with a swipe gesture revealing [QueueSwipeBackground] that
- * triggers [onSwipeToQueue] when swiped past 45% of width and snaps back.
+ * triggers [onSwipeToQueue] when swiped past 35% of width and snaps back.
  * If [onSwipeToQueue] is null, renders [content] directly.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -436,7 +436,10 @@ fun SongRow(
 fun SwipeToQueueBox(
     onSwipeToQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: /** How far a row has to be dragged before it commits: 35 percent of its width. */
+private const val SWIPE_COMMIT_FRACTION = 0.35f
+
+@Composable () -> Unit,
 ) {
     if (onSwipeToQueue == null) {
         content()
@@ -453,25 +456,28 @@ fun SwipeToQueueBox(
         confirmValueChange = { value ->
             if (value != SwipeToDismissBoxValue.Settled && currentOnSwipeToQueue != null) {
                 val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
-                // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
-                if (abs(offset) >= boxWidth * 0.45f) {
+                // Only queue if the physical drag reached the commit distance, ignoring short accidental flings.
+                if (abs(offset) >= boxWidth * SWIPE_COMMIT_FRACTION) {
                     haptics.play(Haptic.Select)
                     currentOnSwipeToQueue?.invoke()
                 }
             }
             false // never actually dismiss; snap back
         },
-        positionalThreshold = { distance -> distance * 0.5f },
+        // 35 percent rather than half: half a row is a long way to push a
+        // thumb before the gesture takes, and the Undo behind it means the
+        // commit can afford to be earlier.
+        positionalThreshold = { distance -> distance * SWIPE_COMMIT_FRACTION },
     )
     swipeStateHolder.value = swipeState
 
     // The row reveals "Queue" from the first pixel of the drag, but it only
-    // *commits* past 45% of the width — so without this the label is a promise
+    // *commits* past 35% of the width — so without this the label is a promise
     // the finger can't check. One light tick at the crossing is the whole point:
     // let go now and it queues.
     LaunchedEffect(swipeState, boxWidth) {
         if (boxWidth <= 0f) return@LaunchedEffect
-        val armAt = boxWidth * 0.45f
+        val armAt = boxWidth * SWIPE_COMMIT_FRACTION
         var armed = false
         snapshotFlow { try { swipeState.requireOffset() } catch (e: Exception) { 0f } }
             .collect { offset ->

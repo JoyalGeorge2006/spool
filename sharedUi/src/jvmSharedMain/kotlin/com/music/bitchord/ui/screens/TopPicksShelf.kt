@@ -112,6 +112,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
@@ -1276,7 +1277,44 @@ private fun dialPhase(): State<Float> {
     return phase
 }
 
+/**
+ * What a dial cover's repaint costs, reported every so often.
+ *
+ * A frame is three gradient blits, one texture and three point batches, and
+ * what that comes to in milliseconds is a question only a phone can answer.
+ * This times the draw pass itself — recording the commands and setting up the
+ * texture, not the GPU's own work after it — and writes a mean and a worst
+ * case to the app's own log every 120 frames: once every eight seconds per
+ * tile at fifteen a second, which is a line in Copy log rather than a stream
+ * in logcat.
+ */
+private object DialFrameStats {
+    private const val REPORT_EVERY = 120
+    private var count = 0
+    private var totalNanos = 0L
+    private var worstNanos = 0L
+
+    @Synchronized
+    fun record(nanos: Long) {
+        count++
+        totalNanos += nanos
+        if (nanos > worstNanos) worstNanos = nanos
+        if (count < REPORT_EVERY) return
+        val meanMs = totalNanos.toDouble() / count / 1_000_000.0
+        val worstMs = worstNanos.toDouble() / 1_000_000.0
+        TrackLog.d(
+            "BitChord",
+            "dial cover draw: mean " + ((meanMs * 100).toInt() / 100.0) +
+                " ms, worst " + ((worstMs * 100).toInt() / 100.0) + " ms over " + count + " frames",
+        )
+        count = 0
+        totalNanos = 0L
+        worstNanos = 0L
+    }
+}
+
 private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) {
+    val startedAt = System.nanoTime()
     val w = size.width
     val h = size.height
     drawRect(DialBase)
@@ -1310,6 +1348,7 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
     drawPoints(art.specks, PointMode.Points, Color.White, strokeWidth = 1.6f, alpha = 0.10f)
     drawPoints(art.grain, PointMode.Points, Color.White, strokeWidth = 1f, alpha = 0.045f)
     drawPoints(art.dots, PointMode.Points, Color.White, strokeWidth = 1.1f, alpha = 0.035f)
+    DialFrameStats.record(System.nanoTime() - startedAt)
 }
 
 /**
