@@ -121,7 +121,9 @@ object BestParts {
             try {
                 song.localUri
                     ?.let { EmbeddedLyrics.forUri(context, it) }
-                    ?.takeIf(EmbeddedLyrics::isSynced)
+                    // Timed lines only: a plain text lyric says nothing about
+                    // where the chorus starts.
+                    ?.takeIf { lines -> lines.any { it.timeMs > 0L } }
                     ?: if (durationMs > 0) {
                         LyricsRepository.lyrics(
                             videoId = song.videoId,
@@ -131,7 +133,7 @@ object BestParts {
                             album = song.albumName,
                             sources = AppSettings.lyricsSources.value,
                             order = AppSettings.lyricsSourceOrder.value,
-                        )?.lines?.takeIf(EmbeddedLyrics::isSynced)
+                        )?.lines?.takeIf { lines -> lines.any { it.timeMs > 0L } }
                     } else {
                         null
                     }
