@@ -246,6 +246,7 @@ class V6ScreenshotTest {
                     tabs = listOf(
                         com.music.bitchord.ui.components.BottomTab("Listen", com.music.bitchord.ui.icons.BitChordIcons.HomeOutline),
                         com.music.bitchord.ui.components.BottomTab("Explore", com.music.bitchord.ui.icons.BitChordIcons.Explore),
+                        com.music.bitchord.ui.components.BottomTab("Radio", com.music.bitchord.ui.icons.BitChordIcons.TabRadio),
                         com.music.bitchord.ui.components.BottomTab("Library", com.music.bitchord.ui.icons.BitChordIcons.Library),
                         com.music.bitchord.ui.components.BottomTab("Search", com.music.bitchord.ui.icons.BitChordIcons.Search),
                     ),
@@ -303,6 +304,7 @@ class V6ScreenshotTest {
                     tabs = listOf(
                         com.music.bitchord.ui.components.BottomTab("Listen", com.music.bitchord.ui.icons.BitChordIcons.HomeOutline),
                         com.music.bitchord.ui.components.BottomTab("Explore", com.music.bitchord.ui.icons.BitChordIcons.Explore),
+                        com.music.bitchord.ui.components.BottomTab("Radio", com.music.bitchord.ui.icons.BitChordIcons.TabRadio),
                         com.music.bitchord.ui.components.BottomTab("Library", com.music.bitchord.ui.icons.BitChordIcons.Library),
                         com.music.bitchord.ui.components.BottomTab("Search", com.music.bitchord.ui.icons.BitChordIcons.Search),
                     ),
@@ -370,6 +372,7 @@ class V6ScreenshotTest {
                     tabs = listOf(
                         com.music.bitchord.ui.components.BottomTab("Listen", com.music.bitchord.ui.icons.BitChordIcons.HomeOutline),
                         com.music.bitchord.ui.components.BottomTab("Explore", com.music.bitchord.ui.icons.BitChordIcons.Explore),
+                        com.music.bitchord.ui.components.BottomTab("Radio", com.music.bitchord.ui.icons.BitChordIcons.TabRadio),
                         com.music.bitchord.ui.components.BottomTab("Library", com.music.bitchord.ui.icons.BitChordIcons.Library),
                         com.music.bitchord.ui.components.BottomTab("Search", com.music.bitchord.ui.icons.BitChordIcons.Search),
                     ),
@@ -475,6 +478,7 @@ class V6ScreenshotTest {
                     tabs = listOf(
                         com.music.bitchord.ui.components.BottomTab("Listen", com.music.bitchord.ui.icons.BitChordIcons.HomeOutline),
                         com.music.bitchord.ui.components.BottomTab("Explore", com.music.bitchord.ui.icons.BitChordIcons.Explore),
+                        com.music.bitchord.ui.components.BottomTab("Radio", com.music.bitchord.ui.icons.BitChordIcons.TabRadio),
                         com.music.bitchord.ui.components.BottomTab("Library", com.music.bitchord.ui.icons.BitChordIcons.Library),
                         com.music.bitchord.ui.components.BottomTab("Search", com.music.bitchord.ui.icons.BitChordIcons.Search),
                     ),

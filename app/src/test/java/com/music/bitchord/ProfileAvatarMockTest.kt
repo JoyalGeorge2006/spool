@@ -124,6 +124,7 @@ class ProfileAvatarMockTest {
             SettingsGroup(header = "joyal.george@gmail.com", eyebrow = true, topSpacing = 0.dp) {
                 SettingsRow(
                     iconTile = false,
+                    showIconInDetail = true,
                     iconContent = { RowAvatar("Joyal George", hasPicture = true) },
                     title = "Joyal George",
                     subtitle = "@joyalgeorge",
@@ -136,6 +137,7 @@ class ProfileAvatarMockTest {
                 RowDivider()
                 SettingsRow(
                     iconTile = false,
+                    showIconInDetail = true,
                     iconContent = { RowAvatar("Spool Music", hasPicture = false) },
                     title = "Spool Music",
                     subtitle = "@spoolmusic",
@@ -144,6 +146,7 @@ class ProfileAvatarMockTest {
             SettingsGroup(header = "joyal@spool.app", eyebrow = true) {
                 SettingsRow(
                     iconTile = false,
+                    showIconInDetail = true,
                     iconContent = { RowAvatar("Joyal Studio", hasPicture = true) },
                     title = "Joyal Studio",
                     subtitle = str(R.string.brand_account),
@@ -169,6 +172,7 @@ class ProfileAvatarMockTest {
             SettingsGroup(header = "joyal.george@gmail.com", eyebrow = true, topSpacing = 0.dp) {
                 SettingsRow(
                     iconTile = false,
+                    showIconInDetail = true,
                     iconContent = { RowAvatar("Joyal George", hasPicture = true) },
                     title = "Joyal George",
                     subtitle = str(R.string.current_account),
@@ -179,6 +183,7 @@ class ProfileAvatarMockTest {
             SettingsGroup(header = "joyal@spool.app", eyebrow = true) {
                 SettingsRow(
                     iconTile = false,
+                    showIconInDetail = true,
                     iconContent = { RowAvatar("Spool Music", hasPicture = false) },
                     title = "Spool Music",
                     subtitle = str(R.string.acct_saved_account),
