@@ -70,7 +70,7 @@ extra["bitchordVersionName"] = "2.1.17"
  * the phone compares the watch's installed APK with the one it carries, so a
  * beta watch app shows "Update available" as soon as the phone has the release.
  */
-extra["bitchordBetaSuffix"] = "beta7.3"
+extra["bitchordBetaSuffix"] = "beta7.5"
 
 plugins {
     id("com.android.application") version "8.10.1" apply false
