@@ -516,7 +516,7 @@ object AppSettings {
     /** Once a song has been suggested or played this session, AutoPlay won't offer it again. */
     val dontRepeatSuggestions = MutableStateFlow(false)
 
-    /** Music videos play as their audio version — see [com.music.bitchord.playback.MusicOnlyPlayback]. */
+    /** Music videos play as their audio version. */
     val preferMusicOnly = MutableStateFlow(false)
 
     /** Home's Recents shelf. */

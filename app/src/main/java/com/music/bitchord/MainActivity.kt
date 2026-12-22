@@ -4366,6 +4366,7 @@ private fun BitChordApp(
                             isPlaying = player.isPlaying,
                             isLoading = playPauseBusy,
                             hazeState = hazeState,
+                            pageSourceKey = com.music.bitchord.ui.components.PageFrostSourceKey,
                             position = player.position,
                             durationMs = player.durationMs,
                             onPlayPause = {
@@ -4373,6 +4374,7 @@ private fun BitChordApp(
                             },
                             onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
+                            previousEnabled = player.hasPrevious,
                             onExpand = if (reducePlayerMotion) {
                                 { showNowPlaying = true }
                             } else {
