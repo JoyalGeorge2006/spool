@@ -239,4 +239,6 @@
     <string name="listening_minutes_short">%1$s मिनट</string>
     <string name="listening_minutes_labelled">%1$s मिनट सुने</string>
     <string name="less">कम</string>
+    <string name="mixes_yours">आपके मिक्स</string>
+    <string name="mixes_none">अभी कोई मिक्स नहीं है। सुनते रहें, YouTube Music आपके लिए मिक्स बनाएगा।</string>
 </resources>

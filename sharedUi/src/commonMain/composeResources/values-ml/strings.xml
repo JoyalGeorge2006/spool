@@ -336,4 +336,6 @@
     <string name="listening_minutes_short">%1$s മിനിറ്റ്</string>
     <string name="listening_minutes_labelled">%1$s മിനിറ്റ് കേട്ടു</string>
     <string name="less">കുറവ്</string>
+    <string name="mixes_yours">നിങ്ങളുടെ മിക്സുകൾ</string>
+    <string name="mixes_none">ഇതുവരെ മിക്സുകൾ ഇല്ല. കേൾക്കുന്നത് തുടരൂ, YouTube Music നിങ്ങൾക്കായി ചിലത് ഉണ്ടാക്കും.</string>
 </resources>

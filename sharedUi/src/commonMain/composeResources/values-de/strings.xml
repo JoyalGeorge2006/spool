@@ -239,4 +239,6 @@
     <string name="listening_minutes_short">%1$s Min.</string>
     <string name="listening_minutes_labelled">%1$s Min. gehört</string>
     <string name="less">Weniger</string>
+    <string name="mixes_yours">Deine Mixe</string>
+    <string name="mixes_none">Noch keine Mixe. Hör weiter Musik, dann erstellt YouTube Music welche für dich.</string>
 </resources>

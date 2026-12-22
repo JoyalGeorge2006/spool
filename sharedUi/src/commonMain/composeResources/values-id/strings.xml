@@ -239,4 +239,6 @@
     <string name="listening_minutes_short">%1$s mnt</string>
     <string name="listening_minutes_labelled">%1$s menit didengar</string>
     <string name="less">Sedikit</string>
+    <string name="mixes_yours">Mix Anda</string>
+    <string name="mixes_none">Belum ada mix. Terus dengarkan dan YouTube Music akan membuatkannya untuk Anda.</string>
 </resources>

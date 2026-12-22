@@ -18,6 +18,7 @@ import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.Taste
 import com.music.bitchord.data.AppleArtistPhotos
+import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -1717,7 +1718,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * as one flag: a pull on Library while Home is still refreshing in the
      * background shouldn't leave the wrong tab showing a loader.
      */
-    enum class Feed { HOME, EXPLORE, LIBRARY }
+    enum class Feed { HOME, EXPLORE, MIXES, LIBRARY }
 
     private val refreshRequests = mutableMapOf<Feed, Long>()
     private var nextRefreshRequestId = 0L
@@ -1753,6 +1754,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when (feed) {
                     Feed.HOME -> refreshHome(identity, generation, homeVersion!!)
                     Feed.EXPLORE -> fetchExplore(generation)
+                    Feed.MIXES -> fetchMixes(generation)
                     Feed.LIBRARY -> fetchLibrary(identity, generation)
                 }
             } finally {
@@ -1763,6 +1765,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+    }
+
+    /**
+     * The Radio tab: the "Mixed for you" page, sorted into its kinds.
+     *
+     * Its own state, not Explore's: the two pages read different endpoints and
+     * a failure on one must not blank the other.
+     */
+    private val _mixes = MutableStateFlow<UiState<List<KeyedMix>>>(UiState.Loading)
+    val mixes: StateFlow<UiState<List<KeyedMix>>> = _mixes.asStateFlow()
+
+    private var mixesRequested = false
+    private var mixesRequestId = 0L
+    private var mixesRequestedFor: String? = null
+
+    fun loadMixes() {
+        mixesRequested = true
+        mixesRequestedFor = listenerKey()
+        _mixes.value = UiState.Loading
+        val generation = Innertube.listenerGeneration
+        viewModelScope.launch(Innertube.listenerContext(generation)) {
+            if (generation == Innertube.listenerGeneration) fetchMixes(generation)
+        }
+    }
+
+    /**
+     * Call when the Radio tab becomes visible, and again whenever the account
+     * may have changed; loads only the first time, or for a different listener.
+     */
+    fun onMixesShown() {
+        if (!_signedIn.value) return
+        if (!mixesRequested || mixesRequestedFor != listenerKey()) loadMixes()
+    }
+
+    private suspend fun fetchMixes(generation: Long) {
+        val requestId = ++mixesRequestId
+        val state = YtMusicRepository.mixedForYouKeyed().fold(
+            onSuccess = { UiState.Success(it) },
+            onFailure = { UiState.Error(it.friendly()) },
+        )
+        if (generation != Innertube.listenerGeneration || requestId != mixesRequestId) return
+        _mixes.value = state
     }
 
     fun loadExplore() {

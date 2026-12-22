@@ -226,4 +226,6 @@
     <string name="listening_minutes_short">%1$s 分鐘</string>
     <string name="listening_minutes_labelled">已聽 %1$s 分鐘</string>
     <string name="less">少</string>
+    <string name="mixes_yours">你的混音</string>
+    <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
 </resources>

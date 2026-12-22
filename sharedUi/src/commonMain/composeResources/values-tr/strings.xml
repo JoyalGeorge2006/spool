@@ -240,4 +240,6 @@
     <string name="listening_minutes_short">%1$s dk</string>
     <string name="listening_minutes_labelled">%1$s dk dinlendi</string>
     <string name="less">Az</string>
+    <string name="mixes_yours">Mikslerin</string>
+    <string name="mixes_none">Henüz miks yok. Dinlemeye devam et, YouTube Music senin için miksler oluşturacak.</string>
 </resources>

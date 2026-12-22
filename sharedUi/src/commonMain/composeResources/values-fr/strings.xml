@@ -240,4 +240,6 @@
     <string name="listening_minutes_short">%1$s min</string>
     <string name="listening_minutes_labelled">%1$s min écoutées</string>
     <string name="less">Moins</string>
+    <string name="mixes_yours">Vos mix</string>
+    <string name="mixes_none">Pas encore de mix. Continuez à écouter et YouTube Music en créera pour vous.</string>
 </resources>

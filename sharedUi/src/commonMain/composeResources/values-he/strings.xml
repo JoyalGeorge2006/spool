@@ -239,4 +239,6 @@
     <string name="listening_minutes_short">%1$s דק'</string>
     <string name="listening_minutes_labelled">%1$s דקות האזנה</string>
     <string name="less">פחות</string>
+    <string name="mixes_yours">המיקסים שלך</string>
+    <string name="mixes_none">עדיין אין מיקסים. המשיכו להאזין ו-YouTube Music ייצור עבורכם מיקסים.</string>
 </resources>

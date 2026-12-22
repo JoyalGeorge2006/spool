@@ -567,8 +567,14 @@ object Innertube {
 
     // ---- Public API ---------------------------------------------------------
 
-    suspend fun browse(browseId: String, params: String? = null, region: String? = null): JsonObject =
-        postMusic("browse", region = region ?: currentRegion) {
+    suspend fun browse(
+        browseId: String,
+        params: String? = null,
+        region: String? = null,
+        /** The `hl` to ask in; the app's own language when null. */
+        language: String? = null,
+    ): JsonObject =
+        postMusic("browse", region = region ?: currentRegion, language = language) {
             put("browseId", browseId)
             params?.let { put("params", it) }
         }
@@ -1208,6 +1214,8 @@ object Innertube {
         query: Map<String, String> = emptyMap(),
         /** The context's `gl`; null sends none. */
         region: String? = currentRegion,
+        /** The `hl` to ask in; the app's own language when null. */
+        language: String? = null,
         /**
          * Credentials for this one request only. When set, nothing global is
          * read or written: not the active cookie, scope, channel or visitor id.
@@ -1219,6 +1227,7 @@ object Innertube {
         // likes, playlists, account menus and all their continuations pass
         // through it. Waiting here makes restoration process-wide rather than
         // a special case implemented by whichever screen happened to open.
+        val hl = language ?: currentLanguage
         val generation = if (staged == null) {
             currentCoroutineContext()[ListenerContext]?.generation ?: listenerGeneration
         } else null
@@ -1245,7 +1254,7 @@ object Innertube {
             (if (staged != null) stagedTransportForTests ?: client else client).post("$MUSIC_BASE/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
-                parameter("hl", currentLanguage)
+                parameter("hl", hl)
                 header("Accept-Language", acceptLanguageHeader)
                 query.forEach { (key, value) -> parameter(key, value) }
                 header("X-Origin", MUSIC_ORIGIN)
@@ -1273,7 +1282,7 @@ object Innertube {
                             putJsonObject("client") {
                                 put("clientName", "WEB_REMIX")
                                 put("clientVersion", clientVersion)
-                                put("hl", currentLanguage)
+                                put("hl", hl)
                                 region?.let { put("gl", it) }
                                 reqVisitor?.let { put("visitorData", it) }
                             }

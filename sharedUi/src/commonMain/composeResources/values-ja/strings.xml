@@ -239,4 +239,6 @@
     <string name="listening_minutes_short">%1$s 分</string>
     <string name="listening_minutes_labelled">%1$s 分再生</string>
     <string name="less">少</string>
+    <string name="mixes_yours">あなたのミックス</string>
+    <string name="mixes_none">まだミックスはありません。聴き続けると、YouTube Music があなた向けのミックスを作成します。</string>
 </resources>

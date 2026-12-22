@@ -235,4 +235,6 @@
     <string name="listening_minutes_short">%1$s นาที</string>
     <string name="listening_minutes_labelled">ฟัง %1$s นาที</string>
     <string name="less">น้อย</string>
+    <string name="mixes_yours">มิกซ์ของคุณ</string>
+    <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
 </resources>

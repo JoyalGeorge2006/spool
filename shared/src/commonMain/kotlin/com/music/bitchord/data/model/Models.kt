@@ -412,6 +412,16 @@ data class ShelfItem(
     val isVideo: Boolean = false,
 )
 
+/**
+ * A card of the "Mixed for you" page beside its English title.
+ *
+ * The page names a mix only in its title ("Discover Mix", "Chill Mix 2"), and
+ * YouTube translates those titles, so the page is read a second time in
+ * English and the two are matched by playlist id. The English title is what
+ * the page sorts by; the card still shows its own.
+ */
+data class KeyedMix(val item: ShelfItem, val englishTitle: String)
+
 /** How a shelf's items are laid out — the web player's `ShelfLayout`, by the same rules. */
 enum class ShelfLayout {
     /** Square cards in one scrolling row. */
