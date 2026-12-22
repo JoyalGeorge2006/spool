@@ -204,6 +204,8 @@ fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
     ReplayPeriod.THIS_YEAR -> LocalDate.now().year.toString()
     ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
+    // Asked for as a Stats range rather than a period; it carries its own label.
+    null -> label
 }
 
 /**

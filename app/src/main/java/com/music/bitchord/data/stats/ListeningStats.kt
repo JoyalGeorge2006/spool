@@ -110,6 +110,17 @@ object ListeningStats {
         val summary: ReplaySummary,
     )
 
+    /** The last Stats summary handed out, and what it was computed from. */
+    private var statsCached: StatsCached? = null
+
+    private class StatsCached(
+        val range: StatsRange,
+        val version: Long,
+        val facts: Int,
+        val day: LocalDate,
+        val summary: ReplaySummary,
+    )
+
     fun init(context: Context) {
         directory = File(context.filesDir, DIRECTORY)
         // Opening a month means reading and parsing it, and the first thing to
@@ -234,6 +245,10 @@ object ListeningStats {
             }
 
             bucket.hours[at.hour] += playedMs
+            // The same sample filed under the day as well as the month, so a
+            // seven-day window can draw an hour chart of its own — see
+            // [StoredBucket.hourDays].
+            bucket.hourDays.computeIfAbsent(dayKey) { MutableList(24) { 0L } }[at.hour] += playedMs
             val day = at.dayOfMonth
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
@@ -403,8 +418,42 @@ object ListeningStats {
                     .forEach { month -> read(month.toString())?.let(merged::add) }
             }
         }
-        merged.toSummary(period, today).also {
+        merged.toSummary(period, today, period.label(today)).also {
             cached = Cached(period, version, facts, today, it)
+        }
+    }
+
+    /**
+     * The Stats page for [range], merged off disk.
+     *
+     * The same shape as [summary] because it is the same numbers: the page draws
+     * the same charts and cards over windows Replay does not offer. Cached apart
+     * from it, since the two pages are open at different times and asking one
+     * must not throw away the other's answer.
+     */
+    suspend fun stats(range: StatsRange): ReplaySummary = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        val today = LocalDate.now()
+        val facts = ArtistFacts.revision.value
+        statsCached?.takeIf {
+            it.range == range && it.version == version && it.facts == facts && it.day == today
+        }?.let { return@withContext it.summary }
+
+        val merged = MergedBucket()
+        val window = range.dayRange(today)
+        if (window != null) {
+            // A window shorter than a month may still span two of them.
+            months().filter { month ->
+                val start = month.atDay(1)
+                val end = month.atEndOfMonth()
+                !(end < window.first || start > window.second)
+            }.forEach { month -> read(month.toString())?.let { merged.add(it, window) } }
+        } else {
+            months().filter { range.covers(it, today) }
+                .forEach { month -> read(month.toString())?.let(merged::add) }
+        }
+        merged.toSummary(null, today, range.chip).also {
+            statsCached = StatsCached(range, version, facts, today, it)
         }
     }
 
@@ -606,6 +655,8 @@ object ListeningStats {
         val trackDays: MutableMap<String, DayStats> = mutableMapOf(),
         val artistDays: MutableMap<String, DayStats> = mutableMapOf(),
         val albumDays: MutableMap<String, DayStats> = mutableMapOf(),
+        /** Per-day hours, 24 entries each. Key: "YYYY-MM-DD". */
+        val hourDays: MutableMap<String, MutableList<Long>> = mutableMapOf(),
     ) {
         fun snapshot() = StoredBucket(
             month = key,
@@ -617,6 +668,7 @@ object ListeningStats {
             trackDays = trackDays.mapValues { it.value },
             artistDays = artistDays.mapValues { it.value },
             albumDays = albumDays.mapValues { it.value },
+            hourDays = hourDays.mapValues { it.value.toList() },
         )
 
         companion object {
@@ -635,6 +687,8 @@ object ListeningStats {
                 trackDays = stored.trackDays?.toMutableMap() ?: mutableMapOf(),
                 artistDays = stored.artistDays?.toMutableMap() ?: mutableMapOf(),
                 albumDays = stored.albumDays?.toMutableMap() ?: mutableMapOf(),
+                hourDays = stored.hourDays?.mapValuesTo(LinkedHashMap()) { it.value.toMutableList() }
+                    ?: mutableMapOf(),
             )
         }
     }
@@ -652,6 +706,8 @@ object ListeningStats {
         val artistDays = HashMap<String, DayStats>()
         /** Per-day sub-buckets for albums. Key: "YYYY-MM-DD". */
         val albumDays = HashMap<String, DayStats>()
+        /** Per-day hours, 24 entries each. Key: "YYYY-MM-DD". */
+        val hourDays = HashMap<String, MutableList<Long>>()
         var earliest: String? = null
 
         fun add(bucket: StoredBucket) {
@@ -676,6 +732,10 @@ object ListeningStats {
 
         /** Add all day-level sub-buckets for weekly queries. */
         fun addDaySubs(bucket: StoredBucket) {
+            bucket.hourDays?.forEach { (dateStr, hourMs) ->
+                val into = hourDays.getOrPut(dateStr) { MutableList(24) { 0L } }
+                hourMs.forEachIndexed { hour, ms -> if (hour in 0..23) into[hour] += ms }
+            }
             bucket.trackDays?.forEach { (dateStr, stats) ->
                 trackDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
             }
@@ -711,11 +771,26 @@ object ListeningStats {
                     days[candidate] = (days[candidate] ?: 0L) + ms
                 }
             }
+            // Hours of the days inside the window, from the per-day copy: the
+            // month's own [hours] total cannot be cut down to a week.
+            bucket.hourDays?.forEach { (dateStr, hourMs) ->
+                val date = runCatching { LocalDate.parse(dateStr) }.getOrNull()
+                    ?: return@forEach
+                if (date >= range.first && date <= range.second) {
+                    hourMs.forEachIndexed { hour, ms -> if (hour in 0..23) hours[hour] += ms }
+                }
+            }
         }
 
-        fun toSummary(period: ReplayPeriod, today: LocalDate): ReplaySummary {
+        /**
+         * @param period the Replay period this is for, or null when it was asked
+         *   for as a [StatsRange] — the Stats page reads [label] and the numbers,
+         *   never the period, and naming one it did not ask for would be a lie
+         *   waiting to be read.
+         */
+        fun toSummary(period: ReplayPeriod?, today: LocalDate, label: String): ReplaySummary {
             // For weekly mode, compute per-entity totals from day-level sub-buckets.
-            val weekRange = if (period.needsDayFilter()) period.range(today) else null
+            val weekRange = period?.takeIf { it.needsDayFilter() }?.range(today)
 
             val rankedSongs = if (weekRange != null) {
                 tracks.values
@@ -854,9 +929,16 @@ object ListeningStats {
                 }
 
             val busiest = days.entries.maxByOrNull { it.value }
+            // Listening per weekday, Sunday first: the order the chart draws its
+            // letters in (S M T W T F S), and the order a week is read in.
+            val weekdayMs = LongArray(7)
+            days.forEach { (iso, ms) ->
+                val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return@forEach
+                weekdayMs[date.dayOfWeek.value % 7] += ms
+            }
             return ReplaySummary(
                 period = period,
-                label = period.label(today),
+                label = label,
                 totalMs = rankedSongs.sumOf { it.ms },
                 totalPlays = rankedSongs.sumOf { it.plays },
                 songs = rankedSongs,
@@ -870,6 +952,7 @@ object ListeningStats {
                 distinctArtists = rankedArtists.size,
                 distinctAlbums = rankedAlbums.size,
                 since = earliest,
+                weekdayMs = weekdayMs.toList(),
             )
         }
     }
@@ -1106,6 +1189,15 @@ data class StoredBucket(
     val artistDays: Map<String, DayStats>? = null,
     /** Per-day sub-buckets for albums. Key: "YYYY-MM-DD". */
     val albumDays: Map<String, DayStats>? = null,
+    /**
+     * Milliseconds played per hour of the day, per day. Key: "YYYY-MM-DD".
+     *
+     * [hours] answers "what hours do I listen at" for a whole month and for
+     * nothing narrower, and a seven-day window needs the hours of those seven
+     * days. Null in months written before this existed, which is why a week's
+     * hour chart can be shorter than its month's rather than wrong.
+     */
+    val hourDays: Map<String, List<Long>>? = null,
 )
 
 /** A row on one of the four charts. */
@@ -1175,7 +1267,8 @@ enum class ReplayPeriod(val chip: String) {
  * would put a sort on the swipe.
  */
 data class ReplaySummary(
-    val period: ReplayPeriod,
+    /** Null when the summary was asked for as a [StatsRange] rather than a period. */
+    val period: ReplayPeriod?,
     val label: String,
     val totalMs: Long,
     val totalPlays: Int,
@@ -1192,6 +1285,11 @@ data class ReplaySummary(
     val distinctAlbums: Int,
     /** The earliest month with anything in it, `YYYY-MM`. */
     val since: String?,
+    /**
+     * Milliseconds listened on each weekday, Sunday first, for the last window
+     * asked for. Empty on summaries built before this was carried.
+     */
+    val weekdayMs: List<Long> = emptyList(),
 ) {
     val minutes: Long get() = totalMs / 60_000
     val hours: Long get() = totalMs / 3_600_000

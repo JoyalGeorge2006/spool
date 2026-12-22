@@ -1481,4 +1481,28 @@
     <string name="radio">റേഡിയോ</string>
     <string name="show_best_part">ബെസ്റ്റ് പാർട്ട് ബട്ടൺ</string>
     <string name="show_best_part_subtitle">ആളുകൾ ഏറ്റവും കൂടുതൽ വീണ്ടും കേൾക്കുന്ന ഭാഗത്തേക്ക് പോകുന്ന ബട്ടൺ ആർട്ട്വർക്കിൽ</string>
+
+    <!-- Listening stats page. -->
+    <string name="stats">സ്റ്റാറ്റ്സ്</string>
+    <string name="stats_range_week">1 ആഴ്ച</string>
+    <string name="stats_range_month">1 മാസം</string>
+    <string name="stats_range_three_months">3 മാസം</string>
+    <string name="stats_range_six_months">6 മാസം</string>
+    <string name="stats_range_year">1 വർഷം</string>
+    <string name="stats_range_all">എല്ലാ കാലവും</string>
+    <string name="stats_time_listened">കേട്ട സമയം</string>
+    <string name="stats_plays">പ്ലേകൾ</string>
+    <string name="stats_favourite_artist">പ്രിയപ്പെട്ട കലാകാരൻ</string>
+    <string name="stats_favourite_song">പ്രിയപ്പെട്ട പാട്ട്</string>
+    <string name="stats_artist_breakdown">കലാകാരന്മാരുടെ വിഹിതം</string>
+    <string name="stats_listening_by_day">ദിവസം തിരിച്ച് കേൾവി</string>
+    <string name="stats_listening_by_hour">മണിക്കൂർ തിരിച്ച് കേൾവി</string>
+    <string name="stats_most_active">ഏറ്റവും സജീവം: %1$s</string>
+    <string name="stats_nothing_counted">ഇതുവരെ ഒന്നും കണക്കാക്കിയിട്ടില്ല</string>
+    <string name="stats_empty_body">ഈ ഫോണിൽ, സ്പൂളിൽ കേൾക്കുന്നതാണ് കണക്കാക്കുന്നത്. ഒരു പാട്ട് കേട്ടാൽ ഈ പേജ് നിറയാൻ തുടങ്ങും.</string>
+    <string name="stats_open_home">ഹോം തുറക്കുക</string>
+    <string name="stats_footnote">ഈ ഫോണിൽ, സ്പൂളിൽ മാത്രം കണക്കാക്കുന്നത്. മറ്റ് ആപ്പുകളിലും മറ്റ് ഉപകരണങ്ങളിലും കേൾക്കുന്നത് ഇതിൽ വരില്ല.</string>
+    <string name="stats_footnote_single">ഈ ഫോണിൽ, സ്പൂളിൽ മാത്രം കണക്കാക്കുന്നത്. ഒരു പ്ലേ ഒരു പ്ലേ തന്നെ; കേൾക്കുമ്പോൾ പേജ് നിറയും.</string>
+    <string name="stats_no_days_yet">ഇതുവരെ ഒരു ദിവസവും ഉയർന്നിട്ടില്ല.</string>
+    <string name="stats_hours_not_kept_yet">ഈ പതിപ്പ് മുതലാണ് മണിക്കൂർ തിരിച്ചുള്ള കണക്ക് സൂക്ഷിക്കുന്നത്, അതിനാൽ കേൾക്കുമ്പോൾ ഇത് നിറയും.</string>
 </resources>

@@ -30,6 +30,9 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
+
+    /** The listening stats page, opened from Replay's own actions. */
+    data object Stats : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
@@ -67,7 +70,7 @@ internal fun AppRoute.keepsSettingsChrome(): Boolean = when (this) {
     AppRoute.AppUpdates, AppRoute.AboutDeveloper, AppRoute.CreditsLicenses,
     is AppRoute.LicenseNotice, AppRoute.Discord, AppRoute.Spotify -> true
     // Replay is also a Library page; its Settings-origin stack preserves Settings chrome.
-    AppRoute.Replay, AppRoute.History, AppRoute.Downloads,
+    AppRoute.Replay, AppRoute.Stats, AppRoute.History, AppRoute.Downloads,
     is AppRoute.LibraryShowAll, is AppRoute.ArtistShelf, AppRoute.Moods -> false
 }
 

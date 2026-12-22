@@ -1584,4 +1584,28 @@
     <string name="radio">Radio</string>
     <string name="show_best_part">Best Part button</string>
     <string name="show_best_part_subtitle">A button on the artwork that skips to the part of the song people replay most</string>
+
+    <!-- Listening stats page. -->
+    <string name="stats">Stats</string>
+    <string name="stats_range_week">1 week</string>
+    <string name="stats_range_month">1 month</string>
+    <string name="stats_range_three_months">3 months</string>
+    <string name="stats_range_six_months">6 months</string>
+    <string name="stats_range_year">1 year</string>
+    <string name="stats_range_all">All time</string>
+    <string name="stats_time_listened">Time listened</string>
+    <string name="stats_plays">Plays</string>
+    <string name="stats_favourite_artist">Favourite artist</string>
+    <string name="stats_favourite_song">Favourite song</string>
+    <string name="stats_artist_breakdown">Artist breakdown</string>
+    <string name="stats_listening_by_day">Listening by day</string>
+    <string name="stats_listening_by_hour">Listening by hour</string>
+    <string name="stats_most_active">Most active: %1$s</string>
+    <string name="stats_nothing_counted">Nothing counted yet</string>
+    <string name="stats_empty_body">Spool counts what plays here, on this phone. Play a song and this page starts filling in.</string>
+    <string name="stats_open_home">Open Home</string>
+    <string name="stats_footnote">Counted on this phone, inside Spool only. Plays in other apps and on other devices are not included.</string>
+    <string name="stats_footnote_single">Counted on this phone, inside Spool only. One play is one play, and the page fills in as you listen.</string>
+    <string name="stats_no_days_yet">No day stands out yet.</string>
+    <string name="stats_hours_not_kept_yet">Hours are counted from this version on, so this chart fills in as you listen.</string>
 </resources>

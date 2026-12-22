@@ -107,6 +107,8 @@ fun ReplayScreen(
     onOpenArtist: (String?, String) -> Unit,
     onOpenAlbum: (String?, String, String?, String?) -> Unit,
     onShare: () -> Unit,
+    /** Opens the listening stats page, which sits with this page's own actions. */
+    onOpenStats: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -167,7 +169,16 @@ fun ReplayScreen(
                         CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
                     }
                 }
-                summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
+                summary == null || summary.isEmpty -> item("empty") {
+                    Column {
+                        EmptyReplay(state.period, dark)
+                        // The stats page has an empty state of its own, so it is
+                        // reachable before anything has been played.
+                        ReplayActionRow(BitChordIcons.Clock, stringResource(R.string.stats), dark) {
+                            onOpenStats()
+                        }
+                    }
+                }
                 else -> {
                     item("cards") {
                         ReplayCardRow(
@@ -176,6 +187,11 @@ fun ReplayScreen(
                             memberSince = state.memberSince,
                             onCardClick = onOpenStory,
                         )
+                    }
+                    item("stats") {
+                        ReplayActionRow(BitChordIcons.Clock, stringResource(R.string.stats), dark) {
+                            onOpenStats()
+                        }
                     }
                     item("open") {
                         ReplayActionRow(BitChordIcons.Play, stringResource(R.string.play_your_replay), dark) {

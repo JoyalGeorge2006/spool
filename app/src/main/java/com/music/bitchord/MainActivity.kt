@@ -400,6 +400,8 @@ import com.music.bitchord.ui.replay.ReplayShareSheet
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
+import com.music.bitchord.ui.stats.StatsScreen
+import com.music.bitchord.ui.stats.rememberStatsState
 import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
@@ -1440,6 +1442,14 @@ private fun BitChordApp(
         derivedStateOf {
             replayListState.firstVisibleItemIndex > 0 ||
                 replayListState.firstVisibleItemScrollOffset > 24
+        }
+    }
+
+    val statsListState = remember { LazyListState() }
+    val statsScrolled by remember(statsListState) {
+        derivedStateOf {
+            statsListState.firstVisibleItemIndex > 0 ||
+                statsListState.firstVisibleItemScrollOffset > 24
         }
     }
 
@@ -2555,6 +2565,12 @@ private fun BitChordApp(
     val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
         (selectedTab == TAB_LIBRARY && detail == null && route == null)
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen)
+
+    // The stats page is opened from Replay and reads the same store, over its
+    // own windows. Read only while it is on screen — see [rememberStatsState].
+    val statsOpen = route == AppRoute.Stats
+    val (stats, setStatsRange) = rememberStatsState(statsOpen)
+    val statsLabel = stringResource(R.string.stats)
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
@@ -3108,6 +3124,36 @@ private fun BitChordApp(
                                 regionLabel = com.music.bitchord.ui.components.musicRegionSummary(musicRegion, maxLanguages = 2),
                                 onRegionClick = { showMusicRegion = true },
                             )
+                        } else if (pageRoute == AppRoute.Stats) {
+                            StatsScreen(
+                                state = stats,
+                                onRangeChange = setStatsRange,
+                                // Same reading as a track tapped on a Replay
+                                // chart: it is one the user already knows they
+                                // like, so it starts a station off itself.
+                                onPlaySong = { song ->
+                                    playRadio(song, QueueSource(statsLabel, PlaybackSourceType.REPLAY))
+                                },
+                                onShuffleTopSongs = {
+                                    val songs = stats.summary?.songs?.map { it.song }.orEmpty()
+                                    if (songs.isNotEmpty()) {
+                                        playFrom(
+                                            allSongs = songs.shuffled(),
+                                            allIndex = 0,
+                                            source = QueueSource(statsLabel, PlaybackSourceType.REPLAY),
+                                        )
+                                    }
+                                },
+                                onOpenArtist = { id, name ->
+                                    openByName(id, name, null, BrowseType.ARTIST)
+                                },
+                                onOpenHome = {
+                                    navigator.clear()
+                                    selectedTab = TAB_HOME
+                                },
+                                contentPadding = listPadding,
+                                listState = statsListState,
+                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -3132,6 +3178,7 @@ private fun BitChordApp(
                                     replaySharePage = null
                                     showReplayShare = true
                                 },
+                                onOpenStats = { navigator.push(AppRoute.Stats) },
                                 // The floating row is already measured in listPadding.
                                 // Replace the generic 12dp clearance plus Replay's 12dp
                                 // spacer with one 6dp gap below the real control row.
@@ -4051,6 +4098,7 @@ private fun BitChordApp(
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
+                        AppRoute.Stats -> stringResource(R.string.stats)
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
@@ -4074,6 +4122,7 @@ private fun BitChordApp(
                             // The page leads with its own large "Replay", so the bar
                             // stays out of the way until that has been scrolled off.
                             route == AppRoute.Replay -> replayScrolled
+                            route == AppRoute.Stats -> statsScrolled
                             route != null -> true
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
