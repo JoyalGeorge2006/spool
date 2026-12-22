@@ -2153,26 +2153,30 @@ private fun BitChordApp(
      * shelf of their work rather than a queue of it, so a tap on one still only
      * opens it.
      */
-    val playCollection: (ShelfItem, PlaybackSourceType) -> Unit = { item, sourceType ->
-        val browseId = item.browseId
-        if (browseId != null && viewModel.browseTypeOf(browseId) != BrowseType.ARTIST) {
-            viewModel.collectSongs(browseId, item.thumbnailUrl) { result ->
-                val songs = result.getOrNull()
-                if (!songs.isNullOrEmpty()) {
-                    playFrom(
-                        songs.map { song ->
-                            song.copy(
-                                playbackSource = item.title,
-                                playbackSourceType = sourceType,
-                                playbackSourceId = browseId,
-                            )
-                        },
-                        0,
-                        QueueSource(item.title, sourceType, browseId),
-                    )
+    val playCollectionById: (String, String, String?, PlaybackSourceType) -> Unit =
+        { browseId, title, artwork, sourceType ->
+            if (viewModel.browseTypeOf(browseId) != BrowseType.ARTIST) {
+                viewModel.collectSongs(browseId, artwork) { result ->
+                    val songs = result.getOrNull()
+                    if (!songs.isNullOrEmpty()) {
+                        playFrom(
+                            songs.map { song ->
+                                song.copy(
+                                    playbackSource = title,
+                                    playbackSourceType = sourceType,
+                                    playbackSourceId = browseId,
+                                )
+                            },
+                            0,
+                            QueueSource(title, sourceType, browseId),
+                        )
+                    }
                 }
             }
         }
+
+    val playCollection: (ShelfItem, PlaybackSourceType) -> Unit = { item, sourceType ->
+        item.browseId?.let { playCollectionById(it, item.title, item.thumbnailUrl, sourceType) }
     }
 
     /** A collection card tapped: it plays and it opens, both. See [playCollection]. */
@@ -3639,7 +3643,8 @@ private fun BitChordApp(
                                     state = moodGenreShelves,
                                     listState = moodGenreListState,
                                     onItemClick = { item ->
-                                        item.videoId?.let { videoId ->
+                                        val videoId = item.videoId
+                                        if (videoId != null) {
                                             playRadio(
                                                 Song(
                                                     videoId = videoId,
@@ -3654,7 +3659,7 @@ private fun BitChordApp(
                                                     category.browseId,
                                                 ),
                                             )
-                                        } ?: if (item.browseId != null) {
+                                        } else if (item.browseId != null) {
                                             openAndPlay(item, PlaybackSourceType.EXPLORE)
                                         }
                                     },
@@ -3764,7 +3769,12 @@ private fun BitChordApp(
                                     ))
                                     // A row that is a collection plays as well as
                                     // opening; an artist row only opens.
-                                    playCollection(item, PlaybackSourceType.SEARCH)
+                                    playCollectionById(
+                                        item.browseId,
+                                        item.title,
+                                        item.thumbnailUrl,
+                                        PlaybackSourceType.SEARCH,
+                                    )
                                     viewModel.openDetail(
                                         browseId = item.browseId,
                                         title = item.title,
