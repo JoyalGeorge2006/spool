@@ -5,6 +5,9 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.WindowRecomposerFactory
@@ -14,11 +17,22 @@ import com.music.bitchord.data.settings.AppSettings
 
 /** Application-wide Compose motion policy, including new sheets and dialogs. */
 internal object SpoolMotionPolicy {
-    @Volatile private var systemScale = 1f
+    // Snapshot state, not a volatile field: the drawn artwork reads this to
+    // decide whether it may move, and it has to hear about a change to the
+    // system setting the moment it lands, not on the next page load.
+    private var systemScale by mutableStateOf(1f)
     private var installed = false
 
     internal fun effectiveScale(reduceMotion: Boolean, system: Float): Float =
         if (reduceMotion) 0f else system.takeIf { it.isFinite() && it >= 0f } ?: 1f
+
+    /**
+     * Whether anything the app draws may move: the listener's own reduce-motion
+     * switch and the phone's animation scale, together. A phone set to no
+     * animations freezes the drawn covers where they are.
+     */
+    val motionAllowed: Boolean
+        get() = effectiveScale(AppSettings.reduceAnimation.value, systemScale) > 0f
 
     @OptIn(InternalComposeUiApi::class)
     fun install(context: Context) {

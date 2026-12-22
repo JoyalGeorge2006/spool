@@ -658,7 +658,10 @@ private fun BitChordApp(
     // The Top Picks and mood artwork loop forever; nobody sees it with the
     // app in the background or Now Playing pulled up over the page.
     val appForeground = com.music.bitchord.ui.rememberIsForeground()
-    val artworkMotion = appForeground && !showNowPlaying
+    // A phone set to no animations freezes the drawn artwork too: the covers
+    // hold the frame they are on instead of drifting behind a page the listener
+    // has asked to keep still.
+    val artworkMotion = appForeground && !showNowPlaying && com.music.bitchord.ui.SpoolMotionPolicy.motionAllowed
     // Top Picks turns over each hour; coming back to the app after a
     // turn-over is an open too.
     LaunchedEffect(appForeground) {

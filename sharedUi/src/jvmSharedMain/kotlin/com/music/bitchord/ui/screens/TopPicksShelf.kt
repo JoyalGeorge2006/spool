@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,6 +126,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /*
  * Home's "Top Picks for You": Apple Music's lead row of tall cards, each one
@@ -574,6 +576,11 @@ private fun TopPickCard(
                 eyebrowColor = PhotoEyebrow
                 branded = false
             }
+            TopPickKind.DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY -> {
+                DialCoverArt(pick.kind, Modifier.fillMaxSize())
+                eyebrowColor = PhotoEyebrow
+                branded = false
+            }
             else -> {
                 DialCollageArt(
                     pick.images,
@@ -976,6 +983,256 @@ internal fun DiscoveryStationArt(modifier: Modifier) {
 }
 
 private val DiscoveryInnerArrow = Color(0xFF3C1981).copy(alpha = 0.35f)
+
+// ---- The four dials' covers --------------------------------------------------
+
+/**
+ * One breath of a dial cover's motion. Eight seconds: the length of the loops
+ * the listener approved, long enough that the bloom drifts rather than sweeps.
+ */
+private const val DIAL_PERIOD_MS = 8_000
+
+/**
+ * Fifteen frames a second, and no more.
+ *
+ * The bloom is soft and slow enough that the eye cannot tell fifteen from
+ * sixty here, and a Top Picks card stays on screen for as long as Home is open:
+ * a quarter of the frames is a quarter of the redraws, on the page that can
+ * least afford them.
+ */
+private const val DIAL_FRAME_GAP_MS = 66L
+
+/** The tile's own base: near-black, so the bloom is the only thing with light in it. */
+private val DialBase = Color(0xFF0A0A0C)
+
+/** A gaussian at half steps out to three sigma, for a radial brush's stops. */
+private val DialFalloff = floatArrayOf(1f, 0.882f, 0.607f, 0.325f, 0.135f, 0.044f, 0.011f)
+
+/** Where the shards meet the card's edge, as a share of its width. */
+private val DialShardEdges = floatArrayOf(0f, 0.22f, 0.42f, 0.60f, 0.77f, 0.91f, 1.03f)
+
+/** One lobe of a bloom: where it rests, how wide it is, its hue and its strength. */
+private class DialLobe(val x: Float, val y: Float, val sigma: Float, val hue: Color, val strength: Float)
+
+/** A dial's bloom: two or three lobes of one hue family, and how far it dims leftward. */
+private class DialBloom(val lobes: List<DialLobe>, val asym: Float)
+
+/**
+ * The four dials' covers, as drawn.
+ *
+ * One construction for all four: a single soft bloom in a near-black tile,
+ * with only the hue family changed, so they read as a set on the shelf and
+ * still tell apart at a glance: amber for the mix that is the same all day,
+ * green for the songs it has never played, violet for what it keeps coming
+ * back to, and steel with a cold core for the one that is different every tap.
+ */
+private val DialBlooms: Map<TopPickKind, DialBloom> = mapOf(
+    TopPickKind.DAILY to DialBloom(
+        listOf(
+            DialLobe(0.64f, 0.36f, 0.34f, Color(0xFFFF963A), 0.34f),
+            DialLobe(0.44f, 0.50f, 0.26f, Color(0xFFFF5828), 0.22f),
+            DialLobe(0.76f, 0.26f, 0.20f, Color(0xFFFFC884), 0.16f),
+        ),
+        asym = 0.55f,
+    ),
+    TopPickKind.FRESH to DialBloom(
+        listOf(
+            DialLobe(0.64f, 0.36f, 0.34f, Color(0xFF70E28E), 0.30f),
+            DialLobe(0.44f, 0.50f, 0.26f, Color(0xFF28A874), 0.20f),
+            DialLobe(0.76f, 0.26f, 0.20f, Color(0xFFBEF6AA), 0.15f),
+        ),
+        asym = 0.55f,
+    ),
+    TopPickKind.REPLAY_DAILY to DialBloom(
+        listOf(
+            DialLobe(0.64f, 0.36f, 0.34f, Color(0xFF966EFF), 0.34f),
+            DialLobe(0.44f, 0.50f, 0.26f, Color(0xFFD25AE6), 0.20f),
+            DialLobe(0.76f, 0.26f, 0.20f, Color(0xFF6E5AF5), 0.16f),
+        ),
+        asym = 0.55f,
+    ),
+    TopPickKind.RANDOM_DAILY to DialBloom(
+        listOf(
+            DialLobe(0.64f, 0.36f, 0.34f, Color(0xFF98AAC6), 0.26f),
+            DialLobe(0.44f, 0.50f, 0.26f, Color(0xFF6888AC), 0.18f),
+            DialLobe(0.76f, 0.28f, 0.18f, Color(0xFF4080FF), 0.24f),
+        ),
+        asym = 0.60f,
+    ),
+)
+
+/** Everything a dial cover works out once per size: brushes, paths, and the two dot fields. */
+private class DialArt(
+    val lobes: List<Pair<Brush, Offset>>,
+    val leftDim: Brush,
+    val vignette: Brush,
+    val shards: List<Pair<Path, Brush>>,
+    val foot: Brush,
+    val grain: List<Offset>,
+    val dots: List<Offset>,
+)
+
+private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
+    val w = size.width
+    val h = size.height
+    val bloomCentre = Offset(bloom.lobes.first().x * w, bloom.lobes.first().y * h)
+    val lobes = bloom.lobes.map { lobe ->
+        val centre = Offset(lobe.x * w, lobe.y * h)
+        val stops = Array(DialFalloff.size) { i ->
+            (i / (DialFalloff.size - 1).toFloat()) to lobe.hue.copy(alpha = lobe.strength * DialFalloff[i])
+        }
+        // The brush is built at the lobe's resting width; a frame scales it.
+        Brush.radialGradient(*stops, center = centre, radius = (3f * lobe.sigma * w).coerceAtLeast(1f)) to centre
+    }
+    // The shard fan and the chevron, kept, but sitting inside the bloom rather
+    // than being the subject: each plane fades out with the light it crosses.
+    val shards = buildList {
+        for (edge in floatArrayOf(0f, 1f)) {
+            for (i in 0 until DialShardEdges.lastIndex) {
+                val path = Path().apply {
+                    moveTo(0.97f * w, 0.45f * h)
+                    lineTo(w * DialShardEdges[i], edge * h)
+                    lineTo(w * DialShardEdges[i + 1], edge * h)
+                    close()
+                }
+                val light = i % 2 == 0
+                val hue = if (light) Color.White else Color.Black
+                val peak = if (light) 0.032f else 0.048f
+                add(
+                    path to Brush.radialGradient(
+                        0f to hue.copy(alpha = peak),
+                        0.55f to hue.copy(alpha = peak * 0.45f),
+                        1f to hue.copy(alpha = 0f),
+                        center = bloomCentre,
+                        radius = 0.95f * w,
+                    ),
+                )
+            }
+        }
+    }
+    // Fine grain over the whole tile, and a dot grid barely there: both are one
+    // draw call, both are worked out once for this size.
+    val random = Random(11)
+    val grain = List(((w * h) / 16f).toInt().coerceIn(0, 40_000)) {
+        Offset(random.nextFloat() * w, random.nextFloat() * h)
+    }
+    val step = (w / 41.5f).coerceAtLeast(3f)
+    val dots = buildList {
+        var y = step / 2f
+        while (y < h) {
+            var x = step / 2f
+            while (x < w) {
+                add(Offset(x, y))
+                x += step
+            }
+            y += step
+        }
+    }
+    return DialArt(
+        lobes = lobes,
+        leftDim = Brush.horizontalGradient(
+            0f to Color.Black.copy(alpha = bloom.asym * 0.5f),
+            1f to Color.Transparent,
+            startX = 0f,
+            endX = w * 0.82f,
+        ),
+        vignette = Brush.radialGradient(
+            0f to Color.Transparent,
+            0.50f to Color.Transparent,
+            0.75f to Color.Black.copy(alpha = 0.35f),
+            1f to Color.Black.copy(alpha = 0.95f),
+            center = bloomCentre,
+            radius = w * 0.95f,
+        ),
+        shards = shards,
+        foot = Brush.verticalGradient(
+            0.62f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.62f),
+            startY = 0f,
+            endY = h,
+        ),
+        grain = grain,
+        dots = dots,
+    )
+}
+
+/**
+ * A 0→1 loop of [DIAL_PERIOD_MS] at fifteen frames a second, held wherever it
+ * is while [LocalArtworkMotion] is off or [LocalArtworkScrolling] says a scroll
+ * is on, and carried on from where it stopped afterwards.
+ */
+@Composable
+private fun dialPhase(): State<Float> {
+    val phase = remember { mutableFloatStateOf(0f) }
+    val running = LocalArtworkMotion.current
+    val scrolling = LocalArtworkScrolling.current
+    LaunchedEffect(running, scrolling) {
+        if (!running) return@LaunchedEffect
+        var last = Long.MIN_VALUE
+        while (true) {
+            if (scrolling()) {
+                snapshotFlow { scrolling() }.first { !it }
+                last = Long.MIN_VALUE
+            }
+            withFrameNanos { now ->
+                if (last != Long.MIN_VALUE) {
+                    phase.floatValue = (phase.floatValue + (now - last) / (DIAL_PERIOD_MS * 1_000_000f)) % 1f
+                }
+                last = now
+            }
+            delay(DIAL_FRAME_GAP_MS)
+        }
+    }
+    return phase
+}
+
+private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) {
+    val w = size.width
+    val h = size.height
+    drawRect(DialBase)
+    bloom.lobes.forEachIndexed { index, _ ->
+        val (brush, centre) = art.lobes[index]
+        // The drift is the preview's: about 5% of the width sideways, 3% of the
+        // height vertically, all on the loop's own period, so it wraps.
+        val dx = 0.045f * wave(phase, index * 0.34f) * w
+        val dy = 0.030f * wave(phase * 2f, index * 0.27f) * h
+        val breath = 1f + 0.10f * wave(phase, index * 0.14f)
+        val pulse = (1f + 0.06f * wave(phase * 2f, index * 0.21f)).coerceIn(0f, 1f)
+        translate(dx, dy) {
+            scale(breath, breath, pivot = centre) {
+                drawRect(brush, alpha = pulse)
+            }
+        }
+    }
+    drawRect(art.leftDim)
+    drawRect(art.vignette)
+    art.shards.forEach { (path, brush) -> drawPath(path, brush) }
+    drawRect(art.foot)
+    drawPoints(art.grain, PointMode.Points, Color.White, strokeWidth = 1f, alpha = 0.045f)
+    drawPoints(art.dots, PointMode.Points, Color.White, strokeWidth = 1.1f, alpha = 0.035f)
+}
+
+/**
+ * A dial's cover, drawn.
+ *
+ * A near-black tile with one soft bloom of two or three hues diffusing out of
+ * it, a faint shard fan inside the light, grain over the whole of it, and the
+ * foot darkened so the caption's type passes.
+ *
+ * Not a picture and not a video: the bloom is three radial brushes whose
+ * centres, widths and strengths are read from the loop's phase in the draw
+ * pass, so a frame of it repaints this canvas without recomposing the card,
+ * and the row scrolling away ends it with the card.
+ */
+@Composable
+internal fun DialCoverArt(kind: TopPickKind, modifier: Modifier = Modifier) {
+    val bloom = DialBlooms[kind] ?: return
+    val phase by dialPhase()
+    val art = remember(bloom) { SizeCache { size -> buildDialArt(bloom, size) } }
+    Canvas(modifier.then(RetainedArt).testTag("dial-cover-art")) {
+        drawDialArt(art.get(size), bloom, phase)
+    }
+}
 
 /** The approved song-cover treatment, clipped once at the card edge, never stretched. */
 @Composable
