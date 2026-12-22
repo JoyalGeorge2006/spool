@@ -10,6 +10,28 @@ set -x
 
 mkdir -p emulator-screens emulator-diagnostics
 
+# The dev process gets a 192 MB heap on the emulator's default profile, and the
+# mini-player shot drives a real player with real artwork through it: the last
+# run died on java.lang.OutOfMemoryError at a 201326592-byte footprint, before
+# it wrote a single frame. Zygote hands each process its limit from these
+# properties, so they have to be set before the test process starts, and the
+# framework has to be restarted for zygote to read them. This is the test host
+# only: no app code, no manifest, nothing in the APK changes.
+adb -s emulator-5554 root >/dev/null 2>&1 || true
+sleep 3
+adb -s emulator-5554 wait-for-device
+adb -s emulator-5554 shell 'setprop dalvik.vm.heapgrowthlimit 512m'
+adb -s emulator-5554 shell 'setprop dalvik.vm.heapsize 512m'
+adb -s emulator-5554 shell 'stop'
+sleep 3
+adb -s emulator-5554 shell 'start'
+adb -s emulator-5554 wait-for-device
+for _ in $(seq 1 90); do
+  [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+adb -s emulator-5554 shell 'getprop dalvik.vm.heapgrowthlimit; getprop dalvik.vm.heapsize; getprop sys.boot_completed'
+
 status=0
 ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest,com.music.bitchord.CaptionScrimMockDeviceTest \
