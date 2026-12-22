@@ -1634,7 +1634,7 @@
     <string name="app_icon_style_dark" translatable="false">Near black with a sheen</string>
     <string name="app_icon_style_light" translatable="false">White tile, ink mark</string>
     <string name="app_icon_style_mesh" translatable="false">Vivid multi colour</string>
-    <string name="app_icon_style_frost" translatable="false">The app's own frost material</string>
+    <string name="app_icon_style_frost" translatable="false">Frost material from the app itself</string>
     <string name="app_icon_style_synthwave" translatable="false">Palms and a neon sunset</string>
     <string name="app_icon_style_pixel_art" translatable="false">Pink and green dither, his own</string>
     <string name="app_icon_subtitle">The icon on your home screen</string>
