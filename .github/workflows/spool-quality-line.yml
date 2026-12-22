@@ -605,6 +605,7 @@ jobs:
           --tests 'com.music.bitchord.ProfileAvatarMockTest' \
           --tests 'com.music.bitchord.CaptionScrimScreenshotTest_light' \
           --tests 'com.music.bitchord.CaptionScrimScreenshotTest_dark' \
+          --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
           --tests 'com.music.bitchord.V6ScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
