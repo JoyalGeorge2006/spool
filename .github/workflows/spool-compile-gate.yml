@@ -1,0 +1,77 @@
+name: Spool compile gate (no tests, no APK)
+
+# The only job of this workflow is to answer one question fast: does this
+# commit compile? It builds no APK, runs no tests, signs nothing and publishes
+# nothing. It exists so a compile error costs a few minutes instead of the
+# whole quality line, which is a release build and should not be anybody's
+# compiler.
+#
+# The SDK setup mirrors spool-quality-line.yml exactly (platform 37.0,
+# build-tools 35, NDK 27, CMake, the compileSdk remap) because a gate that
+# prepares a different SDK than the release build can pass where the release
+# build fails.
+
+on:
+  push:
+    branches: [artwork-speed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One gate per branch: a newer commit makes an older gate's answer moot.
+  group: spool-compile-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+        cache: gradle
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Prepare exact compatible Android SDK
+      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+
+    - name: Write bounded JVM init script
+      run: |
+        cat > /tmp/platform.gradle <<'EOF'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        EOF
+
+    # :app's Kotlin compile pulls in every module it depends on, so one task
+    # covers the whole source tree the release build compiles.
+    - name: Compile the app module's Kotlin
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:compileDevDebugKotlin -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/compile.log
+
+    # Every Kotlin error in the run, on the summary page, so the fix does not
+    # need the raw log.
+    - name: List the errors
+      if: always()
+      run: |
+        echo '### Kotlin errors' >> "$GITHUB_STEP_SUMMARY"
+        echo '```' >> "$GITHUB_STEP_SUMMARY"
+        grep -E '^e: |^w: .*error' /tmp/compile.log | head -60 >> "$GITHUB_STEP_SUMMARY" || echo 'none' >> "$GITHUB_STEP_SUMMARY"
+        echo '```' >> "$GITHUB_STEP_SUMMARY"
