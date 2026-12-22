@@ -1647,20 +1647,35 @@ private fun BitChordApp(
             val c = controller ?: return@launch
             // Building the one-off queue is a list walk plus a conversion per
             // track, and it used to run on the frame that handled the tap. The
-            // queue the player already holds is read here; the build itself
-            // happens off the main thread, so the tap's own frame is free to
-            // answer while the queue is assembled.
+            // controller's own list is read here, on the main thread, and only
+            // the build happens off it: the service can replace the timeline
+            // while that build runs, and an index read at that moment is an
+            // out-of-bounds crash, not a stale queue.
             val held = player.queue
-            val oneOffQueue = withContext(Dispatchers.Default) {
-                val currentTimeline = held.takeIf { it.size == c.mediaItemCount }
-                    ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-                QueueCoordinator.buildOneOffQueue(
-                    currentTimeline = currentTimeline,
-                    currentIndex = c.currentMediaItemIndex,
-                    tappedSong = song,
-                    source = source,
-                )
+            val controllerCount = c.mediaItemCount
+            val controllerIndex = c.currentMediaItemIndex
+            val controllerItems = if (held.size == controllerCount) {
+                null
+            } else {
+                runCatching { (0 until controllerCount).map { c.getMediaItemAt(it).toSong() } }.getOrNull()
             }
+            val oneOffQueue = withContext(Dispatchers.Default) {
+                runCatching {
+                    QueueCoordinator.buildOneOffQueue(
+                        currentTimeline = controllerItems ?: held,
+                        currentIndex = controllerIndex,
+                        tappedSong = song,
+                        source = source,
+                    )
+                }.getOrElse { failure ->
+                    // A tap that cannot build its queue is a tap that does
+                    // nothing, logged, rather than an exception on a thread
+                    // with no handler under it.
+                    TrackLog.w("BitChord", "one-off queue build failed: ${failure.message}", failure)
+                    emptyList()
+                }
+            }
+            if (oneOffQueue.isEmpty()) return@launch
             c.playSongs(oneOffQueue, 0)
             // Start radio in the mini-player; the user opens the full view by tapping it.
         }
