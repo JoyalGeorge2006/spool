@@ -1185,7 +1185,11 @@ fun NowPlayingScreen(
     // ease for the queue and the lyrics both.
     val animatedCollapse = animateFloatAsState(
         targetValue = if (lyricsOpen || queueOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        // A spring rather than a fixed 420ms ease: the sleeve is a big moving
+        // surface, and a fixed duration makes it start and stop on a clock
+        // instead of on the momentum it was given. The damping is high enough
+        // that it settles without overshooting the panel it is opening.
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
         label = "sleeveCollapse",
     )
     // A queue tap/drag already owns a 420ms progress value. Reusing it avoids
