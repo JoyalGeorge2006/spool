@@ -3640,16 +3640,46 @@ private fun BitChordApp(
                                 state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesListState,
-                                // A mix opens as the playlist it is, as its card
-                                // does on Home and in the web player.
+                                // A tap on the Radio page plays the mix instead of
+                                // opening it as a page first. Every card on this page
+                                // is a queue - a station, a mix, a mood's supermix -
+                                // and playing it is what tapping one means.
+                                //
+                                // The page is still one hold away: onItemLongPress
+                                // opens the same album / playlist menu it always did,
+                                // so a tap that now plays does not take away the way
+                                // to see the list behind it. And a mix whose tracks
+                                // cannot be fetched opens as a page rather than doing
+                                // nothing, which is the old behaviour as a fallback.
                                 onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
+                                    val browseId = item.browseId
+                                    if (browseId != null) {
+                                        val openAsPage: () -> Unit = {
+                                            viewModel.openDetail(
+                                                browseId = browseId,
+                                                title = item.title,
+                                                subtitle = item.subtitle,
+                                                thumbnailUrl = item.thumbnailUrl,
+                                            )
+                                        }
+                                        viewModel.collectSongs(browseId, item.thumbnailUrl) { result ->
+                                            val songs = result.getOrNull()
+                                            if (songs.isNullOrEmpty()) {
+                                                openAsPage()
+                                            } else {
+                                                playFrom(
+                                                    songs.map { song ->
+                                                        song.copy(
+                                                            playbackSource = item.title,
+                                                            playbackSourceType = PlaybackSourceType.BROWSE,
+                                                            playbackSourceId = browseId,
+                                                        )
+                                                    },
+                                                    0,
+                                                    QueueSource(item.title, PlaybackSourceType.BROWSE, browseId),
+                                                )
+                                            }
+                                        }
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,
