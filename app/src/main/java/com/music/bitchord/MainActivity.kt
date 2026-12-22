@@ -3654,8 +3654,7 @@ private fun BitChordApp(
                                     state = moodGenreShelves,
                                     listState = moodGenreListState,
                                     onItemClick = { item ->
-                                        val videoId = item.videoId
-                                        if (videoId != null) {
+                                        item.videoId?.let { videoId ->
                                             playRadio(
                                                 Song(
                                                     videoId = videoId,
