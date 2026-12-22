@@ -2,6 +2,7 @@ package com.music.bitchord.data.stats
 
 import android.content.Context
 import android.util.Log
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -344,7 +345,16 @@ object ListeningStats {
      * month rather than a truncated one.
      */
     private suspend fun write(key: String, snapshot: StoredBucket, generation: Long) = writeLock.withLock {
-        if (generation != storageGeneration) return@withLock
+        if (generation != storageGeneration) {
+            // Dropped on purpose, but never silently: a month that stops being
+            // written looks exactly like a month nobody listened to, and this
+            // is the one place a write can vanish without a trace.
+            TrackLog.w(
+                TAG,
+                "dropped the listening bucket write for $key: generation $generation is no longer $storageGeneration",
+            )
+            return@withLock
+        }
         // An older scheduled flush must not overwrite a newer completed one.
         if (synchronized(lock) { scheduledSnapshots[key] !== snapshot }) return@withLock
         runCatching {
@@ -357,7 +367,13 @@ object ListeningStats {
             synchronized(lock) {
                 if (scheduledSnapshots[key] === snapshot) scheduledSnapshots.remove(key)
             }
-        }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
+        }.onFailure { failure ->
+            // In Copy log, not only in logcat: a month that cannot be written
+            // reads as a month with nothing in it, and he is the only one who
+            // can send the line.
+            TrackLog.w(TAG, "could not write the listening bucket $key: ${failure.message}", failure)
+            Log.w(TAG, "Could not write listening bucket $key", failure)
+        }
     }
 
     /** The bucket for [month], loading or creating it and retiring the last one. */
@@ -477,6 +493,12 @@ object ListeningStats {
      */
     suspend fun days(month: YearMonth): Map<Int, Long> = withContext(Dispatchers.IO) {
         if (!ready) return@withContext emptyMap()
+        // Flush first, the way [summary] does. The month being listened to
+        // lives in memory until a write lands, so reading the file first is how
+        // this page showed an empty month for listening that was happening at
+        // the time: Replay asks for a summary, which flushes, and the map asked
+        // for a file that had not been written yet.
+        flushAndAwait()
         read(month.toString())?.days ?: emptyMap()
     }
 
