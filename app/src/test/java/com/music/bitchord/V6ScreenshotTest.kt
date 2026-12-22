@@ -35,6 +35,7 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.ShelfLayout
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
+import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
@@ -579,9 +580,18 @@ class V6ScreenshotTest {
             HomeShelf(title = "Recents", items = tracks, layout = ShelfLayout.LIST),
             HomeShelf(title = "New releases", items = albums, layout = ShelfLayout.CARDS),
         )
+        // The row as Home shows it: both stations, two moods, a mix, a release
+        // and an artist card. Covers do not load in a render with no network,
+        // so the drawn station and mood art is what these shots prove; the
+        // photo cards prove their caption and its legibility, not their art.
         val picks = listOf(
             TopPick(kind = TopPickKind.PERSONAL_STATION),
+            TopPick(kind = TopPickKind.DISCOVERY_STATION),
+            TopPick(kind = TopPickKind.MOOD, mood = TopPickMood.ENERGY),
+            TopPick(kind = TopPickKind.MOOD, mood = TopPickMood.FOCUS),
             TopPick(kind = TopPickKind.NEW_RELEASE_MIX, title = "Daily Mix 01", subtitle = "Nova Rae, Cassia & more"),
+            TopPick(kind = TopPickKind.LATEST_RELEASE, title = "Crimson Sky", subtitle = "Vega Noir", artistName = "Vega Noir"),
+            TopPick(kind = TopPickKind.ARTIST_AND_SIMILAR, artistName = "Jakes Bejoy"),
         )
         HomeScreen(
             state = UiState.Success(shelves),

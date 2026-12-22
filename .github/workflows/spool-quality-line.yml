@@ -602,6 +602,7 @@ jobs:
           --tests 'com.music.bitchord.ListenTogetherSheetLayerTest' \
           --tests 'com.music.bitchord.ListenTogetherLandingMockTest' \
           --tests 'com.music.bitchord.RadioAndBarMockTest' \
+          --tests 'com.music.bitchord.V6ScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/proof.log
