@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
-import com.music.bitchord.ui.components.continuous
 
 /**
  * What the player's meta line opens: where the track is playing from, and the
@@ -136,7 +135,7 @@ private fun SheetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp).continuous())
+            .clip(RoundedCornerShape(14.dp))
             .background(ink.copy(alpha = 0.05f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

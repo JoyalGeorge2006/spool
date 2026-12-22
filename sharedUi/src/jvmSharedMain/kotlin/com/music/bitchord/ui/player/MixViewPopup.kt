@@ -104,9 +104,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.music.bitchord.ui.components.continuous
 
-private val PopupShape = RoundedCornerShape(24.dp).continuous()
+private val PopupShape = RoundedCornerShape(24.dp)
 private val ScrimColor = Color.Black.copy(alpha = 0.6f)
 private val PopupColor = Color(0xFF0D0D0D)
 private val PopupMaxWidth = 480.dp
@@ -291,7 +290,7 @@ private fun ApprovedMixOverview(
                 .onSizeChanged { panelHeight = it.height }
                 .offset { IntOffset(0, panelOffset.roundToInt()) }
                 .nestedScroll(panelScroll)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp).continuous())
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .then(if (PlayerPlatform.host.frostEnabled())
                     Modifier.hazeEffect(hazeState, FrostMaterial.style(scheme.surface))
                 else Modifier.background(scheme.surface))
@@ -333,7 +332,7 @@ private fun ApprovedMixOverview(
                         DeckHeader(measured.incoming, sweep)
                     }
                 }
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp).continuous()).background(scheme.surfaceContainerLowest)
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerLowest)
                     .padding(horizontal = 12.dp, vertical = 16.dp)) {
                     MixDecks(measured, progress, live, sweep,
                         outColors = WaveColors(scheme.onSurface.copy(alpha = 0.9f), scheme.onSurface.copy(alpha = 0.65f), scheme.onSurface.copy(alpha = 0.4f)),
@@ -388,7 +387,7 @@ internal fun MixViewContent(view: MixTransitionView, progress: State<Float>, liv
         if (standardPanel) {
             Box(
                 Modifier.padding(horizontal = 24.dp)
-                    .clip(RoundedCornerShape(16.dp).continuous())
+                    .clip(RoundedCornerShape(16.dp))
                     .background(PopupColor)
                     .padding(horizontal = 12.dp, vertical = 16.dp),
             ) {
@@ -434,7 +433,7 @@ private fun skeletonBrush(width: Float, sweep: Float, ink: Color = Color.White):
 
 /** A placeholder block, the sweep read in draw so it never recomposes the card. */
 @Composable
-private fun SkeletonBlock(sweep: State<Float>, modifier: Modifier, shape: Shape = RoundedCornerShape(4.dp).continuous(), ink: Color = Color.White) {
+private fun SkeletonBlock(sweep: State<Float>, modifier: Modifier, shape: Shape = RoundedCornerShape(4.dp), ink: Color = Color.White) {
     Box(
         modifier
             .clip(shape)
@@ -451,7 +450,7 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (unknown) {
-            SkeletonBlock(sweep, Modifier.size(46.dp), RoundedCornerShape(6.dp).continuous(), ink = LocalDeckHeaderInk.current)
+            SkeletonBlock(sweep, Modifier.size(46.dp), RoundedCornerShape(6.dp), ink = LocalDeckHeaderInk.current)
         } else {
             AsyncImage(
                 model = deck.artworkUrl,
@@ -459,7 +458,7 @@ private fun DeckHeader(deck: MixDeck, sweep: State<Float>, modifier: Modifier = 
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(6.dp).continuous())
+                    .clip(RoundedCornerShape(6.dp))
                     .background(LocalDeckHeaderInk.current.copy(alpha = 0.08f)),
             )
         }
@@ -524,7 +523,7 @@ private fun DeckNumbers(deck: MixDeck) {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = if (LocalStandardMixPanel.current) {
-                    Modifier.clip(RoundedCornerShape(12.dp).continuous())
+                    Modifier.clip(RoundedCornerShape(12.dp))
                         .background(LocalDeckHeaderInk.current.copy(alpha = 0.08f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 } else Modifier,
@@ -539,7 +538,7 @@ private fun DeckNumbers(deck: MixDeck) {
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp).continuous())
+                        .clip(RoundedCornerShape(4.dp))
                         .background(camelot.color)
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
@@ -576,7 +575,7 @@ private fun MixDecks(view: MixTransitionView, progress: State<Float>, live: Bool
                 .offset(x = panelStart, y = 0.dp)
                 .width(panelWidth)
                 .height(DecksHeight - 20.dp)
-                .clip(RoundedCornerShape(14.dp).continuous())
+                .clip(RoundedCornerShape(14.dp))
                 .background(chartPanel.copy(alpha = 0.85f)),
         )
         Canvas(Modifier.fillMaxSize()) {
@@ -607,7 +606,7 @@ private fun MixDecks(view: MixTransitionView, progress: State<Float>, live: Bool
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset(x = width * ((BoxStart + BoxEnd) / 2f) - width / 2)
-                .clip(RoundedCornerShape(14.dp).continuous())
+                .clip(RoundedCornerShape(14.dp))
                 .background(chartChip)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

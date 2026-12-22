@@ -50,7 +50,6 @@ import com.music.bitchord.wear.WatchEntry
 import com.music.bitchord.wear.WatchInstaller
 import com.music.bitchord.wear.WatchPairingState
 import com.music.bitchord.wear.WatchUpdateState
-import com.music.bitchord.ui.components.continuous
 
 /**
  * Settings' way in: one row, with what is true of the watches right now on the
@@ -338,7 +337,7 @@ private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(50.dp)
             .alpha(if (enabled) 1f else 0.35f)
-            .clip(RoundedCornerShape(25.dp).continuous())
+            .clip(RoundedCornerShape(25.dp))
             .background(MaterialTheme.colorScheme.primary)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,

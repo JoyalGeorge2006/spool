@@ -171,7 +171,7 @@ fun InlineFrostSheet(
     paneTitle: String? = null,
     /** Focused again when the sheet leaves composition - the opener, usually. */
     restoreFocusTo: FocusRequester? = null,
-    shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp).continuous(),
+    shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     /**
@@ -392,7 +392,7 @@ fun InlineFrostDialog(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
     paneTitle: String? = null,
-    shape: Shape = RoundedCornerShape(ALERT_CORNER).continuous(),
+    shape: Shape = RoundedCornerShape(ALERT_CORNER),
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     width: Dp = ALERT_WIDTH,

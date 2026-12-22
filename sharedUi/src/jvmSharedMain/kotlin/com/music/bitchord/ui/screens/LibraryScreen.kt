@@ -61,7 +61,6 @@ import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.librarySkeleton
-import com.music.bitchord.ui.components.continuous
 
 /**
  * The signed-in library: the saved collections, as shelves of cards.
@@ -293,7 +292,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
         Modifier
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp).continuous())
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surface),
     ) {
         links.forEachIndexed { index, link ->

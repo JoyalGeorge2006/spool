@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
-import com.music.bitchord.ui.components.continuous
 
 /** The three pages under the player: what plays next, the lyrics, and Related (AutoPlay). */
 internal enum class PlayerPaneTab { UP_NEXT, LYRICS, RELATED }
@@ -98,7 +97,7 @@ private fun PaneTab(label: String, selected: Boolean, modifier: Modifier, onClic
                     .align(Alignment.BottomCenter)
                     .width(38.dp)
                     .height(3.dp)
-                    .background(chromeWhite(1f), RoundedCornerShape(2.dp).continuous()),
+                    .background(chromeWhite(1f), RoundedCornerShape(2.dp)),
             )
         }
     }

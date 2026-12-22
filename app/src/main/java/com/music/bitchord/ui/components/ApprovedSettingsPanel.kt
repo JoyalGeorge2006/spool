@@ -63,7 +63,7 @@ internal fun ApprovedSettingsPanel(
         hazeState = hazeState,
         modifier = modifier,
         paneTitle = title,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp).continuous(),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = scheme.surface,
         contentColor = scheme.onSurface,
         dragEnabled = dragEnabled,
@@ -121,7 +121,7 @@ internal fun ApprovedPanelAction(
     style: ApprovedActionStyle = ApprovedActionStyle.PRIMARY,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp).continuous()
+    val shape = RoundedCornerShape(12.dp)
     val primary = style == ApprovedActionStyle.PRIMARY
     val ink = when {
         !enabled -> scheme.onSurface.copy(alpha = 0.38f)

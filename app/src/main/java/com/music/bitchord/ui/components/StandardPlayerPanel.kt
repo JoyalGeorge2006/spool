@@ -51,7 +51,7 @@ internal fun StandardPlayerPanel(
         hazeState = hazeState,
         modifier = modifier,
         paneTitle = title,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp).continuous(),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = scheme.surface,
         contentColor = scheme.onSurface,
         frostStyle = playerPanelFrostStyle(

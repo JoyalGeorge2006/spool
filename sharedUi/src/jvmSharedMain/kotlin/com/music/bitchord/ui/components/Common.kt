@@ -213,8 +213,8 @@ fun RowArtwork(
                 .then(
                     if (framed) {
                         Modifier
-                            .clip(RoundedCornerShape(cornerRadius).continuous())
-                            .thumbnailBorder(RoundedCornerShape(cornerRadius).continuous())
+                            .clip(RoundedCornerShape(cornerRadius))
+                            .thumbnailBorder(RoundedCornerShape(cornerRadius))
                     } else Modifier,
                 )
                 .background(if (loaded) Color.Transparent else placeholder),
@@ -831,7 +831,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(24.dp)
-            .clip(RoundedCornerShape(6.dp).continuous())
+            .clip(RoundedCornerShape(6.dp))
             .background(Color.Black.copy(alpha = 0.52f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -927,7 +927,7 @@ fun SignInBanner(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.98f else 1f, spring(stiffness = 900f), label = "signInScale")
-    val cardShape = RoundedCornerShape(16.dp).continuous()
+    val cardShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1062,7 +1062,7 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp).continuous())
+            .background(container, RoundedCornerShape(11.dp))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

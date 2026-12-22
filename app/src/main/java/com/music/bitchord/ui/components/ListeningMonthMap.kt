@@ -133,7 +133,7 @@ fun ListeningMonthMap(
         modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .clip(RoundedCornerShape(CARD_RADIUS).continuous())
+            .clip(RoundedCornerShape(CARD_RADIUS))
             .background(scheme.background)
             .pointerInput(month) {
                 var dragged = 0f
@@ -207,7 +207,7 @@ fun ListeningMonthMap(
                         } else {
                             val date = month.atDay(dayNumber)
                             val future = date.isAfter(today)
-                            val shape = RoundedCornerShape(CELL_CORNER).continuous()
+                            val shape = RoundedCornerShape(CELL_CORNER)
                             Box(
                                 Modifier
                                     .size(cellSize)
@@ -238,7 +238,7 @@ fun ListeningMonthMap(
                 Box(
                     Modifier
                         .size(12.dp)
-                        .clip(RoundedCornerShape(3.dp).continuous())
+                        .clip(RoundedCornerShape(3.dp))
                         .background(step(level)),
                 )
             }

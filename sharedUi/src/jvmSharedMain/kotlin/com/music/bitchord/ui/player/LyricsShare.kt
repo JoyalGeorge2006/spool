@@ -42,7 +42,6 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.Haptics
 import com.music.bitchord.ui.haptics.rememberHaptics
 import org.jetbrains.compose.resources.stringResource
-import com.music.bitchord.ui.components.continuous
 
 /**
  * One picked passage, as the string that goes on the card.
@@ -310,7 +309,7 @@ internal fun LyricsPickBar(
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp).continuous())
+            .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF141414).copy(alpha = 0.92f))
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -373,7 +372,7 @@ private fun RowScope.PickAction(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp).continuous())
+            .clip(RoundedCornerShape(14.dp))
             .background(background)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 15.dp),

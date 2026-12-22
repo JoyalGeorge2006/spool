@@ -147,12 +147,12 @@ fun <T : Any> HeldContextMenu(
     // The scrim does less work when the blur is there to push the page back,
     // and more when it is the only thing doing it.
     val scrimColor = if (dark) Color.Black.copy(alpha = 0.62f) else Color.Black.copy(alpha = 0.36f)
-    val cardShape = RoundedCornerShape(CARD_RADIUS).continuous()
+    val cardShape = RoundedCornerShape(CARD_RADIUS)
     val platePadding = 8.dp
     // The picture's corners run parallel to the plate's. It is taken inside
     // whatever clip the item had, so a card rounded by a parent comes up
     // square — and a square on a rounded plate reads as cut out of it.
-    val pictureShape = RoundedCornerShape(CARD_RADIUS - platePadding).continuous()
+    val pictureShape = RoundedCornerShape(CARD_RADIUS - platePadding)
 
     val insets = WindowInsets.safeDrawing
     var overlayOffset by remember { mutableStateOf(Offset.Zero) }

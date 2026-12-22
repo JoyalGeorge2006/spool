@@ -30,7 +30,6 @@ import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PaletteMode
 import com.music.bitchord.data.settings.ThemeStyle
-import com.music.bitchord.ui.components.continuous
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFF1F1F1),
@@ -280,11 +279,11 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 
 /** v6 radii: inner 8, element 12, container 16, chips full. */
 private val SpoolShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp).continuous(),
-    small = RoundedCornerShape(8.dp).continuous(),
-    medium = RoundedCornerShape(12.dp).continuous(),
-    large = RoundedCornerShape(16.dp).continuous(),
-    extraLarge = RoundedCornerShape(24.dp).continuous(),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 /**

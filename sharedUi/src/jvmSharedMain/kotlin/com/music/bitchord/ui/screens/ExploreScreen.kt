@@ -56,7 +56,6 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.ShimmerBox
 import com.music.bitchord.ui.components.feedSkeleton
-import com.music.bitchord.ui.components.continuous
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -270,7 +269,7 @@ private fun moodArtworkPlaceholder(item: MoodGenre): Color {
     return lerp(stripe, Color.Black, .3f)
 }
 
-val MOOD_ARTWORK_SHAPE = RoundedCornerShape(12.dp).continuous()
+val MOOD_ARTWORK_SHAPE = RoundedCornerShape(12.dp)
 
 /** Width over height for the artwork-led card; a two-column phone row lands at about 70dp tall. */
 const val MOOD_ARTWORK_ASPECT = 2.3f
@@ -381,7 +380,7 @@ private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() an
 /** Gap between mood cards, in both directions. */
 private val MOOD_SPACING = 12.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp).continuous()
+private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
 
 /** Width over height; a two-column phone row lands at about 100dp tall. */
 const val MOOD_CARD_ASPECT = 1.72f

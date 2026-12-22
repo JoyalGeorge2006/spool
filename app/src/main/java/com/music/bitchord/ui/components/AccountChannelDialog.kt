@@ -69,7 +69,7 @@ fun AccountChannelDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(ALERT_CORNER).continuous()
+    val shape = RoundedCornerShape(ALERT_CORNER)
 
     Box(
         modifier = modifier

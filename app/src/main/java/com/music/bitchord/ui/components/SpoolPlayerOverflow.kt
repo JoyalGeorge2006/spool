@@ -54,7 +54,7 @@ fun SpoolPlayerOverflow(
         ),
         restoreFocusTo = restoreFocusTo,
         paneTitle = stringResource(R.string.more),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp).continuous(),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = if (themedPage) MaterialTheme.colorScheme.surface else Color(0xFF1B1B1B),
         contentColor = if (themedPage) MaterialTheme.colorScheme.onSurface else Color(0xFFF1F1F1),
         // The menu scrolls itself: the frame sizes to it up to the cap and

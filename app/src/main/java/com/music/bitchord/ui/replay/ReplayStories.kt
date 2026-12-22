@@ -72,7 +72,6 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.stats.ReplaySummary
 import kotlinx.coroutines.launch
-import com.music.bitchord.ui.components.continuous
 
 /**
  * The Replay as a run of full-screen cards you tap through.
@@ -400,7 +399,7 @@ private fun Segment(fraction: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(2.5.dp)
-            .clip(RoundedCornerShape(2.dp).continuous())
+            .clip(RoundedCornerShape(2.dp))
             .background(Color.White.copy(alpha = 0.28f)),
     ) {
         Box(
@@ -569,7 +568,7 @@ private fun ColumnScope.Leaderboard(
 ) {
     val context = LocalContext.current
     val lead = rows.firstOrNull() ?: return
-    val shape = if (circular) CircleShape else RoundedCornerShape(10.dp).continuous()
+    val shape = if (circular) CircleShape else RoundedCornerShape(10.dp)
     Headline(headline)
     Spacer(Modifier.height(18.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -834,7 +833,7 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
                 url = url,
                 fallbackText = "",
                 size = size,
-                shape = RoundedCornerShape(4.dp).continuous(),
+                shape = RoundedCornerShape(4.dp),
                 px = CARD_ART_PX,
                 modifier = Modifier
                     .offset(x = w * position.first, y = h * position.second)

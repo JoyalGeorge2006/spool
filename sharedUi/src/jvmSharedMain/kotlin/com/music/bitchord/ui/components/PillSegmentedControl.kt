@@ -194,8 +194,8 @@ private fun Modifier.atX(x: Float): Modifier = layout { measurable, constraints 
     layout(placeable.width, placeable.height) { placeable.place(IntOffset(x.roundToInt(), 0)) }
 }
 
-private val TrackShape = RoundedCornerShape(13.dp).continuous()
-private val PillShape = RoundedCornerShape(10.dp).continuous()
+private val TrackShape = RoundedCornerShape(13.dp)
+private val PillShape = RoundedCornerShape(10.dp)
 
 
 /** The selected segment on dark, Apple's lifted grey; on light it is white. */

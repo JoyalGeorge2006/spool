@@ -127,7 +127,6 @@ import com.music.bitchord.data.model.Song
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
-import com.music.bitchord.ui.components.continuous
 
 /**
  * How long the shuffle glyph ignores further taps after one lands.
@@ -678,7 +677,7 @@ private fun TransportModeGlyph(
             // The page layout draws them as the reference's 48dp neutral chips: a
             // 12dp-radius wash of the ink, brighter while the mode is on.
             .size(if (ink) 48.dp else PLAYER_SKIP_TOUCH_SIZE)
-            .clip(if (ink) RoundedCornerShape(12.dp).continuous() else CircleShape)
+            .clip(if (ink) RoundedCornerShape(12.dp) else CircleShape)
             .then(if (ink) Modifier.background(chromeWhite(if (highlighted) 0.18f else 0.08f)) else Modifier)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1256,7 +1255,7 @@ private fun TransportGlyph(
                     // The reference's play key is a rounded square (88dp, 22dp radius), not a
                     // circle, in the page layout; the other flat layouts keep the disc.
                     Modifier
-                        .clip(if (LocalPlayerInk.current) RoundedCornerShape(touchSize * 0.25f).continuous() else CircleShape)
+                        .clip(if (LocalPlayerInk.current) RoundedCornerShape(touchSize * 0.25f) else CircleShape)
                         .background(mdPlayerColors().accent)
                 } else {
                     Modifier
@@ -1836,7 +1835,7 @@ internal fun Modifier.opensPage(browseId: String?, onOpen: (String) -> Unit): Mo
  * title row above it answer a finger the same way, rather than one drawing a
  * rounded ripple and the other a square one.
  */
-private val LinkPressShape = RoundedCornerShape(6.dp).continuous()
+private val LinkPressShape = RoundedCornerShape(6.dp)
 
 /** How fast the title/artist marquee crawls — unhurried, not a ticker. */
 private const val MARQUEE_DP_PER_SEC = 26f
@@ -2187,7 +2186,7 @@ private fun LosslessOrStats(
         // back to the ordinary resolving badge.
         error != null && !isLoading -> Row(
             modifier = modifier
-                .clip(RoundedCornerShape(4.dp).continuous())
+                .clip(RoundedCornerShape(4.dp))
                 .clickable(enabled = onRetry != null) { onRetry?.invoke() }
                 .padding(horizontal = 6.dp, vertical = 2.dp)
                 .additiveChrome(LocalPlayerChrome.current),

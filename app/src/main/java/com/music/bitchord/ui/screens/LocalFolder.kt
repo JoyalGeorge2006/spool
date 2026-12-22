@@ -93,7 +93,6 @@ import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.theme.ArtworkPalette
-import com.music.bitchord.ui.components.continuous
 
 /**
  * What a device folder — Downloads, Local Music, the song cache, a file
@@ -351,15 +350,15 @@ internal fun LazyListScope.localFolderItems(
             // corners on the end rows and the hairlines inset inside it.
             itemsIndexed(songs, key = { index, song -> "song-${song.videoId}-$index" }) { index, song ->
                 val rowShape = when {
-                    songs.size == 1 -> RoundedCornerShape(FOLDER_CONTAINER_CORNER).continuous()
+                    songs.size == 1 -> RoundedCornerShape(FOLDER_CONTAINER_CORNER)
                     index == 0 -> RoundedCornerShape(
                         topStart = FOLDER_CONTAINER_CORNER,
                         topEnd = FOLDER_CONTAINER_CORNER,
-                    ).continuous()
+                    )
                     index == songs.lastIndex -> RoundedCornerShape(
                         bottomStart = FOLDER_CONTAINER_CORNER,
                         bottomEnd = FOLDER_CONTAINER_CORNER,
-                    ).continuous()
+                    )
                     else -> RectangleShape
                 }
                 SongRow(
@@ -464,7 +463,7 @@ private fun LocalFolderTab.label(): String = stringResource(
 
 @Composable
 private fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp).continuous()
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -536,7 +535,7 @@ private fun FolderDivider(palette: ArtworkPalette) {
 private fun selectionFill(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
 
-private val CARD_SHAPE = RoundedCornerShape(12.dp).continuous()
+private val CARD_SHAPE = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -782,7 +781,7 @@ private fun AlbumRow(
     onLongPress: () -> Unit,
 ) {
     val art = group.coverArt()
-    val shape = RoundedCornerShape(8.dp).continuous()
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -865,7 +864,7 @@ internal fun LocalFolderSelectionBar(
     val count = state.selectedIds.size
     val allSelected = songs.isNotEmpty() && songs.all { it.videoId in state.selectedIds }
     fun chosen() = songs.filter { it.videoId in state.selectedIds }.also { state.clear() }
-    val shape = RoundedCornerShape(14.dp).continuous()
+    val shape = RoundedCornerShape(14.dp)
     val dark = isSystemInDarkTheme()
     Row(
         modifier = modifier

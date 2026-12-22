@@ -95,7 +95,7 @@ fun UpdateAvailableDialog(
     Box(modifier.fillMaxSize().background(SCRIM_COLOR).clickable(
         indication=null,interactionSource=remember { MutableInteractionSource() },onClick=onDismiss),
         contentAlignment=Alignment.Center) {
-        Column(Modifier.width(ALERT_WIDTH).clip(RoundedCornerShape(ALERT_CORNER).continuous())
+        Column(Modifier.width(ALERT_WIDTH).clip(RoundedCornerShape(ALERT_CORNER))
             .background(MaterialTheme.colorScheme.surface).clickable(
                 indication=null,interactionSource=remember { MutableInteractionSource() },onClick={})) {
             Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally) {

@@ -46,7 +46,6 @@ import com.music.bitchord.ui.replay.saveToGallery
 import com.music.bitchord.ui.replay.sendIntent
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
-import com.music.bitchord.ui.components.continuous
 
 /**
  * The picked lines, drawn, with the two things you can do to the picture.
@@ -115,7 +114,7 @@ internal fun AndroidLyricsShareSheet(
             val preview = Modifier
                 .fillMaxWidth((0.72f * ratio).coerceIn(0.36f, 0.92f))
                 .aspectRatio(ratio)
-                .clip(RoundedCornerShape(18.dp).continuous())
+                .clip(RoundedCornerShape(18.dp))
             if (bitmap == null) {
                 Box(
                     modifier = preview

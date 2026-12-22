@@ -147,7 +147,7 @@ fun V6Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
         modifier = modifier
             .padding(horizontal = PAGE_GUTTER)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp).continuous())
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surface),
         content = content,
     )
@@ -258,7 +258,7 @@ fun V6SearchEntry(hint: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .padding(horizontal = PAGE_GUTTER)
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(12.dp).continuous())
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),

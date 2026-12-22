@@ -136,7 +136,7 @@ fun SignInProfileChoicePanel(
         LazyColumn(Modifier.weight(1f)) {
             items(channels, key = { it.key }) { channel ->
                 val selected = channel.key == selectedKey
-                val shape = RoundedCornerShape(12.dp).continuous()
+                val shape = RoundedCornerShape(12.dp)
                 Row(
                     Modifier
                         .fillMaxWidth()

@@ -150,7 +150,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.music.bitchord.ui.components.continuous
 
 
 /** Returns true if any character in [text] belongs to a BMP RTL script. */
@@ -1579,7 +1578,7 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier, animate: Boolean = tru
                             Modifier
                                 .fillMaxWidth(fraction)
                                 .height(SKELETON_BAR)
-                                .clip(RoundedCornerShape(4.dp).continuous())
+                                .clip(RoundedCornerShape(4.dp))
                                 // Read in the draw block, not the body: a
                                 // pageful of these would otherwise recompose on
                                 // every frame, and all any of them needs per
@@ -1988,7 +1987,7 @@ internal fun LyricsPanel(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp).continuous())
+                            .clip(RoundedCornerShape(6.dp))
                             .background(chromeWhite(0.14f))
                             .padding(horizontal = 11.dp, vertical = 4.dp),
                     ) {
@@ -2079,7 +2078,7 @@ internal fun LyricsPanel(
                 ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp).continuous())
+                        .clip(RoundedCornerShape(10.dp))
                         // A gap is nothing to pick, so it only ever seeks — and
                         // not even that while a pick is open, where a stray tap
                         // in the silence would jump the song.
@@ -2222,7 +2221,7 @@ internal fun LyricsPanel(
                     }
                     // Compact glyphs can overhang their measured text lane.
                     // Do not clip those overhangs; the list still clips its viewport.
-                    .then(if (flatInline) Modifier else Modifier.clip(RoundedCornerShape(10.dp).continuous()))
+                    .then(if (flatInline) Modifier else Modifier.clip(RoundedCornerShape(10.dp)))
                     // The chosen lines are marked on the row itself rather
                     // than with a mark beside it: a lane down the side would
                     // have to be reserved for every line whether or not
@@ -2720,7 +2719,7 @@ private fun CurrentLyricLine(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
-                .clip(RoundedCornerShape(8.dp).continuous())
+                .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
                 .padding(vertical = 4.dp),
         ) {
@@ -2792,7 +2791,7 @@ private fun CurrentLyricLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp).continuous())
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
     ) {

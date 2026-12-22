@@ -39,7 +39,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
-import com.music.bitchord.ui.components.continuous
 
 internal sealed interface RelatedMusicState {
     data object Loading : RelatedMusicState
@@ -179,7 +178,7 @@ internal fun RelatedSongRow(
     val shape = RoundedCornerShape(
         topStart = if (first) 14.dp else 0.dp, topEnd = if (first) 14.dp else 0.dp,
         bottomStart = if (last) 14.dp else 0.dp, bottomEnd = if (last) 14.dp else 0.dp,
-    ).continuous()
+    )
     val divider = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     Box(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
         .drawBehind { if (!first) drawLine(androidx.compose.ui.graphics.Color.Transparent, Offset(62.dp.toPx(), 0f), Offset(size.width - 8.dp.toPx(), 0f), 1.dp.toPx()) }) {
@@ -190,7 +189,7 @@ internal fun RelatedSongRow(
             .semantics { if (!locked) customActions = listOf(CustomAccessibilityAction(addSongLabel) { if (!currentLocked) { onAdd(); true } else false }) }
             .testTag("related-track-${song.videoId}").padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp).continuous()).background(chromeWhite(0.08f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(chromeWhite(0.08f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.MusicNote, null, tint = chromeWhite(0.45f), modifier = Modifier.size(22.dp))
                 if (!song.thumbnailUrl.isNullOrBlank()) AsyncImage(model = song.thumbnailUrl, contentDescription = null,
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

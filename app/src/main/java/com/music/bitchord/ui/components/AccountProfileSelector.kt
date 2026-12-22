@@ -66,7 +66,7 @@ fun AccountProfileSelector(
     // Frosted over the page's haze while Blur effects is on; the same solid,
     // hairline-trimmed surface the mini player and nav bar wear when it is
     // off. 12dp corners, the family radius of those surfaces.
-    val shape = RoundedCornerShape(12.dp).continuous()
+    val shape = RoundedCornerShape(12.dp)
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
     Column(

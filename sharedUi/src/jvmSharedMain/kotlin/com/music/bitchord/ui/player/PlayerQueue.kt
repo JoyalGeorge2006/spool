@@ -101,7 +101,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.autoplaySectionStart
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.music.bitchord.ui.components.continuous
 
 /**
  * Swallows whatever scroll the queue list itself didn't use. The player is a
@@ -878,13 +877,13 @@ internal fun InlineQueueRow(
         topEnd = if (groupFirst) 14.dp else 0.dp,
         bottomStart = if (groupLast) 14.dp else 0.dp,
         bottomEnd = if (groupLast) 14.dp else 0.dp,
-    ).continuous()
+    )
     val groupColor = MaterialTheme.colorScheme.surface
     val dividerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(if (grouped) groupShape else RoundedCornerShape(12.dp).continuous())
+            .clip(if (grouped) groupShape else RoundedCornerShape(12.dp))
             .then(if (grouped) Modifier.background(groupColor).drawBehind {
                 if (!groupFirst) drawLine(androidx.compose.ui.graphics.Color.Transparent,
                     Offset(62.dp.toPx(), 0f), Offset(size.width - 8.dp.toPx(), 0f), 1.dp.toPx())
@@ -917,7 +916,7 @@ internal fun InlineQueueRow(
                 alpha = if (rowWidthPx > 0f) (1f - abs(swipeRest) / rowWidthPx).coerceIn(0.3f, 1f) else 1f
             }
             .then(swipeModifier)
-            .clip(RoundedCornerShape(12.dp).continuous())
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
                     lifted -> chromeWhite(0.06f)
@@ -940,8 +939,8 @@ internal fun InlineQueueRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .trackArtSize(if (grouped) 44.dp else 52.dp, song.isVideo)
-                    .clip(RoundedCornerShape(8.dp).continuous())
-                    .thumbnailBorder(RoundedCornerShape(8.dp).continuous())
+                    .clip(RoundedCornerShape(8.dp))
+                    .thumbnailBorder(RoundedCornerShape(8.dp))
                     .background(chromeWhite(0.08f)),
             )
             if (isCurrent && LocalPlayerInk.current) {
@@ -950,7 +949,7 @@ internal fun InlineQueueRow(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp).continuous())
+                        .clip(RoundedCornerShape(8.dp))
                         .background(Color(0x70000000)),
                     contentAlignment = Alignment.Center,
                 ) {

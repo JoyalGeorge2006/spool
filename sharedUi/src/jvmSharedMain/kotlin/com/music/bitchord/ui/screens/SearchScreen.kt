@@ -92,7 +92,6 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.ShimmerBox
 import com.music.bitchord.ui.components.songListSkeleton
 import java.util.Locale
-import com.music.bitchord.ui.components.continuous
 
 @Composable
 fun SearchScreen(
@@ -409,9 +408,9 @@ fun SearchScreen(
                             // corners, the rest are its flat middle, and the
                             // hairlines stay inside it.
                             val cardShape = when {
-                                section.rows.size == 1 -> RoundedCornerShape(16.dp).continuous()
-                                index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp).continuous()
-                                index == section.rows.lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp).continuous()
+                                section.rows.size == 1 -> RoundedCornerShape(16.dp)
+                                index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                                index == section.rows.lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                                 else -> RectangleShape
                             }
                             Box(
@@ -592,7 +591,7 @@ private fun TopResultCard(
                 model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp).continuous()),
+                modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -893,9 +892,9 @@ private fun LazyListScope.recentSearches(
         // Same grouped card the results page sets a section in: corners on
         // the first and last rows, hairlines inset between them.
         val cardShape = when {
-            history.size == 1 -> RoundedCornerShape(16.dp).continuous()
-            index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp).continuous()
-            index == history.lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp).continuous()
+            history.size == 1 -> RoundedCornerShape(16.dp)
+            index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            index == history.lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
             else -> RectangleShape
         }
         Box(
@@ -1040,8 +1039,8 @@ private fun RecentSearchEntityRow(
                     contentDescription = null,
                     modifier = Modifier
                         .size(52.dp)
-                        .clip(RoundedCornerShape(8.dp).continuous())
-                        .thumbnailBorder(RoundedCornerShape(8.dp).continuous())
+                        .clip(RoundedCornerShape(8.dp))
+                        .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (isCurrent && isPlaying) {
@@ -1106,11 +1105,11 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                 .size(52.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp).continuous(),
+                    else RoundedCornerShape(8.dp),
                 )
                 .thumbnailBorder(
                     if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp).continuous(),
+                    else RoundedCornerShape(8.dp),
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )

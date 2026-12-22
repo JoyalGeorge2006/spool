@@ -526,7 +526,7 @@ private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
  */
 @Composable
 private fun AccessoryPill(hazeState: HazeState?, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp).continuous()
+    val shape = RoundedCornerShape(12.dp)
     val frost = rememberFrostEnabled()
     Box(
         modifier = Modifier
