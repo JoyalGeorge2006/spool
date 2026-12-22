@@ -4,6 +4,8 @@ name: Mini player device screenshot (branch, no release)
 # playback service and captures the OS framebuffer. No APK is published, no
 # tag, no release - the screenshots are the only output.
 on:
+  push:
+    branches: [device-shot]
   workflow_dispatch:
     inputs:
       api_level:
@@ -43,7 +45,7 @@ jobs:
     - name: Run the screenshot test on a real emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: ${{ inputs.api_level }}
+        api-level: ${{ inputs.api_level || '34' }}
         arch: x86_64
         profile: pixel_6
         script: |
