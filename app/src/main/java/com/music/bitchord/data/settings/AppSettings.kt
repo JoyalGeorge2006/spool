@@ -596,7 +596,7 @@ object AppSettings {
      * own frost: the same backdrop sampled and blurred, tinted with our own
      * alphas, and no lens. Blur off draws neither, as it always has.
      */
-    val surfaceMaterial = MutableStateFlow(SurfaceMaterial.GLASS)
+    val surfaceMaterial = MutableStateFlow(SurfaceMaterial.FROSTED)
 
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
@@ -1213,9 +1213,9 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         surfaceMaterial.value = runCatching {
             SurfaceMaterial.valueOf(
-                prefs.getString(KEY_SURFACE_MATERIAL, null) ?: SurfaceMaterial.GLASS.name,
+                prefs.getString(KEY_SURFACE_MATERIAL, null) ?: SurfaceMaterial.FROSTED.name,
             )
-        }.getOrDefault(SurfaceMaterial.GLASS)
+        }.getOrDefault(SurfaceMaterial.FROSTED)
         progressiveBlur.value = false // Flat design: progressive blur removed.
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -2665,8 +2665,8 @@ object AppSettings {
 }
 
 /**
- * The two surface materials the app can draw, chosen in Appearance while blur
- * effects are on. [GLASS] is BitChord's liquid glass; [FROSTED] is Spool's own
- * frost, which is what this fork drew before the port.
+ * The two materials a blurred surface can be drawn with, chosen in Appearance
+ * while blur effects are on. [FROSTED] is Spool's own frost and the default;
+ * [GLASS] is BitChord's liquid glass, drawn on the same shape.
  */
-enum class SurfaceMaterial { GLASS, FROSTED }
+enum class SurfaceMaterial { FROSTED, GLASS }

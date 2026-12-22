@@ -46,7 +46,7 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
  * Which material a glass surface is drawn in - see [AppSettings.surfaceMaterial].
  * Provided once, at the root; every [liquidGlass] surface reads it.
  */
-val LocalSurfaceMaterial = staticCompositionLocalOf { SurfaceMaterial.GLASS }
+val LocalSurfaceMaterial = staticCompositionLocalOf { SurfaceMaterial.FROSTED }
 
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }

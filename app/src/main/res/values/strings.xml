@@ -387,6 +387,10 @@
     <string name="theme_style_vibrant">Vibrant</string>
     <string name="blur_effects">Blur effects</string>
     <string name="blur_effects_subtitle">Frost the mini player and navigation bar. Solid fallback where unsupported.</string>
+    <string name="surface_material">Surface material</string>
+    <string name="surface_material_subtitle">What the bar is drawn in while Blur effects is on.</string>
+    <string name="surface_frosted">Frosted blur</string>
+    <string name="surface_glass">Glass</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · Original heavy weights</string>
     <string name="font_geist_subtitle">Geist · by Vercel</string>
