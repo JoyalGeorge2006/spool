@@ -158,12 +158,23 @@ jobs:
     # found: java/nio/<Buffer>" instead of throwing, which kills the job with
     # exit 134 and no failing test to read. One JVM cannot race itself.
     - name: Unit tests (shared JVM + app dev unit tests)
+      # Two attempts, because Robolectric's native runtime aborts the whole test
+      # JVM at random: a fatal JniConstants "Class not found: java/nio/<Buffer>",
+      # exit 134, no failing test to read, at a different place each time and
+      # with one worker as well as two. It is not the app and it is not a test.
+      # A real failure fails both attempts and still fails the job.
       run: |
         set -o pipefail
-        bash gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:testDevDebugUnitTest \
-          --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
-          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
+        run_tests() {
+          bash gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:testDevDebugUnitTest \
+            --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
+            '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+            -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
+        }
+        if ! run_tests; then
+          echo "::warning::first attempt failed, retrying once (Robolectric native runtime aborts the JVM at random)"
+          run_tests
+        fi
     - name: Upload test reports
       if: always()
       uses: actions/upload-artifact@v4
@@ -601,7 +612,7 @@ jobs:
       run: |
         set -o pipefail
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
-          :app:testDevDebugUnitTest \
+          :app:testDevDebugUnitTest -Pbitchord.bundleWear=false \
           --tests 'com.music.bitchord.LibraryHeatMapScreenshotTest' \
           --tests 'com.music.bitchord.ProfileAndSourcesScreenshotTest' \
           --tests 'com.music.bitchord.ListenTogetherSheetLayerTest' \
