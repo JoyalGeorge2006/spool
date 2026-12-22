@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -51,6 +50,8 @@ import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.ui.components.ArtworkCaptionScrim
+import com.music.bitchord.ui.components.CaptionEdge
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
@@ -308,12 +309,11 @@ fun MoodGenreSleeve(
             }
         }
         // Pale stripes (Energize's cream, Feel good's mint) would swallow
-        // white type; a soft shade under the title keeps it legible.
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .24f), .62f to Color.Transparent)),
-        )
+        // white type, and the picture beside them can be anything: the same
+        // caption scrim the Top Picks cards draw, from this edge. Gradient only,
+        // because the tile's artwork covers the right-hand part and there is
+        // nothing to blur behind the type on the left.
+        ArtworkCaptionScrim(Modifier.matchParentSize(), edge = CaptionEdge.Top)
         Text(
             text = item.title,
             style = titleStyle.copy(

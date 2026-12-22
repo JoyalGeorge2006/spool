@@ -67,6 +67,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
+import com.music.bitchord.ui.components.ArtworkCaptionScrim
+import com.music.bitchord.ui.components.LocalCaptionScrimBlur
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -503,6 +507,14 @@ private fun TopPickCard(
     // caption sits on its foot. The eyebrow is the kind's own colour on a drawn
     // card and a let-through white on a photo, so the same three lines read on
     // any of them.
+    //
+    // The caption sits on whatever the card drew, and a card can draw a grid of
+    // covers: white type straight on that is unreadable, which is what a scrim
+    // under the caption is for. The artwork is a haze source so the scrim can
+    // blur it as well as darken it, where the phone and the Blur effects switch
+    // allow; the gradient carries the text either way.
+    val captionHaze = remember { HazeState() }
+    val blurCaptions = LocalCaptionScrimBlur.current
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
@@ -510,10 +522,14 @@ private fun TopPickCard(
             .thumbnailBorder(TopPickShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
-            .contextClick(longPress),
+            .contextClick(longPress)
+            // One tag for every kind: the scrim test measures the card's own
+            // bounds rather than guessing where its foot is.
+            .testTag("top-pick-card"),
     ) {
-        val eyebrowColor: Color
-        val branded: Boolean
+        var eyebrowColor: Color = PhotoEyebrow
+        var branded = false
+        Box(Modifier.fillMaxSize().then(if (blurCaptions) Modifier.hazeSource(captionHaze) else Modifier)) {
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
                 PersonalStationArt(Modifier.fillMaxSize().testTag("station-art-drawn"))
@@ -552,19 +568,9 @@ private fun TopPickCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                // The caption sits on the picture's own darkened foot, as on
-                // Apple's photo cards, rather than on a band of flat black.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.45f),
-                                1f to Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
-                )
+                // The darkened foot is the shared scrim below, the same one every
+                // other kind draws, so a photo card and a collage card cannot
+                // drift apart again.
                 eyebrowColor = PhotoEyebrow
                 branded = false
             }
@@ -579,6 +585,7 @@ private fun TopPickCard(
                 branded = false
             }
         }
+        }
         if (branded) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
@@ -591,6 +598,10 @@ private fun TopPickCard(
                     .aspectRatio(730f / 484f),
             )
         }
+        ArtworkCaptionScrim(
+            modifier = Modifier.matchParentSize(),
+            hazeState = if (blurCaptions) captionHaze else null,
+        )
         CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
     }
 }
