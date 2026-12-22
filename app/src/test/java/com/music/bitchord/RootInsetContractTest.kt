@@ -43,7 +43,10 @@ class RootInsetContractTest {
         val oldTheme = AppSettings.themeMode.value
         AppSettings.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         val names = listOf("Listen", "Explore", "Library", "Search")
-        val target = listOf("Crimson Sky 1", "Jazz", "Golden Hour Drive", "Romance")[page]
+        // Search's idle page is Recent searches now: the browse moods and genres
+        // grid was removed on Joyal's instruction (Explore already carries it), so
+        // the deepest row this page has is the last recent search, not a mood card.
+        val target = listOf("Crimson Sky 1", "Jazz", "Golden Hour Drive", "Neon Skyline")[page]
         val name = "root_contract_${page}_${font}_${dark}_${resized}_${playing}"
         try {
             compose.setContent {

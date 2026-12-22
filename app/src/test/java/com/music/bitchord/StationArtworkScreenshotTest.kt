@@ -78,7 +78,10 @@ abstract class StationArtworkScreenshotTestBase {
         val taps=mutableListOf<TopPick>()
         compose.setContent { CompositionLocalProvider(LocalDensity provides Density(1f,if(large)2f else 1f)) {
             BitChordTheme(darkTheme=dark) {
-                Box(Modifier.width(width.dp).height(if(large)440.dp else 340.dp).background(MaterialTheme.colorScheme.background).testTag("station-frame")) {
+                // Tall enough for the card at its real 3:4. BitChord's cards are wider than
+                    // the ones this frame was sized for, so a short frame clamped their height
+                    // and the art measured 0.867 instead of 0.75.
+                    Box(Modifier.width(width.dp).height(if(large)640.dp else 420.dp).background(MaterialTheme.colorScheme.background).testTag("station-frame")) {
                     TopPicksShelf(picks,null,{pick,_->taps+=pick},null)
                 }
             }
