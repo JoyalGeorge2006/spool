@@ -39,6 +39,7 @@ jobs:
           :app:testDevDebugUnitTest \
           --tests 'com.music.bitchord.StatsPageRenderTest' \
           --tests 'com.music.bitchord.StatsRangeTest' \
+          --tests 'com.music.bitchord.AppIconPageRenderTest' \
           -Proborazzi.test.record=true --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/render.log
@@ -46,7 +47,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: stats-page-render
+        name: stats-and-icon-page-render
         path: app/build/outputs/roborazzi/
         if-no-files-found: warn
         retention-days: 14
