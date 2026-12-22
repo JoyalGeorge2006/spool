@@ -76,6 +76,18 @@ class LoudnessProcessor {
     private var trimTarget = 1f
 
     /**
+     * 1 normally, [DUCK_GAIN] while another app's sound is being heard over
+     * the music.
+     *
+     * It is a gain in this chain rather than the player's own volume because
+     * the crossfade owns that: it sets each player's volume on every frame of
+     * a blend, so a duck written there is overwritten a frame later, and a
+     * restore written there stomps the fade.
+     */
+    @Volatile
+    private var duckTarget = 1f
+
+    /**
      * Keeps the limiter running even with no gain of this stage's own to
      * apply. Set by [com.music.bitchord.playback.audio.DspChain] before every
      * block, on the audio thread, from whether the equaliser is shaping it.
@@ -86,6 +98,7 @@ class LoudnessProcessor {
     private var channelCount = 0
     private var currentGain = 1f
     private var currentTrim = 1f
+    private var currentDuck = 1f
     private var reduction = 1f
     private var glideCoef = 1f
     private var releaseCoef = 1f
@@ -106,6 +119,17 @@ class LoudnessProcessor {
      */
     fun setBlendTrim(value: Float) {
         trimTarget = value.coerceIn(MIN_TRIM, 1f)
+    }
+
+    /**
+     * Ducks this track for another app's sound, or brings it back.
+     *
+     * Glided like the blend trim, so a notification does not arrive as a
+     * click, and applied to both players of a crossfade pair: whichever one
+     * the listener is hearing is the one that has to go quiet.
+     */
+    fun setDuck(ducked: Boolean) {
+        duckTarget = if (ducked) DUCK_GAIN else 1f
     }
 
     fun onStreamBoundary() {
@@ -140,9 +164,11 @@ class LoudnessProcessor {
 
         val targetGain = targetGain()
         val targetTrim = trimTarget
+        val targetDuck = duckTarget
         if (snap) {
             currentGain = targetGain
             currentTrim = targetTrim
+            currentDuck = targetDuck
             snap = false
         }
         // Parked: nothing to scale and nothing that could clip. Returning before
@@ -154,11 +180,13 @@ class LoudnessProcessor {
         // it a fraction under unity for the rest of the track, and the chain
         // would never be bit-exact again after the EQ or normalization was
         // switched off.
-        if (!holdLimiter && targetGain == 1f && targetTrim >= 1f &&
-            abs(currentGain - 1f) < SETTLED && currentTrim >= 1f - SETTLED && reduction >= PARK_REDUCTION
+        if (!holdLimiter && targetGain == 1f && targetTrim >= 1f && targetDuck >= 1f &&
+            abs(currentGain - 1f) < SETTLED && currentTrim >= 1f - SETTLED &&
+            currentDuck >= 1f - SETTLED && reduction >= PARK_REDUCTION
         ) {
             currentGain = 1f
             currentTrim = 1f
+            currentDuck = 1f
             reduction = 1f
             return
         }
@@ -166,12 +194,14 @@ class LoudnessProcessor {
         val samples = block.samples
         var gain = currentGain
         var trim = currentTrim
+        var duck = currentDuck
         var gr = reduction
         var index = 0
         for (frame in 0 until frames) {
             gain += (targetGain - gain) * glideCoef
             trim += (targetTrim - trim) * glideCoef
-            val scale = gain * trim
+            duck += (targetDuck - duck) * glideCoef
+            val scale = gain * trim * duck
             var peak = 0f
             for (channel in 0 until channels) {
                 val magnitude = abs(samples[index + channel])
@@ -188,6 +218,7 @@ class LoudnessProcessor {
         }
         currentGain = gain
         currentTrim = trim
+        currentDuck = duck
         reduction = gr
     }
 
@@ -202,6 +233,9 @@ class LoudnessProcessor {
 
         /** Never let a trim request take more than 6 dB off a track. */
         private const val MIN_TRIM = 0.5f
+
+        /** How far the music goes down under another app's sound: about -14 dB. */
+        private const val DUCK_GAIN = 0.2f
 
         /** Time constant for gain and trim changes: long enough not to zipper. */
         private const val GLIDE_SECONDS = 0.04

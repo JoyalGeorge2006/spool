@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.audiofx.AudioEffect
@@ -13,6 +14,7 @@ import android.net.Uri
 import android.widget.Toast
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.music.bitchord.data.TelemetryProvenance
 import kotlinx.coroutines.sync.Mutex
@@ -561,6 +563,86 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+
+    // ---- Audio focus -------------------------------------------------------
+
+    /**
+     * The rules for another app taking the audio. See [AudioFocusPolicy].
+     *
+     * The request is this app's own now rather than each player's: Media3
+     * pauses on a focus loss and resumes only after a transient one, with
+     * nothing to say about which happened, and a listener reported music that
+     * stops when a notification arrives and never comes back. With the request
+     * here, every transition is a decision this app made and logged.
+     */
+    private val focusPolicy = AudioFocusPolicy()
+
+    private val focusRequest: AudioFocusRequest by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            // Android's own attributes, not Media3's: this is the platform's
+            // focus request, and the two types are different.
+            .setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            // The duck is this app's own, in the loudness chain, so the system
+            // need not pause us to duck for somebody else.
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener(::onFocusChange, Handler(Looper.getMainLooper()))
+            .build()
+    }
+
+    /** Asks for the audio. Called when the player is about to start, never on a pause. */
+    private fun requestAudioFocus(): Boolean =
+        runCatching {
+            audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }.getOrDefault(false)
+
+    private fun abandonAudioFocus() {
+        runCatching { audioManager?.abandonAudioFocusRequest(focusRequest) }
+    }
+
+    /**
+     * The phone's answer about the audio, applied.
+     *
+     * Ducks in the loudness chain rather than at the player's volume, because
+     * the crossfade owns that number. Every transition is logged against the
+     * track that is playing, so a phone that still stops can say which of the
+     * four events it sent.
+     */
+    private fun onFocusChange(event: Int) {
+        val target = player ?: return
+        val mapped = when (event) {
+            AudioManager.AUDIOFOCUS_GAIN -> FocusEvent.GAIN
+            AudioManager.AUDIOFOCUS_LOSS -> FocusEvent.LOSS
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> FocusEvent.TRANSIENT
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> FocusEvent.TRANSIENT_CAN_DUCK
+            else -> FocusEvent.OTHER
+        }
+        val decision = focusPolicy.onFocusChange(mapped, playing = target.playWhenReady)
+        TrackLog.d(
+            "BitChord",
+            "audio focus $mapped -> duck=${decision.duck} ${decision.transport}",
+            about = target.currentMediaItem?.mediaId,
+        )
+        decision.duck?.let { duck ->
+            loudnessA.setDuck(duck)
+            loudnessB.setDuck(duck)
+        }
+        when (decision.transport) {
+            FocusTransport.PAUSE -> target.setPlayWhenReady(
+                false,
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+            )
+            FocusTransport.RESUME -> target.play()
+            FocusTransport.NONE -> Unit
+        }
+        // A loss that was not transient is the other app's to keep: let it go,
+        // and the next play asks for it back.
+        if (mapped == FocusEvent.LOSS) abandonAudioFocus()
+    }
     private val bluetoothTracker by lazy { BluetoothAudioTracker(this) }
     private var currentAudioInputFormat: Format? = null
     private val outputDeviceCallback = object : AudioDeviceCallback() {
@@ -1129,6 +1211,20 @@ class PlaybackService : MediaLibraryService() {
          * on the audio, which is what the media notification shows too.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // The request is this app's, so it is asked for here: on the
+            // command that starts sound, not on the callback that reports it,
+            // which is seconds late for a YouTube track.
+            if (playWhenReady) {
+                requestAudioFocus()
+            } else if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                // A pause the listener asked for, or the app on their behalf.
+                // A pause taken for a focus loss keeps the request: the regain
+                // is what starts it again.
+                focusPolicy.onPausedByListener()
+                loudnessA.setDuck(false)
+                loudnessB.setDuck(false)
+                abandonAudioFocus()
+            }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
             // already sends a listener's play to the receiver. The phone goes
@@ -3285,7 +3381,7 @@ class PlaybackService : MediaLibraryService() {
         .setTrackSelector(audioOnlyTrackSelector(this))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
-        .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
+        .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ false)
         .setHandleAudioBecomingNoisy(ownsSession)
         // Keeps the CPU awake while this player is playing. Normal output gets
         // that from Android's audio server, but direct USB and AAudio exclusive
@@ -3360,7 +3456,9 @@ class PlaybackService : MediaLibraryService() {
      * the song you are listening to, which is whichever one the session is on.
      */
     private fun setSessionOwner(target: ExoPlayer, owns: Boolean) {
-        target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ owns)
+        // Focus is this service's own request now (see [focusRequest]), so
+        // neither player asks for it. Becoming-noisy stays with the session:
+        // unplugging headphones should pause the song you are hearing.
         target.setHandleAudioBecomingNoisy(owns)
     }
 
