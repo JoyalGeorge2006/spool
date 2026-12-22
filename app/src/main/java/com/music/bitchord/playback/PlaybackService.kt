@@ -7675,10 +7675,17 @@ class PlaybackService : MediaLibraryService() {
                 val lastStart = listenBrainzStartMs
                 val lastDuration = player?.duration?.takeIf { it > 0 }
                 CoroutineScope(Dispatchers.IO).launch {
-                    ListenBrainzManager.submitFinished(
-                        lbToken, lastSong, lastStart, System.currentTimeMillis(), lastDuration,
-                        AppSettings.listenBrainzPrimaryArtistOnly.value,
-                    )
+                    // A submit that fails on the way out is a scrobble that did
+                    // not go, not a reason to kill the process as it closes:
+                    // this scope is bare, with no handler under it.
+                    runCatching {
+                        ListenBrainzManager.submitFinished(
+                            lbToken, lastSong, lastStart, System.currentTimeMillis(), lastDuration,
+                            AppSettings.listenBrainzPrimaryArtistOnly.value,
+                        )
+                    }.onFailure { failure ->
+                        TrackLog.w("BitChord", "ListenBrainz submit failed: ${failure.message}", failure)
+                    }
                 }
             }
         }
