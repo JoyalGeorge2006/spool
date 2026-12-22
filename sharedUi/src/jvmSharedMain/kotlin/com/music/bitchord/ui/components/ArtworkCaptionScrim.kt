@@ -100,9 +100,11 @@ fun ArtworkCaptionScrim(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
+                        // Spread, because the two candidates take a list or a
+                        // vararg of stops and an array is neither on its own.
                         drawRect(
                             Brush.verticalGradient(
-                                if (edge == CaptionEdge.Bottom) {
+                                *if (edge == CaptionEdge.Bottom) {
                                     arrayOf(0f to Color.Transparent, 1f to Color.Black)
                                 } else {
                                     arrayOf(0f to Color.Black, 1f to Color.Transparent)
