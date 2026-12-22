@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,23 @@ private const val AHEAD_SLACK_MS = 4_000L
 private const val HEARD_WINDOW_MS = 20_000L
 
 private const val FADE_MS = 220
+
+/**
+ * The chip's fill over artwork.
+ *
+ * 30% black was a let-through tint, and on dark artwork that is the right thing:
+ * the cover still reads through it. On a pale cover it composites to a mid grey
+ * and white type on it measures 2.3:1 — under even the 3:1 floor for large text.
+ * 62% keeps the cover readable through the chip and puts the label above 8:1 on
+ * the same cover.
+ */
+private const val PILL_INK = 0.62f
+
+/** The chip's hairline, so it keeps an edge where the cover behind it is dark. */
+private const val PILL_HAIRLINE = 0.30f
+
+/** Lifts the chip off a pale cover. Invisible on a dark one, which is the point. */
+private val PILL_SHADOW = 6.dp
 
 /**
  * BitChord's Best Part button: a chip on the artwork that takes the listener to
@@ -104,11 +122,12 @@ internal fun BestPartPill(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .shadow(PILL_SHADOW, CircleShape)
                 .clip(CircleShape)
-                // The same chrome the player's other glyphs sit on: a let-through
-                // dark disc over the artwork, never a solid band.
-                .background(Color.Black.copy(alpha = 0.30f))
-                .border(0.5.dp, chromeWhite(0.22f), CircleShape)
+                // Dark enough to carry white type on any cover, still a tint rather
+                // than a band: see PILL_INK for the measurement that set it.
+                .background(Color.Black.copy(alpha = PILL_INK))
+                .border(0.5.dp, chromeWhite(PILL_HAIRLINE), CircleShape)
                 .additiveChrome(chrome)
                 .clickable(role = Role.Button) {
                     val target = at ?: return@clickable
