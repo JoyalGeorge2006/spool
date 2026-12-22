@@ -763,6 +763,13 @@ class PlaybackService : MediaLibraryService() {
     private var boundedCanonicalJob: Job? = null
     private var boundedContinuationJob: Job? = null
     private var boundedTopUpJob: Job? = null
+
+    /**
+     * Which user play request is current, so work that finishes late cannot
+     * rewrite the player around a track the listener has already left. Bumped
+     * in [onUserIntent] - the one place every user intent passes through.
+     */
+    private val playRequest = PlayRequest()
     /** Coalesced bounded edits waiting for CrossfadeController settlement. */
     private var boundedEditState = BoundedQueueEditState()
 
@@ -2090,7 +2097,10 @@ class PlaybackService : MediaLibraryService() {
     private fun newSessionPlayer(player: Player, crossfade: CrossfadeController) = SessionPlayer(
         player,
         crossfade,
-        onUserIntent = { partySync?.onLocalIntent() },
+        onUserIntent = {
+            playRequest.begin()
+            partySync?.onLocalIntent()
+        },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -2599,6 +2609,7 @@ class PlaybackService : MediaLibraryService() {
         // toggled before it lands reads the player's own rows, then this replaces them.
         boundedCanonicalJob?.cancel()
         QueueShuffle.clearCanonicalContext()
+        val canonicalStartedUnder = playRequest.current()
         boundedCanonicalJob = scope.launch(Dispatchers.Default) {
             val canonicalItems = registered.songs.mapIndexed { index, song ->
                 val canonical = song.copy(queueEntryId = "context:$contextToken:$index")
@@ -2609,7 +2620,15 @@ class PlaybackService : MediaLibraryService() {
                     newTier = QueueTier.CONTEXT,
                 )
             }
-            if (isActive) QueueShuffle.setCanonicalContext(canonicalItems)
+            if (!isActive) return@launch
+            if (!playRequest.isCurrent(canonicalStartedUnder)) {
+                TrackLog.w(
+                    "BitChord",
+                    "dropped a canonical context built before a newer play request",
+                )
+                return@launch
+            }
+            QueueShuffle.setCanonicalContext(canonicalItems)
         }
 
         val items = boundedMediaItems(plan, window)
@@ -2653,6 +2672,7 @@ class PlaybackService : MediaLibraryService() {
         // no account provenance until a fresh UI handoff supplies it.
         val identity = boundedContextRequest?.listenerGeneration ?: return
         if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return
+        val startedUnder = playRequest.current()
         boundedContinuationJob = scope.launch(
             com.music.bitchord.data.innertube.Innertube.listenerContext(identity),
         ) {
@@ -2691,6 +2711,17 @@ class PlaybackService : MediaLibraryService() {
                             playbackSourceId = source.id,
                         )
                     }
+                    if (!playRequest.isCurrent(startedUnder)) {
+                        // The page belongs to a context the listener has left.
+                        // Completing it would extend a queue nobody is on and
+                        // let a top-up publish around the track that is playing.
+                        TrackLog.w(
+                            "BitChord",
+                            "dropped a continuation page started before a newer play request",
+                        )
+                        boundedContextRegistry.fail(request)
+                        return@launch
+                    }
                     val result = boundedContextRegistry.complete(
                         request,
                         ContinuationPage(songs = songs, continuationToken = page.continuation),
@@ -2710,9 +2741,20 @@ class PlaybackService : MediaLibraryService() {
         if (boundedContextWindow == null || boundedContextToken == null) return
         boundedEditState = BoundedQueueEdits.requestTopUp(boundedEditState)
         if (boundedTopUpJob?.isActive == true) return
+        // The request this top-up belongs to. It appends to whatever is playing
+        // when it runs, so if the listener has played something else in the
+        // meantime it must not append anything at all.
+        val startedUnder = playRequest.current()
         boundedTopUpJob = scope.launch {
             if (ListenTogether.state.value.inParty) return@launch
             if (crossfade?.isTransitioning() == true) {
+                return@launch
+            }
+            if (!playRequest.isCurrent(startedUnder)) {
+                TrackLog.w(
+                    "BitChord",
+                    "dropped a queue top-up started before a newer play request",
+                )
                 return@launch
             }
             applyBoundedContextTopUp()
