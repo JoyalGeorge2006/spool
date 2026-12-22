@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,7 +19,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,19 +47,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The caption scrim, three ways, on one cover and one caption.
+ * The caption scrim, both ways, on one cover and one caption.
  *
- * Frame one draws the caption straight on the artwork. Frame two draws the
- * treatment it replaced: a plain two-stop black gradient over the lower half.
- * Frame three draws [ArtworkCaptionScrim] itself, the material that ships: a
- * twelve-stop eased ramp over 62% of the card with its floor at 0.90 when the
- * blur cannot run. Everything else in the three frames is identical, so the
+ * Frame one draws the caption straight on the artwork. Frame two draws
+ * [ArtworkCaptionScrim] itself, which is what ships: a black gradient from
+ * nothing at the card's middle to solid at the caption's edge, over the foot
+ * half of the card. Everything else in the two frames is identical, so the
  * only difference between them is the scrim.
  *
- * Robolectric has no RenderEffect, so the blur half of the material cannot be
- * drawn here and the third frame is the gradient alone — the same thing a
- * phone draws on Android 11 or with Blur effects off. The blurred frame is a
- * device capture, not this test.
+ * This test used to carry a third frame with the twelve-stop eased ramp that
+ * was tried in place of this one. The owner picked this one on his own cover
+ * and the ramp is gone, so the frame that showed it is gone with it: a test
+ * that draws material the app does not ship is a test that can pass while the
+ * app is wrong.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -119,19 +116,7 @@ class PlayerCaptionScrimFramesTest {
                 BitChordTheme(darkTheme = true) {
                     Row(Modifier.testTag("scrim-row")) {
                         Frame("1  No scrim", "frame-none") { }
-                        Frame("2  Old scrim: two-stop black gradient", "frame-old") {
-                            Box(
-                                Modifier.align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(0.5f)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color.Black),
-                                        ),
-                                    ),
-                            )
-                        }
-                        Frame("3  New scrim: 12-stop ramp, floor 0.90", "frame-new") {
+                        Frame("2  Shipped scrim: black gradient, solid at the foot", "frame-shipped") {
                             ArtworkCaptionScrim(
                                 modifier = Modifier.matchParentSize(),
                                 hazeState = null,
@@ -152,8 +137,7 @@ class PlayerCaptionScrimFramesTest {
         dir.mkdirs()
         compose.onNodeWithTag("scrim-row").captureRoboImage(File(dir, "player_scrim_sheet.png").absolutePath, options)
         compose.onNodeWithTag("frame-none").captureRoboImage(File(dir, "player_scrim_1_none.png").absolutePath, options)
-        compose.onNodeWithTag("frame-old").captureRoboImage(File(dir, "player_scrim_2_old.png").absolutePath, options)
-        compose.onNodeWithTag("frame-new").captureRoboImage(File(dir, "player_scrim_3_new.png").absolutePath, options)
+        compose.onNodeWithTag("frame-shipped").captureRoboImage(File(dir, "player_scrim_2_shipped.png").absolutePath, options)
         println("PLAYER-SCRIM frames written to ${dir.absolutePath}")
     }
 }
