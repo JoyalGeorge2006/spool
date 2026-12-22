@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
@@ -35,7 +36,8 @@ internal fun PlayerSwipePages(
     // time whether the page is a millimetre away and already still or a whole
     // width away and still moving, which is the "it snaps" half of the feel.
     // The spring keeps the velocity the finger left behind.
-    val settle = if (reduceMotion) tween(0) else spring(dampingRatio = 0.9f, stiffness = 400f)
+    val settle: AnimationSpec<Float> =
+        if (reduceMotion) tween(0) else spring(dampingRatio = 0.9f, stiffness = 400f)
     LaunchedEffect(selected) {
         if (pager.currentPage != selected.ordinal && !pager.isScrollInProgress) pager.animateScrollToPage(selected.ordinal, animationSpec = settle)
     }
