@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
@@ -53,9 +54,9 @@ class ContinuousCornerShape(
     bottomEnd: CornerSize,
     bottomStart: CornerSize,
     /**
-     * Kept for the call sites that named it. The curve no longer apportions
-     * anything between ramps and an arc - it has no arc - so this only scales
-     * how far the blend reaches in from the edge, 1 being the solved blend.
+     * Kept for the call sites that named it, and for the equality of two shapes
+     * that differ in it. It no longer changes the curve: the G3 blend is the
+     * solved one, shrunk only where the corner has no room for it.
      */
     val smoothing: Float = GLASS_CORNER_SMOOTHING,
 ) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
@@ -89,31 +90,35 @@ class ContinuousCornerShape(
         val h = size.height
         // A radius that fills the short side is a capsule end: an exact circle.
         val capsule = maxRadius
-        val scale = smoothing.coerceIn(0.2f, 1f)
+        // Each corner gets as much of the solved blend as its own sides can hold.
+        val kTopLeft = minOf(blendFit(topLeft, w), blendFit(topLeft, h))
+        val kTopRight = minOf(blendFit(topRight, w), blendFit(topRight, h))
+        val kBottomRight = minOf(blendFit(bottomRight, w), blendFit(bottomRight, h))
+        val kBottomLeft = minOf(blendFit(bottomLeft, w), blendFit(bottomLeft, h))
 
         val path = Path()
         // Clockwise from the top edge, each corner drawn from the edge running
         // into it ([inward] along that edge) to the edge leaving it ([outward]).
-        path.moveTo(topLeft * edgeReach(scale), 0f)
+        path.moveTo(topLeft * edgeReach(kTopLeft), 0f)
         path.corner(
             corner = Offset(w, 0f), radius = topRight,
             inward = Offset(1f, 0f), outward = Offset(0f, 1f),
-            capsuleRadius = capsule, scale = scale,
+            capsuleRadius = capsule, k = kTopRight,
         )
         path.corner(
             corner = Offset(w, h), radius = bottomRight,
             inward = Offset(0f, 1f), outward = Offset(-1f, 0f),
-            capsuleRadius = capsule, scale = scale,
+            capsuleRadius = capsule, k = kBottomRight,
         )
         path.corner(
             corner = Offset(0f, h), radius = bottomLeft,
             inward = Offset(-1f, 0f), outward = Offset(0f, -1f),
-            capsuleRadius = capsule, scale = scale,
+            capsuleRadius = capsule, k = kBottomLeft,
         )
         path.corner(
             corner = Offset.Zero, radius = topLeft,
             inward = Offset(0f, -1f), outward = Offset(1f, 0f),
-            capsuleRadius = capsule, scale = scale,
+            capsuleRadius = capsule, k = kTopLeft,
         )
         path.close()
         return Outline.Generic(path)
@@ -189,8 +194,28 @@ private const val G3_STEPS = 24
 private fun g3Curvature(t: Float): Float =
     (3f * t * t - 2f * t * t * t) + G3_BUMP * t * t * (1f - t) * (1f - t)
 
-/** How far in from the edge a corner of [radius] reaches, for the path's start. */
-private fun edgeReach(scale: Float): Float = 1f + (G3_EDGE - 1f) * scale
+/**
+ * How far in from the edge a corner reaches, in radii, at blend [k]. [k] is 1
+ * wherever the corner has room for the solved blend and shrinks when it does
+ * not; the whole half scales with it, so the curve keeps its shape and only
+ * gets tighter.
+ */
+private fun edgeReach(k: Float): Float = G3_EDGE * k
+
+/**
+ * How much of the solved blend a corner of [radius] has room for: two corners
+ * share every side, and each takes [edgeReach] plus a half along it, so a side
+ * of length [edge] holds a corner only while
+ * `2 * k * (G3_EDGE + G3_HALF_LENGTH) * radius <= edge`.
+ *
+ * Without this a large radius on a short side had both corners reaching past
+ * each other: the blends crossed and the path left its own bounds, which is
+ * what spilled the Top Picks cards' corners past their edges.
+ */
+private fun blendFit(radius: Float, edge: Float): Float {
+    if (radius <= 0f || edge <= 0f) return 1f
+    return (edge / (2f * (G3_EDGE + G3_HALF_LENGTH) * radius)).coerceIn(0.05f, 1f)
+}
 
 /**
  * One corner, from the end of the straight edge running into it to the start of
@@ -203,7 +228,7 @@ private fun Path.corner(
     inward: Offset,
     outward: Offset,
     capsuleRadius: Float,
-    scale: Float,
+    k: Float,
 ) {
     if (radius <= 0f) {
         lineTo(corner.x, corner.y)
@@ -213,15 +238,20 @@ private fun Path.corner(
         arcCorner(corner, radius, inward, outward)
         return
     }
-    val reach = edgeReach(scale) * radius
-    val start = corner + inward * reach
+    val reach = edgeReach(k) * radius
+    // [inward] points along the edge in the direction the path is travelling, so
+    // the blend starts that far *behind* the corner, on the edge.
+    val start = corner - inward * reach
     lineTo(start.x, start.y)
-    // In from the incoming edge to the bisector, then its mirror out to the
-    // outgoing edge: the same half walked twice, the second time backwards.
-    g3Half(corner, radius, inward, outward, scale).forEach { lineTo(it.x, it.y) }
-    val back = g3Half(corner, radius, outward, inward, scale)
-    for (i in back.indices.reversed()) {
-        val p = back[i]
+    // In from the incoming edge to the bisector, then the same half reflected
+    // across the bisector out to the outgoing edge. Reflecting rather than
+    // integrating a second half is what keeps the two exactly symmetric: the
+    // earlier second walk started on the wrong side of the corner and left the
+    // shape's own bounds.
+    val first = g3Half(corner, radius, inward, outward, k)
+    first.forEach { lineTo(it.x, it.y) }
+    for (i in first.indices.reversed()) {
+        val p = reflectAcrossBisector(corner, inward, outward, first[i])
         lineTo(p.x, p.y)
     }
 }
@@ -238,21 +268,24 @@ private fun g3Half(
     radius: Float,
     from: Offset,
     to: Offset,
-    scale: Float,
+    k: Float,
 ): List<Offset> {
-    val length = G3_HALF_LENGTH * radius * (0.4f + 0.6f * scale)
+    // The half is shorter at a smaller [k], so its curvature is correspondingly
+    // tighter: the profile still integrates to exactly 45 degrees, which is what
+    // lands the two halves on the bisector instead of short of it.
+    val length = G3_HALF_LENGTH * radius * k
     val ds = length / G3_STEPS
     // Heading starts straight along the edge, toward the corner.
     var hx = -from.x
     var hy = -from.y
-    var x = corner.x + from.x * edgeReach(scale) * radius
-    var y = corner.y + from.y * edgeReach(scale) * radius
+    var x = corner.x - from.x * edgeReach(k) * radius
+    var y = corner.y - from.y * edgeReach(k) * radius
     // Which way the heading turns to come round toward [to].
     val sign = if (hx * to.y - hy * to.x > 0f) 1f else -1f
     val points = ArrayList<Offset>(G3_STEPS)
     for (i in 0 until G3_STEPS) {
         val t = (i + 0.5f) / G3_STEPS
-        val angle = sign * g3Curvature(t) * ds / radius
+        val angle = sign * g3Curvature(t) * ds / (radius * k)
         val c = cos(angle)
         val sn = sin(angle)
         val nx = hx * c - hy * sn
@@ -264,6 +297,23 @@ private fun g3Half(
         points += Offset(x, y)
     }
     return points
+}
+
+/**
+ * [p] reflected across the corner's bisector - the line through [corner] halfway
+ * between the edge running in ([inward]) and the edge running out ([outward]).
+ */
+private fun reflectAcrossBisector(corner: Offset, inward: Offset, outward: Offset, p: Offset): Offset {
+    val ux0 = outward.x - inward.x
+    val uy0 = outward.y - inward.y
+    val n = hypot(ux0, uy0)
+    if (n <= 0f) return p
+    val ux = ux0 / n
+    val uy = uy0 / n
+    val vx = p.x - corner.x
+    val vy = p.y - corner.y
+    val d = vx * ux + vy * uy
+    return Offset(corner.x + 2f * d * ux - vx, corner.y + 2f * d * uy - vy)
 }
 
 /** A capsule end: the exact quarter circle a corner of half the short side is. */
