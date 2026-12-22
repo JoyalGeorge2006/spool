@@ -14,14 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.music.bitchord.ui.components.continuous
 import com.music.bitchord.ui.theme.BitChordTheme
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,9 +39,6 @@ import org.robolectric.annotation.GraphicsMode.Mode
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class CornerContinuityScreenshotTest {
 
-    @get:Rule
-    val compose = createComposeRule()
-
     private val radii = listOf(8.dp, 12.dp, 16.dp, 20.dp, 24.dp)
 
     @Test
@@ -53,46 +48,6 @@ class CornerContinuityScreenshotTest {
     fun corners_dark() = shot(dark = true)
 
     private fun shot(dark: Boolean) {
-        compose.setContent {
-            BitChordTheme(darkTheme = dark) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(
-                        text = "plain rounded (G1)",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        radii.forEach { r -> Cell(r, g3 = false) }
-                    }
-                    Text(
-                        text = "G3 continuous",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        radii.forEach { r -> Cell(r, g3 = true) }
-                    }
-                    // The same pair again, larger, so the shoulder is visible
-                    // without a magnifying glass: 24 is the sheet corner.
-                    Text(
-                        text = "24, larger",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        BigCell(24.dp, g3 = false)
-                        BigCell(24.dp, g3 = true)
-                    }
-                }
-            }
-        }
-        compose.waitForIdle()
         captureRoboImage("build/outputs/roborazzi/corners_${if (dark) "dark" else "light"}.png") {
             BitChordTheme(darkTheme = dark) {
                 Column(
@@ -103,9 +58,15 @@ class CornerContinuityScreenshotTest {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text("plain rounded (G1)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { radii.forEach { r -> Cell(r, g3 = false) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        radii.forEach { r -> Cell(r, g3 = false) }
+                    }
                     Text("G3 continuous", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { radii.forEach { r -> Cell(r, g3 = true) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        radii.forEach { r -> Cell(r, g3 = true) }
+                    }
+                    // 24 again, larger, so the shoulder is visible without a
+                    // magnifying glass: 24 is the sheet corner.
                     Text("24, larger", fontSize = 13.sp, color = MaterialTheme.colorScheme.onBackground)
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         BigCell(24.dp, g3 = false)

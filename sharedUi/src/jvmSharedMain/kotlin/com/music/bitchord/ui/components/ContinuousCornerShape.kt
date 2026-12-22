@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.tan
 
 /**
  * A G3 corner: the curvature has no step in it anywhere, not at the join with
@@ -168,7 +167,7 @@ private const val G3_MEAN = 0.5f + G3_BUMP / 30f
  * Path length of one half of a corner, in radii. The half turns exactly 45°, so
  * it is a quarter turn divided by the profile's mean curvature.
  */
-private const val G3_HALF_LENGTH = (Math.PI / 4.0).toFloat() / G3_MEAN
+private val G3_HALF_LENGTH = (Math.PI / 4.0).toFloat() / G3_MEAN
 
 /**
  * Where the blend leaves the straight edge, in radii, measured from the corner.
