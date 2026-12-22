@@ -605,6 +605,18 @@ jobs:
           }
         }
         PROOFEOF
+    # CaptionScrimScreenshotTest_light and _dark are deliberately not in the
+    # list below. Both abort the test JVM thirteen seconds in, with a fatal
+    # JniConstants "Class not found: java/nio/<Buffer>" out of Robolectric's
+    # native graphics, and an abort takes the whole record step with it: no
+    # frames, no failing test name, exit 134. They stay in the tree, and
+    # PlayerCaptionScrimFramesTest draws the same material for the comparison.
+    #
+    # Nothing may sit between the arguments of the gradle command below: a #
+    # comment inside a backslash-continued line ends the command, and the
+    # arguments after it run as their own commands. That is how this step ended
+    # up compiling with the 380 MB heap from gradle.properties instead of the
+    # six gigabytes on the last line, and dying of it.
     - name: Record the screenshots
       run: |
         set -o pipefail
@@ -616,14 +628,6 @@ jobs:
           --tests 'com.music.bitchord.ListenTogetherLandingMockTest' \
           --tests 'com.music.bitchord.RadioAndBarMockTest' \
           --tests 'com.music.bitchord.ProfileAvatarMockTest' \
-          # CaptionScrimScreenshotTest_light and _dark are deliberately not
-          # listed. Both abort the test JVM thirteen seconds in, with a fatal
-          # JniConstants "Class not found: java/nio/IntBuffer" out of
-          # Robolectric's native graphics, and an abort takes the whole record
-          # step with it: no frames, no failing test name, exit 134. They are
-          # kept in the tree, and PlayerCaptionScrimFramesTest below draws the
-          # same material for the comparison, so nothing is lost from the
-          # record while the abort is being traced.
           --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
           --tests 'com.music.bitchord.V6ScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=1 \
