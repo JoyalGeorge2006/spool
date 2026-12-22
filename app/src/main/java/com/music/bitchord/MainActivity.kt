@@ -1642,15 +1642,22 @@ private fun BitChordApp(
         scope.launch {
             if (refusedByHost()) return@launch
             val c = controller ?: return@launch
-            val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
-                ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-            val currentIndex = c.currentMediaItemIndex
-            val oneOffQueue = QueueCoordinator.buildOneOffQueue(
-                currentTimeline = currentTimeline,
-                currentIndex = currentIndex,
-                tappedSong = song,
-                source = source,
-            )
+            // Building the one-off queue is a list walk plus a conversion per
+            // track, and it used to run on the frame that handled the tap. The
+            // queue the player already holds is read here; the build itself
+            // happens off the main thread, so the tap's own frame is free to
+            // answer while the queue is assembled.
+            val held = player.queue
+            val oneOffQueue = withContext(Dispatchers.Default) {
+                val currentTimeline = held.takeIf { it.size == c.mediaItemCount }
+                    ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+                QueueCoordinator.buildOneOffQueue(
+                    currentTimeline = currentTimeline,
+                    currentIndex = c.currentMediaItemIndex,
+                    tappedSong = song,
+                    source = source,
+                )
+            }
             c.playSongs(oneOffQueue, 0)
             // Start radio in the mini-player; the user opens the full view by tapping it.
         }

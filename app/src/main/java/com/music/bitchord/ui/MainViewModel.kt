@@ -13,6 +13,7 @@ import com.music.bitchord.auth.sessionId
 import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.HomeFeedCache
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
@@ -1926,15 +1927,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadTopPicks(identity, rebuild = false)
         viewModelScope.launch(Innertube.listenerContext(listenerGeneration)) {
             if (!isCurrentHomeLoad(identity, generation)) return@launch
+            // Paint the feed this listener was last shown, then replace it with
+            // the live one. A cold start used to be an empty page until one
+            // 415 KB browse came back and parsed; the shelves behind it change
+            // slowly enough that last session's are a better first frame than
+            // no frame at all.
+            val cacheFile = File(getApplication<Application>().filesDir, HOME_FEED_FILE)
+            val cached = withContext(Dispatchers.IO) { HomeFeedCache.read(cacheFile, identity) }
+            val paintedFromCache = cached != null && isCurrentHomeLoad(identity, generation)
+            if (paintedFromCache) _home.value = UiState.Success(cached!!)
             launch {
                 try {
                     YtMusicRepository.home()
                         .onSuccess { feed ->
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
-                            publishHomeShelves(feed.shelves)
+                            if (paintedFromCache) {
+                                // Replace, never append: the shelves on screen are
+                                // last session's, and appending would keep both.
+                                homeSeenTitles.clear()
+                                feed.shelves.forEach { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                                _home.value = UiState.Success(feed.shelves)
+                            } else {
+                                publishHomeShelves(feed.shelves)
+                            }
+                            withContext(Dispatchers.IO) { HomeFeedCache.write(cacheFile, identity, feed.shelves) }
                         }
                         .onFailure { failure ->
+                            // A failure with a feed already on screen is a refresh
+                            // that did not land, not a page that cannot load.
                             if (isCurrentHomeLoad(identity, generation) && _home.value !is UiState.Success) {
                                 _home.value = UiState.Error(failure.friendly())
                             }
@@ -2132,7 +2153,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun buildTopPicks(identity: String?, generation: Long): List<TopPick>? {
         // Home's first page may already hold the account's mixes; give it a
         // moment to land so the builder reads them off it instead of asking.
-        val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
+        // A feed that has not landed in this long is not worth gating the row
+        // on: the builder asks the mixes page directly instead, which costs one
+        // request but gets the row on screen seconds earlier on a cold start.
+        val shelves = withTimeoutOrNull(1_500L) { _home.first { it !is UiState.Loading } }
             .let { (it as? UiState.Success)?.data.orEmpty() }
         // The taste profile the mood stations steer by, rebuilt from this
         // device's own record and kept on it — a failed build leaves
@@ -2942,6 +2966,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v5.json"
+
+        /** The last feed this listener was shown — see [HomeFeedCache]. */
+        private const val HOME_FEED_FILE = "home_feed_v1.json"
         private const val TASTE_FILE = "taste_profile_v1.json"
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */
