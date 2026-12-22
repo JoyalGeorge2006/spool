@@ -48,21 +48,7 @@ jobs:
         api-level: ${{ inputs.api_level || '34' }}
         arch: x86_64
         profile: pixel_6
-        script: |
-          set -x
-          mkdir -p emulator-screens emulator-diagnostics
-          status=0
-          ./gradlew --init-script /tmp/platform.gradle :app:connectedDevDebugAndroidTest \
-            -Pandroid.testInstrumentationRunnerArguments.class=com.music.bitchord.MiniPlayerDeviceShotTest,com.music.bitchord.CaptionScrimDeviceTest \
-            --no-daemon || status=$?
-          echo "test exit $status" | tee emulator-diagnostics/test-exit.txt
-          adb -s emulator-5554 shell run-as app.spool.music.dev ls files 2>/dev/null || true
-          adb -s emulator-5554 pull /sdcard/Android/data/app.spool.music.dev/files/. emulator-screens/ || true
-          adb -s emulator-5554 exec-out screencap -p > emulator-screens/after-test-screen.png || true
-          adb -s emulator-5554 logcat -d > emulator-diagnostics/logcat.txt || true
-          cp -r app/build/outputs/androidTest-results emulator-diagnostics/ 2>/dev/null || true
-          ls -l emulator-screens
-          exit $status
+        script: bash .github/scripts/device-shot.sh
     - name: Upload screenshots
       if: always()
       uses: actions/upload-artifact@v4
