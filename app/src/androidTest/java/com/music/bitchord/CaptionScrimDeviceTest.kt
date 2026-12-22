@@ -24,6 +24,7 @@ import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.WatchTarget
 import com.music.bitchord.ui.components.LocalCaptionScrimBlur
+import com.music.bitchord.ui.components.LocalCaptionScrimEnabled
 import com.music.bitchord.ui.screens.TopPicksShelf
 import com.music.bitchord.ui.theme.BitChordTheme
 import java.io.File
@@ -150,6 +151,43 @@ class CaptionScrimDeviceTest {
         (0.2126 * android.graphics.Color.red(color) +
             0.7152 * android.graphics.Color.green(color) +
             0.0722 * android.graphics.Color.blue(color)) / 255.0
+
+    /**
+     * The card as it was before the scrim existed: same card, same cover, same
+     * caption, with the material switched off. The "before" frame of the
+     * comparison the owner asked for.
+     */
+    @Test fun captionScrimBefore() {
+        instrumentation.uiAutomation.executeShellCommand("cmd uimode night no").close()
+        val covers = busyCovers()
+        val picks = picks(covers)
+        compose.activity.runOnUiThread {
+            compose.activity.setContent {
+                CompositionLocalProvider(
+                    LocalCaptionScrimBlur provides false,
+                    LocalCaptionScrimEnabled provides false,
+                ) {
+                    BitChordTheme(darkTheme = false) {
+                        Box(
+                            Modifier.width(390.dp).height(420.dp)
+                                .background(MaterialTheme.colorScheme.background)
+                                .testTag("scrim-frame"),
+                        ) {
+                            TopPicksShelf(picks, null, { _, _ -> }, null)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("Daily").fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithTag("top-pick-card", useUnmergedTree = true)
+                    .fetchSemanticsNodes().size >= 2
+        }
+        Thread.sleep(1500)
+        compose.waitForIdle()
+        shot("caption_scrim_device_before")
+    }
 
     @Test fun captionScrimBlurOnDevice() {
         instrumentation.uiAutomation.executeShellCommand("cmd uimode night no").close()

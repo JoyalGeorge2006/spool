@@ -29,6 +29,16 @@ import dev.chrisbanes.haze.hazeEffect
  */
 val LocalCaptionScrimBlur = staticCompositionLocalOf { false }
 
+/**
+ * Whether a caption draws the scrim at all.
+ *
+ * True everywhere in the app: the scrim is the material, not an option. It
+ * exists so the card can also be drawn as it was before the scrim — which is
+ * what the "before" frame of a comparison has to be, rather than a second card
+ * drawn to look like one.
+ */
+val LocalCaptionScrimEnabled = staticCompositionLocalOf { true }
+
 /** Which edge of the card the caption sits on, and so which edge the scrim darkens. */
 enum class CaptionEdge { Top, Bottom }
 
@@ -86,6 +96,7 @@ fun ArtworkCaptionScrim(
     edge: CaptionEdge = CaptionEdge.Bottom,
     extent: Float = SCRIM_EXTENT,
 ) {
+    if (!LocalCaptionScrimEnabled.current) return
     val blurred = LocalCaptionScrimBlur.current && hazeState != null
     Box(modifier.fillMaxSize()) {
         if (blurred) {
