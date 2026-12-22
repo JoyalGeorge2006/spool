@@ -21,6 +21,15 @@ tasks.withType<Test>().configureEach {
     // Diagnose native JNI buffer-class aborts without replacing the real
     // loader, native graphics, SDK34 tests, heap, or complete test inventory.
     jvmArgs("-XX:ErrorFile=hs_err_pid%p.log")
+    // Robolectric downloads its android-all jar at test runtime from Maven
+    // Central by default, and Central's rate limiting has now failed a whole
+    // proof run with "Failed to fetch maven artifact". Google's mirror of the
+    // same repository serves the same artifacts, so point Robolectric at it —
+    // the same fix the build's own repositories already carry.
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+    )
     testLogging {
         events("started", "passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
