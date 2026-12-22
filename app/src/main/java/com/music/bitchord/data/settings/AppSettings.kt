@@ -590,6 +590,15 @@ object AppSettings {
     val glassPerformance = MutableStateFlow(false)
 
     /**
+     * Which material the blurred surfaces are drawn in, while [blurEffects] is on.
+     * [SurfaceMaterial.GLASS] is BitChord's liquid glass - the sampled backdrop
+     * with its lens refraction and its rim. [SurfaceMaterial.FROSTED] is Spool's
+     * own frost: the same backdrop sampled and blurred, tinted with our own
+     * alphas, and no lens. Blur off draws neither, as it always has.
+     */
+    val surfaceMaterial = MutableStateFlow(SurfaceMaterial.GLASS)
+
+    /**
      * Blurs what scrolls under the status bar and the top controls, easing out
      * just below them, instead of fading it to the page colour. A Liquid Glass
      * option, honoured only while [liquidGlass] is on. Off by default: it costs
@@ -1202,6 +1211,11 @@ object AppSettings {
         disableBlendEffects.value = true // Flat design: blend effects off, always.
         liquidGlass.value = false // Flat design: liquid glass removed.
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
+        surfaceMaterial.value = runCatching {
+            SurfaceMaterial.valueOf(
+                prefs.getString(KEY_SURFACE_MATERIAL, null) ?: SurfaceMaterial.GLASS.name,
+            )
+        }.getOrDefault(SurfaceMaterial.GLASS)
         progressiveBlur.value = false // Flat design: progressive blur removed.
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1763,6 +1777,11 @@ object AppSettings {
     fun setGlassPerformance(value: Boolean) {
         glassPerformance.value = value
         prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
+    }
+
+    fun setSurfaceMaterial(value: SurfaceMaterial) {
+        surfaceMaterial.value = value
+        prefs.edit().putString(KEY_SURFACE_MATERIAL, value.name).apply()
     }
 
     fun setHighPerformanceMode(value: Boolean) {
@@ -2571,6 +2590,7 @@ object AppSettings {
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
+    private const val KEY_SURFACE_MATERIAL = "surface_material"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
@@ -2644,5 +2664,9 @@ object AppSettings {
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
 
-
-
+/**
+ * The two surface materials the app can draw, chosen in Appearance while blur
+ * effects are on. [GLASS] is BitChord's liquid glass; [FROSTED] is Spool's own
+ * frost, which is what this fork drew before the port.
+ */
+enum class SurfaceMaterial { GLASS, FROSTED }

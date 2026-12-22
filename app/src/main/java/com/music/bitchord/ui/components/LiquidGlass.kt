@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.SurfaceMaterial
 import com.music.bitchord.ui.components.backdrop.Backdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.drawBackdrop
@@ -40,6 +41,12 @@ import androidx.compose.ui.unit.dp
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
+
+/**
+ * Which material a glass surface is drawn in - see [AppSettings.surfaceMaterial].
+ * Provided once, at the root; every [liquidGlass] surface reads it.
+ */
+val LocalSurfaceMaterial = staticCompositionLocalOf { SurfaceMaterial.GLASS }
 
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
@@ -222,11 +229,17 @@ fun Modifier.liquidGlass(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    // Our own frost, chosen in Appearance: the same backdrop, blurred harder and
+    // tinted with our alphas, and no lens - the refraction shader is what makes
+    // the glass read as glass, so leaving it out is what makes this the other
+    // material rather than the same one turned down.
+    val frosted = LocalSurfaceMaterial.current == SurfaceMaterial.FROSTED
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
-    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
+    val frostOnly = glassPerformance || frosted
+    val resolutionScale = if (frostOnly) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
+    val blurRadiusDp = if (frostOnly) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
@@ -235,7 +248,9 @@ fun Modifier.liquidGlass(
     } else {
         Color(0xFF121212)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(
+        alpha = if (frosted) FrostMaterial.frostTintAlpha(themeTint) else SURFACE_OPACITY,
+    )
 
     return drawBackdrop(
         backdrop = backdrop,
@@ -243,7 +258,7 @@ fun Modifier.liquidGlass(
         effects = {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
             blur(blurPx)
-            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!frostOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
@@ -252,7 +267,8 @@ fun Modifier.liquidGlass(
                 )
             }
         },
-        highlight = { Highlight.Default },
+        // The rim is the glass's own; our frost never had one.
+        highlight = if (frosted) null else ({ Highlight.Default }),
         shadow = { Shadow.Default },
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)

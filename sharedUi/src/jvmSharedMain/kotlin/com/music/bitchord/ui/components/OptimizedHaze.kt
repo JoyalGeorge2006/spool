@@ -30,6 +30,10 @@ object FrostMaterial {
     const val LightTintAlpha = 0.55f
     val BlurRadius = 24.dp
 
+    /** How much of the container colour sits over the frost, by its luminance. */
+    fun frostTintAlpha(containerColor: Color): Float =
+        if (containerColor.luminance() >= 0.5f) LightTintAlpha else DarkTintAlpha
+
     fun style(containerColor: Color): HazeStyle = HazeStyle(
         blurRadius = BlurRadius,
         backgroundColor = containerColor,
