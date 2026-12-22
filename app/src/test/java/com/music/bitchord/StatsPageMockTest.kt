@@ -70,23 +70,27 @@ class StatsPageMockTest {
 
     @get:Rule val compose = createComposeRule()
 
-    @Test fun populatedLight() = shot("stats_page_light", dark = false, fill = Fill.Populated, hour = HourChart.Bars)
+    @Test fun populatedLight() = shot("stats_page_light", dark = false, fill = Fill.Populated, hour = HourChart.Bars, scroll = 0)
 
-    @Test fun populatedDark() = shot("stats_page_dark", dark = true, fill = Fill.Populated, hour = HourChart.Bars)
+    @Test fun populatedLightBelow() = shot("stats_page_light_below", dark = false, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1000)
 
-    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial)
+    @Test fun populatedDark() = shot("stats_page_dark", dark = true, fill = Fill.Populated, hour = HourChart.Bars, scroll = 0)
 
-    @Test fun emptyLight() = shot("stats_empty_light", dark = false, fill = Fill.Empty, hour = HourChart.Bars)
+    @Test fun populatedDarkBelow() = shot("stats_page_dark_below", dark = true, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1000)
 
-    @Test fun oneSongLight() = shot("stats_one_song_light", dark = false, fill = Fill.OneSong, hour = HourChart.Bars)
+    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial, scroll = 1000)
+
+    @Test fun emptyLight() = shot("stats_empty_light", dark = false, fill = Fill.Empty, hour = HourChart.Bars, scroll = 0)
+
+    @Test fun oneSongLight() = shot("stats_one_song_light", dark = false, fill = Fill.OneSong, hour = HourChart.Bars, scroll = 0)
 
     @Test fun entryLight() = captureRoboImage("build/outputs/roborazzi/stats_entry_light.png") {
         BitChordTheme(darkTheme = false) { EntryMock() }
     }
 
-    private fun shot(name: String, dark: Boolean, fill: Fill, hour: HourChart) {
+    private fun shot(name: String, dark: Boolean, fill: Fill, hour: HourChart, scroll: Int) {
         captureRoboImage("build/outputs/roborazzi/$name.png") {
-            BitChordTheme(darkTheme = dark) { StatsPageMock(dark, fill, hour) }
+            BitChordTheme(darkTheme = dark) { StatsPageMock(dark, fill, hour, scroll) }
         }
     }
 
@@ -97,14 +101,14 @@ class StatsPageMockTest {
     // ── the page ────────────────────────────────────────────────────────────
 
     @Composable
-    private fun StatsPageMock(dark: Boolean, fill: Fill, hour: HourChart) {
+    private fun StatsPageMock(dark: Boolean, fill: Fill, hour: HourChart, scroll: Int) {
         val scheme = MaterialTheme.colorScheme
         val populated = fill == Fill.Populated
         Column(
             Modifier
                 .fillMaxSize()
                 .background(scheme.background)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(initial = scroll))
                 .padding(bottom = 28.dp),
         ) {
             PageTitle("Stats")
@@ -167,23 +171,32 @@ class StatsPageMockTest {
     @Composable
     private fun RangeChips() {
         val scheme = MaterialTheme.colorScheme
-        Row(
+        Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("1 week", "1 month", "3 months", "6 months").forEachIndexed { index, label ->
-                val selected = index == 0
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (selected) scheme.onBackground else scheme.surfaceContainerLow)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) scheme.background else scheme.onSurface,
-                    )
+            listOf(
+                listOf("1 week", "1 month", "3 months"),
+                listOf("6 months", "1 year", "All time"),
+            ).forEachIndexed { rowIndex, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { columnIndex, label ->
+                        val selected = rowIndex == 0 && columnIndex == 0
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) scheme.onBackground else scheme.surfaceContainerLow)
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) scheme.background else scheme.onSurface,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -270,7 +283,7 @@ class StatsPageMockTest {
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(size = 56)
+            Cover(size = 56, circle = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -726,11 +739,11 @@ class StatsPageMockTest {
 
     /** A stand-in for artwork: the real page draws the track's own cover. */
     @Composable
-    private fun Cover(size: Int) {
+    private fun Cover(size: Int, circle: Boolean = false) {
         Box(
             Modifier
                 .size(size.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(if (circle) CircleShape else RoundedCornerShape(10.dp))
                 .background(
                     Brush.linearGradient(
                         listOf(Color(0xFFE45A6E), Color(0xFFFFA45C), Color(0xFF7A3CC2)),
