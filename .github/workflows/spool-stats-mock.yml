@@ -1,0 +1,51 @@
+name: Stats page mockups (branch, nothing built)
+# Renders the stats-page mockups only: no app change, no APK, no tag, no
+# release. The screenshots are the whole output.
+on:
+  push:
+    branches: [stats-mock]
+  workflow_dispatch:
+
+jobs:
+  mockups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+    - name: Prepare exact compatible Android SDK
+      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+    - name: Write bounded JVM init script
+      run: |
+        cat > /tmp/platform.gradle <<'PROOFEOF'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        PROOFEOF
+    - name: Record the mockups
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:testDevDebugUnitTest \
+          --tests 'com.music.bitchord.StatsPageMockTest' \
+          -Proborazzi.test.record=true --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/mock.log
+    - name: Upload the mockups
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: stats-page-mockups
+        path: app/build/outputs/roborazzi/
+        if-no-files-found: warn
+        retention-days: 14
