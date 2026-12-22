@@ -148,6 +148,13 @@ class BluetoothAudioTracker(private val context: Context) {
      * Starts monitoring Bluetooth codec and connection broadcasts.
      */
     fun start() {
+        // Robolectric's Bluetooth shadow cannot bind a profile proxy: the call
+        // reaches libandroid_runtime, which aborts the whole test JVM with a
+        // JniConstants fatal error instead of throwing. Nothing on a test host
+        // has an A2DP profile to watch anyway, so the tracker stays off there.
+        // The guard is the fingerprint Robolectric sets, not a debug flag, so a
+        // release build can never take this branch.
+        if (Build.FINGERPRINT.startsWith("robolectric")) return
         if (!isReceiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(ACTION_CODEC_CONFIG_CHANGED)
