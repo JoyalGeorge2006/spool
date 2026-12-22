@@ -80,7 +80,7 @@ class StatsPageMockTest {
 
     @Test fun populatedDarkBelow() = shot("stats_page_dark_below", dark = true, fill = Fill.Populated, hour = HourChart.Bars, scroll = 1000)
 
-    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial, scroll = 1180)
+    @Test fun hourRadialLight() = shot("stats_hour_radial_light", dark = false, fill = Fill.Populated, hour = HourChart.Radial, scroll = 1360)
 
     @Test fun emptyLight() = shot("stats_empty_light", dark = false, fill = Fill.Empty, hour = HourChart.Bars, scroll = 0)
 
@@ -508,7 +508,12 @@ class StatsPageMockTest {
             0.28f, 0.2f, 0.18f, 0.26f, 0.4f, 1f, 0.72f, 0.5f,
             0.42f, 0.38f, 0.44f, 0.52f, 0.66f, 0.58f, 0.3f, 0.12f,
         )
-        Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val centre = Offset(size.width / 2f, size.height / 2f)
