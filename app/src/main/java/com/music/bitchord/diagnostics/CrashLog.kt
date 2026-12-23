@@ -28,6 +28,8 @@ object CrashLog {
 
     private val lock = Any()
     @Volatile private var file: File? = null
+    /** Kept for the storage block in [report], which needs a context to measure folders. */
+    @Volatile private var appContext: Context? = null
     @Volatile private var prefs: SharedPreferences? = null
 
     private val _safeMode = MutableStateFlow(false)
@@ -42,6 +44,7 @@ object CrashLog {
     fun init(context: Context) {
         runCatching {
             val app = context.applicationContext
+            appContext = app
             file = File(File(app.filesDir, "diagnostics").apply { mkdirs() }, FILE)
             prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             _safeMode.value = CrashPolicy.safeMode(crashTimes(), System.currentTimeMillis())
@@ -73,6 +76,9 @@ object CrashLog {
             head.forEach { appendLine(it) }
             appendLine("crashes in the last 15 minutes: ${CrashPolicy.recent(crashTimes(), System.currentTimeMillis()).size}")
             appendLine("safe mode: $isSafeMode")
+            // What the app's user data is made of: the one question a single
+            // total in Settings cannot answer.
+            appContext?.let { context -> runCatching { append(StorageSizes.block(context)) } }
             appendLine()
             append(body.ifBlank { "(no entries saved yet)\n" })
         }
