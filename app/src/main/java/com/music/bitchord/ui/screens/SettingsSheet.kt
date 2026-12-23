@@ -526,6 +526,11 @@ fun SettingsScreen(
             SearchableSettingsGroup(search, shape = HomeGroupShape, dividerInset = BARE_TEXT_INSET) {
                 row("Account", "profile", "youtube", "signed in") {
                     SettingsRow(iconTile = false, monochromeBadge = true, icon = SfIcons.Person,
+                        // The face is not an icon: the approved detail rows drop
+                        // the icon slot entirely (SettingsRow skips it when
+                        // detail && !showIconInDetail), which is how the avatar
+                        // could go missing here while the profile page kept it.
+                        showIconInDetail = true,
                         // The listener's own face where the glyph used to sit,
                         // with the glyph underneath it while the photo loads.
                         iconContent = {

@@ -44,7 +44,10 @@ fun AccountAvatar(
     modifier: Modifier = Modifier,
 ) {
     val initials = rememberInitials(name)
-    val hasPhoto = signedIn && !photoUrl.isNullOrBlank()
+    // The photo is the account's, so it is drawn whenever there is one: the
+    // signed-in flag can still be false on the frame the account arrives, and
+    // gating the photo on it showed a glyph over a face the app already had.
+    val hasPhoto = !photoUrl.isNullOrBlank()
     // Initials are the fallback for a signed-in account with no photo; the
     // glyph is what a signed-out row shows, since there is nobody to name.
     val tint = if (signedIn && initials.isNotEmpty()) tintFor(name.orEmpty()) else null
