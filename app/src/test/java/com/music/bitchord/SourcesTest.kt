@@ -19,6 +19,8 @@ import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.StreamRequest
 import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -1144,6 +1146,10 @@ class SourcesTest {
         private val format: StreamFormat?,
         override val kind: SourceKind = SourceKind.JIOSAAVN,
         private val candidates: List<Song>? = null,
+        /** Completed once this source's delay is over and it is about to answer. */
+        private val arrived: CompletableDeferred<Unit>? = null,
+        /** When set, the answer is held until this completes — how a test makes two answers simultaneous. */
+        private val holdUntil: CompletableDeferred<Unit>? = null,
     ) : MusicSource {
         override val configId = displayName
         var asked = false
@@ -1166,6 +1172,8 @@ class SourcesTest {
                 cancelled = true
                 throw e
             }
+            arrived?.complete(Unit)
+            holdUntil?.await()
             if (format == null) return emptyList()
             return candidates ?: listOf(
                 Song(
@@ -1343,11 +1351,30 @@ class SourcesTest {
      */
     @Test
     fun `prefers the better of two answers that arrive together`() = runBlocking {
-        val worse = FakeSource("Ricky's Addon", answerAfterMs = 5, format = StreamFormat("mp3", kbps = 128))
-        val better = FakeSource("JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
-        val (source, stream) = SourceResolver.bestAcross(
-            listOf(worse, better), raceTarget(), StreamRequest.Lossless,
-        )!!
+        // Released by one gate rather than by two five-millisecond delays that
+        // only usually coincide. The race is decided by whichever answer is
+        // complete when it is looked at, and on a loaded runner the slower
+        // source's delay can finish first — which is not the case this test is
+        // about. Held at the gate, both answers are in hand before the race is
+        // decided, so the ranking between them is what is measured.
+        val gate = CompletableDeferred<Unit>()
+        val worseArrived = CompletableDeferred<Unit>()
+        val betterArrived = CompletableDeferred<Unit>()
+        val worse = FakeSource(
+            "Ricky's Addon", answerAfterMs = 5, format = StreamFormat("mp3", kbps = 128),
+            arrived = worseArrived, holdUntil = gate,
+        )
+        val better = FakeSource(
+            "JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320),
+            arrived = betterArrived, holdUntil = gate,
+        )
+        val raced = async {
+            SourceResolver.bestAcross(listOf(worse, better), raceTarget(), StreamRequest.Lossless)
+        }
+        worseArrived.await()
+        betterArrived.await()
+        gate.complete(Unit)
+        val (source, stream) = raced.await()!!
         assertEquals("JioSaavn", source.displayName)
         assertEquals(320, stream.format.kbps)
     }
