@@ -537,7 +537,9 @@ internal fun GlassSelectionPill(
         modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
-            // No lens: the glass's refraction went with the glass.
+            // No lens: the glass's refraction went with the glass, so there is
+            // nothing for the effect list to do.
+            effects = {},
             highlight = {
                 val alpha = motion.material * rimOf(motion.glassPresence)
                 if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
