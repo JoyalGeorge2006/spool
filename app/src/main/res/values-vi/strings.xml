@@ -166,6 +166,8 @@
     <string name="spatial_audio_subtitle">Mở rộng âm trường stereo cho cảm giác đắm chìm hơn</string>
     <string name="spatial_audio_atmos_subtitle">Tạm dừng ở bản nhạc này — Dolby Atmos vốn đã có âm thanh không gian</string>
     <string name="animated_cover_cellular">Phát ảnh bìa động qua dữ liệu di động</string>
+    <string name="replay_sound_on">Bật nhạc nền</string>
+    <string name="replay_sound_off">Tắt nhạc nền</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Bài hát, nghệ sĩ, album và thể loại hàng đầu của bạn</string>
     <string name="work_out_genres">Phân tích thể loại</string>

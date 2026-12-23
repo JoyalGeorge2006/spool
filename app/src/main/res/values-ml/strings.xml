@@ -211,6 +211,8 @@
     <string name="spatial_audio_subtitle">കൂടുതൽ ആഴമായ അനുഭവത്തിനായി സ്റ്റീരിയോ ട്രാക്കുകൾ വിടർത്തുന്നു</string>
     <string name="spatial_audio_atmos_subtitle">ഈ ട്രാക്കിനായി നിർത്തിവച്ചിരിക്കുന്നു — Dolby Atmos ഇതിനകം spatial ആണ്</string>
     <string name="animated_cover_cellular">മൊബൈൽ ഡാറ്റയിൽ ആനിമേറ്റഡ് കവർ പ്ലേ ചെയ്യുക</string>
+    <string name="replay_sound_on">സൗണ്ട്ട്രാക്ക് ഓണാക്കുക</string>
+    <string name="replay_sound_off">സൗണ്ട്ട്രാക്ക് ഓഫാക്കുക</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">നിങ്ങളുടെ മുൻനിര പാട്ടുകൾ, ആർട്ടിസ്റ്റുകൾ, ആൽബങ്ങൾ, ജോൺറുകൾ</string>
     <string name="work_out_genres">ജോൺറുകൾ കണക്കാക്കുക</string>

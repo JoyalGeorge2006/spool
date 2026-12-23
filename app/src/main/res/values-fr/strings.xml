@@ -150,6 +150,8 @@
     <string name="spatial_audio_subtitle">Élargit les pistes stéréo pour une expérience plus immersive</string>
     <string name="spatial_audio_atmos_subtitle">En pause pour ce titre : le Dolby Atmos est déjà spatial</string>
     <string name="animated_cover_cellular">Lire la pochette animée avec les données mobiles</string>
+    <string name="replay_sound_on">Activer la bande son</string>
+    <string name="replay_sound_off">Désactiver la bande son</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Vos meilleures chansons, artistes, albums et genres</string>
     <string name="work_out_genres">Déterminer les genres</string>

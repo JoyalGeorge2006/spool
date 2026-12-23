@@ -149,6 +149,8 @@
     <string name="spatial_audio_subtitle">Verbreitert Stereo-Tracks für ein intensiveres Klangerlebnis</string>
     <string name="spatial_audio_atmos_subtitle">Für diesen Titel pausiert – Dolby Atmos ist bereits räumlich</string>
     <string name="animated_cover_cellular">Animiertes Cover bei mobilen Daten abspielen</string>
+    <string name="replay_sound_on">Soundtrack einschalten</string>
+    <string name="replay_sound_off">Soundtrack ausschalten</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Deine meistgehörten Songs, Künstler, Alben und Genres</string>
     <string name="work_out_genres">Genres ermitteln</string>
