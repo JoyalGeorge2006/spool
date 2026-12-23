@@ -398,6 +398,48 @@ object ListeningStats {
     // ── Reading ─────────────────────────────────────────────────────────────
 
     /**
+     * The newest [limit] tracks this device has played, newest first.
+     *
+     * Built from this phone's own listening record — the month being written to
+     * and the two before it — so it answers without a request and without
+     * waiting on anything. That is what lets Home's "Jump back in" shelf be on
+     * screen with the rest of the page instead of arriving after a history
+     * fetch and a parse of the history page.
+     *
+     * What it is not: the account's YouTube Music history. A track played in
+     * another client is not in it until the background top-up reads the
+     * account's history and the shelf is replaced with that answer.
+     */
+    suspend fun recent(limit: Int): List<Song> = withContext(Dispatchers.IO) {
+        if (!ready || limit <= 0) return@withContext emptyList()
+        val thisMonth = YearMonth.now()
+        val entries = synchronized(lock) {
+            // The month being written to is opened here if it is not already;
+            // the two before it are read as files and never roll the open one.
+            val current = bucketFor(thisMonth).tracks.values.toList()
+            val earlier = (1L..2L).flatMap { back ->
+                read(thisMonth.minusMonths(back).toString())?.tracks.orEmpty()
+            }
+            current + earlier
+        }
+        entries.asSequence()
+            .filter { it.last > 0L && it.id.isNotBlank() && it.title.isNotBlank() }
+            .sortedByDescending { it.last }
+            .take(limit)
+            .map { entry ->
+                Song(
+                    videoId = entry.id,
+                    title = entry.title,
+                    artist = entry.artist,
+                    thumbnailUrl = entry.art,
+                    albumId = entry.albumId,
+                    albumName = entry.album,
+                )
+            }
+            .toList()
+    }
+
+    /**
      * The Replay for [period], merged off disk.
      *
      * Off the main thread and off the open bucket both: the months it needs are
