@@ -196,7 +196,9 @@ import com.music.bitchord.ui.theme.LocalHairline
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -380,6 +382,15 @@ fun SettingsScreen(
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
+    var confirmClearWebView by remember { mutableStateOf(false) }
+    // What the browser profile holds, measured once when the page is opened and
+    // again after a clear. -1 until the first measurement lands.
+    var webViewBytes by remember { mutableStateOf(-1L) }
+    LaunchedEffect(Unit) {
+        webViewBytes = withContext(Dispatchers.IO) {
+            com.music.bitchord.diagnostics.WebViewData.sizeBytes(context)
+        }
+    }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -745,6 +756,19 @@ fun SettingsScreen(
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         })
+                }
+                // The one part of the app's storage with no ceiling and no way
+                // to reach it: the in-app browser's Chromium profile, where the
+                // YouTube sign-in's cookies, local storage and HTTP cache live.
+                // It clears Google's data only — the same jar holds the Discord
+                // and Last.fm logins — and only after this dialog.
+                row("Clear YouTube sign-in data", "browser", "cookies", "webview", "storage", "free space") {
+                    SettingsRow(icon = SfIcons.DeleteSweep, iconTile = false,
+                        title = "Clear YouTube sign-in data",
+                        subtitle = if (webViewBytes >= 0) {
+                            "Frees ${com.music.bitchord.diagnostics.StorageSizes.human(webViewBytes)} · the in-app browser forgets your YouTube sign-in"
+                        } else "Measuring the browser's data…",
+                        onClick = { confirmClearWebView = true })
                 }
                 row("Credits and licenses", "GPL", "BitChord", "source code", "copyright") {
                     SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
@@ -1733,6 +1757,58 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmClearSongCache = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    // Asked before the picker opens rather than after a file is chosen: the
+    // thing being confirmed is that this device's own history is about to be
+    // thrown away, and that is true whichever file gets picked.
+    if (confirmClearWebView) {
+        AlertDialog(
+            shape = RoundedCornerShape(20.dp),
+            containerColor = rootColors.surface,
+            titleContentColor = rootColors.onSurface,
+            textContentColor = rootColors.onSurfaceVariant,
+            onDismissRequest = { confirmClearWebView = false },
+            title = { Text("Clear YouTube sign-in data?") },
+            text = {
+                Text(
+                    "Clears the cookies, local storage and page cache the in-app browser keeps for " +
+                        "YouTube, ${com.music.bitchord.diagnostics.StorageSizes.human(webViewBytes.coerceAtLeast(0L))} " +
+                        "on this phone. The browser forgets your YouTube sign-in, so the next sign-in " +
+                        "page there may ask for your password again. Discord and Last.fm are not touched, " +
+                        "and Spool's own saved session keeps working.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearWebView = false
+                    backupScope.launch {
+                        val freed = com.music.bitchord.diagnostics.WebViewData.clear(context)
+                        webViewBytes = withContext(Dispatchers.IO) {
+                            com.music.bitchord.diagnostics.WebViewData.sizeBytes(context)
+                        }
+                        // One line in Copy log, so the report says what the row
+                        // did as well as what the app holds.
+                        com.music.bitchord.data.TrackLog.d(
+                            "Diagnostics",
+                            "webview data cleared: freed ${com.music.bitchord.diagnostics.StorageSizes.human(freed)}",
+                        )
+                        Toast.makeText(
+                            context,
+                            "Freed ${com.music.bitchord.diagnostics.StorageSizes.human(freed)}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }) {
+                    Text(stringResource(R.string.clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearWebView = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
