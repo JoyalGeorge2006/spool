@@ -114,6 +114,51 @@ class HistoryShelfParseTest {
     }
 
     /**
+     * A page that lists one track twice. The deep walk keys rows by video id, so
+     * the second copy overwrites the first and the full read carries the later
+     * metadata; stopped at the limit, the second copy is never reached. Same
+     * track in the same position either way — this records which copy's title
+     * the shelf shows, rather than leaving it to be discovered on a device.
+     */
+    @Test
+    fun aTrackListedTwiceCarriesTheFirstCopysMetadataWhenStoppedAtTheLimit() {
+        fun rowOf(videoId: String, title: String) = buildJsonObject {
+            put("playlistItemData", buildJsonObject { put("videoId", videoId) })
+            put(
+                "flexColumns",
+                buildJsonArray {
+                    add(buildJsonObject {
+                        put("musicResponsiveListItemFlexColumnRenderer", buildJsonObject {
+                            put("text", buildJsonObject {
+                                put("runs", buildJsonArray { add(buildJsonObject { put("text", title) }) })
+                            })
+                        })
+                    })
+                },
+            )
+        }
+        val response = buildJsonObject {
+            put("contents", buildJsonObject {
+                put("musicShelfRenderer", buildJsonObject {
+                    put("contents", buildJsonArray {
+                        add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("same", "First filing")) })
+                        add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("same", "Second filing")) })
+                        add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("other", "Another song")) })
+                    })
+                })
+            })
+        }
+
+        val deep = InnertubeParser.collectSongsDeep(response)
+        val until = InnertubeParser.collectSongsUntil(response, 2)
+
+        assertEquals(listOf("same", "other"), deep.map { it.videoId })
+        assertEquals(listOf("same", "other"), until.map { it.videoId })
+        assertEquals("Second filing", deep.first().title)
+        assertEquals("First filing", until.first().title)
+    }
+
+    /**
      * Not a test of the parser but of what it costs: set SPOOL_HISTORY_FIXTURE
      * to a real browse response (a playlist page carries the same row renderer
      * a history page does) and this prints the parse cost of both walks over it.

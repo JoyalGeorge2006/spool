@@ -549,20 +549,22 @@ object InnertubeParser {
     }
 
     /**
-     * The first [limit] distinct songs a browse page lists, newest first as the
-     * page lists them — without walking the rest of the response.
+     * The first [limit] distinct songs a browse page lists, in the order the
+     * page lists them — the deep walk, stopped once it has [limit] of them.
      *
      * [collectSongsDeep] visits every node of a page to find its rows. A history
      * page is a hundred-odd rows at roughly eleven kilobytes each, so that is a
      * megabyte of JSON walked to produce the twenty rows a shelf shows, and it
-     * runs on every Home open. The rows a browse page lists are in one known
-     * place, in play order, so this reads that place and stops as soon as it has
-     * [limit] of them.
+     * runs on every Home open. The walk is the same walk in the same order, so
+     * stopping early gives the same rows in the same order as the full read's
+     * first [limit] — the answer is a prefix of the full one, not a different
+     * answer.
      *
-     * Same rows, same order, same first-occurrence-wins de-duplication as the
-     * deep walk: it stops early, it does not change the answer. A page whose
-     * shape this does not recognise falls back to [collectSongsDeep], so an
-     * unexpected layout still answers.
+     * One difference worth knowing: the deep walk keys rows by video id, so a
+     * page that lists the same track twice ends up with the *last* row's
+     * metadata. Stopped at [limit], a repeat of a track already in hand is
+     * never reached, so the first row's metadata stands. Same track, same
+     * position; only a duplicate row's title or artwork can differ.
      */
     fun collectSongsUntil(root: JsonObject, limit: Int): List<Song> =
         collectSongsDeep(root, limit = limit)

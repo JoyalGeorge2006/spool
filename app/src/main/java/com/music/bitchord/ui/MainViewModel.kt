@@ -57,6 +57,7 @@ import com.music.bitchord.data.model.AccountChannel
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.withRecentsKeptFrom
 import com.music.bitchord.data.model.withoutRepeatsOf
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
@@ -1649,6 +1650,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var homeStale = false
 
+    /**
+     * The load whose account Recents answer is on screen, or -1 when none is.
+     * The local paint stands down for that load — see [paintLocalRecents].
+     */
+    private var accountRecentsGeneration: Long = -1
+
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
         if (!homeStale) return
@@ -1687,6 +1694,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun paintLocalRecents(): Boolean {
         if (!_signedIn.value) return false
         if (homeHasRecents()) return true
+        // The account answered for this load already: its history is newer than
+        // anything this device recorded, so the local rows must not replace it.
+        if (accountRecentsGeneration == homeLoadGeneration.get()) return true
         val songs = runCatching { ListeningStats.recent(RECENTS_LIMIT) }.getOrDefault(emptyList())
         if (songs.isEmpty()) return false
         if (homeHasRecents()) return true
@@ -1710,6 +1720,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /**
+     * The account's Recents shelf, asked twice before it is given up on.
+     *
+     * One failed request used to end the account path for the session: the
+     * shelf on screen — last session's, or the device's own rows — stayed, with
+     * nothing to say it was not the account's answer, and nothing asked again
+     * until the app was reopened. A second ask covers the timeout that is
+     * usually one bad moment on the radio; a failure after that marks the page
+     * stale, so the next visit to Home asks again instead of the wrong answer
+     * standing until the process dies.
+     *
+     * A null shelf is an answer, not a failure: an account with nothing in its
+     * history is asked once and left alone.
+     */
+    private suspend fun accountRecents(): HomeShelf? {
+        val first = YtMusicRepository.homeRecentlyPlayed()
+        first.onSuccess { return it }
+        delay(ACCOUNT_RECENTS_RETRY_MS)
+        val second = YtMusicRepository.homeRecentlyPlayed()
+        second.onSuccess { return it }
+        homeStale = true
+        return null
+    }
+
+    /**
+     * Publishes the account's Recents shelf and records that the account
+     * answered for the load now on screen, so the local paint stands down.
+     */
+    private fun publishAccountRecents(shelf: HomeShelf) {
+        accountRecentsGeneration = homeLoadGeneration.get()
+        publishHomeShelves(listOf(shelf), prepend = true)
+    }
+
     private fun refreshHomeRecents() {
         if (!_signedIn.value) return
         val identity = listenerKey()
@@ -1727,13 +1770,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // a feed that arrived without one) builds it from the local
                 // record first, then the account's history replaces it.
                 if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
-                YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
-                    // A full load that started meanwhile fetches Recents itself.
-                    if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                    shelf?.let {
-                        publishHomeShelves(listOf(it), prepend = true)
-                    }
-                }
+                // A full load that started meanwhile fetches Recents itself.
+                val shelf = accountRecents()
+                if (!isCurrentHomeLoad(identity, generation)) return@launch
+                shelf?.let { publishAccountRecents(it) }
             } finally {
                 if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
             }
@@ -2069,10 +2109,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             homeContinuation = feed.continuation
                             if (paintedFromCache) {
                                 // Replace, never append: the shelves on screen are
-                                // last session's, and appending would keep both.
-                                homeSeenTitles.clear()
-                                feed.shelves.forEach { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-                                _home.value = UiState.Success(feed.shelves)
+                                // last session's, and appending would keep both. The
+                                // Recents shelf is the exception — it is not in the
+                                // feed, and it may already be this load's account
+                                // answer rather than last session's.
+                                replaceHomeShelves(feed.shelves)
                             } else {
                                 publishHomeShelves(feed.shelves)
                             }
@@ -2097,18 +2138,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (_signedIn.value) {
                 launch {
-                    YtMusicRepository.homeRecentlyPlayed()
-                        .onSuccess { shelf ->
-                            if (isCurrentHomeLoad(identity, generation)) {
-                                _homeRecentlyPlayedLoading.value = false
-                                shelf?.let {
-                                    publishHomeShelves(listOf(it), prepend = true)
-                                }
-                            }
-                        }
-                        .onFailure {
-                            if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
-                        }
+                    val shelf = accountRecents()
+                    if (isCurrentHomeLoad(identity, generation)) {
+                        _homeRecentlyPlayedLoading.value = false
+                        shelf?.let { publishAccountRecents(it) }
+                    }
                 }
             }
             YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
@@ -2366,22 +2400,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
     }
 
+    /**
+     * Replaces the whole feed while keeping the Recents shelf already on
+     * screen, when the arriving feed does not carry one of its own.
+     *
+     * "Recents" is not in the feed — it is a separate request — so a feed that
+     * landed after the shelf did used to wipe it: the page sat without it until
+     * the next fetch answered, and for the rest of the session when that fetch
+     * failed. The shelf kept is the one already published, which is either this
+     * load's account answer or the local paint standing in for it.
+     */
+    private fun replaceHomeShelves(shelves: List<HomeShelf>) {
+        val existing = (_home.value as? UiState.Success)?.data.orEmpty()
+        val merged = shelves.withRecentsKeptFrom(existing, YtMusicRepository.RECENT_TITLE)
+        homeSeenTitles.clear()
+        merged.forEach { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+        _home.value = UiState.Success(merged)
+    }
+
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?, generation: Long, homeVersion: Long) = coroutineScope {
-        val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
+        val recent = if (_signedIn.value) async { accountRecents() } else null
         // Top Picks keeps to its hour; a pull refreshes the feed, not the
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
         YtMusicRepository.home().onSuccess { feed ->
             if (!isCurrentHomeLoad(identity, homeVersion) || generation != Innertube.listenerGeneration) return@onSuccess
             homeContinuation = feed.continuation
-            homeSeenTitles.clear()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
-                .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-            if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            if (shelves.isNotEmpty()) replaceHomeShelves(shelves)
         }
-        recent?.await()?.onSuccess { shelf ->
-            if (isCurrentHomeLoad(identity, homeVersion) && generation == Innertube.listenerGeneration) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+        recent?.await()?.let { shelf ->
+            if (isCurrentHomeLoad(identity, homeVersion) && generation == Innertube.listenerGeneration) publishAccountRecents(shelf)
         }
     }
 
@@ -3105,6 +3155,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** How many plays "Jump back in" shows, the same count the history shelf uses. */
         private const val RECENTS_LIMIT = 20
+
+        /** One bad moment on the radio is not an answer: the shelf is asked again after this. */
+        private const val ACCOUNT_RECENTS_RETRY_MS = 1_500L
         private const val TASTE_FILE = "taste_profile_v1.json"
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */

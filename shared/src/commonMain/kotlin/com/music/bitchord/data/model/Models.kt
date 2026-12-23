@@ -532,6 +532,24 @@ fun List<HomeShelf>.withoutRepeatsOf(existing: List<HomeShelf>): List<HomeShelf>
     }
 }
 
+/**
+ * These shelves with the Recents shelf kept above them, when they do not carry
+ * one of their own.
+ *
+ * "Recents" is not part of the feed — it is a second request to the history
+ * page — so a feed that lands after the shelf did used to wipe it: the page sat
+ * without the shelf until the next fetch answered, and for the rest of the
+ * session when that fetch failed. [recentsTitle] is the heading the repository
+ * gives that shelf, passed in so this file need not know about the network.
+ *
+ * A feed that carries its own Recents shelf wins: it is the newer answer.
+ */
+fun List<HomeShelf>.withRecentsKeptFrom(existing: List<HomeShelf>, recentsTitle: String): List<HomeShelf> {
+    val kept = existing.filter { it.title.equals(recentsTitle, ignoreCase = true) }
+    val incomingHasRecents = any { it.title.equals(recentsTitle, ignoreCase = true) }
+    return if (kept.isEmpty() || incomingHasRecents) this else kept + this
+}
+
 /** Share of the smaller shelf's items both must hold for one to count as a repeat of the other. */
 private const val REPEAT_SHELF_SHARE = 0.6
 

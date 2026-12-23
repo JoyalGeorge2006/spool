@@ -110,11 +110,12 @@ object YtMusicRepository {
      * Signed-in only; there is no history to read as a guest.
      */
     private suspend fun recentlyPlayed(): HomeShelf? {
-        val ytSongs = if (Innertube.cookie != null) {
-            runCatching { fetchRecentHistory(RECENT_LIMIT) }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
+        // A failed fetch is a failed fetch: it leaves here as a failure, not as
+        // an empty shelf. Swallowed into `emptyList()`, a timeout looked exactly
+        // like an account with nothing in its history, and the caller could not
+        // tell the two apart — so nothing retried, nothing said so, and the
+        // shelf kept last session's rows for the rest of the session.
+        val ytSongs = if (Innertube.cookie != null) fetchRecentHistory(RECENT_LIMIT) else emptyList()
 
         val allSongs = ytSongs.distinctBy { it.videoId }.take(RECENT_LIMIT)
         if (allSongs.isEmpty()) return null
@@ -133,9 +134,29 @@ object YtMusicRepository {
     }
 
     /**
-     * The raw fetch behind both [recentlyPlayed] and [history]: the account's
-     * listening history, newest first, one row per play collapsed to one row
-     * per track.
+     * The newest [limit] tracks in the account's history, for the Recents shelf.
+     *
+     * Deliberately not [fetchHistory]. That one walks the whole page and fills
+     * [historyMemo], which the History page, the taste builder and the dials
+     * read — a twenty-row answer must never stand in for it. This one reads the
+     * rows the shelf shows and stops, so the shelf costs what it shows.
+     *
+     * It does read [historyMemo] when that answer is already in hand: a History
+     * page opened a moment ago has the whole list, and asking the same endpoint
+     * again to take its first twenty can only disagree with what is on the
+     * other screen. It never writes the memo, so a twenty-row answer can never
+     * stand in for the full one.
+     */
+    private suspend fun fetchRecentHistory(limit: Int): List<Song> {
+        val identity = Innertube.listenerGeneration
+        historyMemo?.takeIf { it.identity == identity && System.currentTimeMillis() - it.at < HISTORY_SHARE_MS }
+            ?.let { return it.songs.take(limit) }
+        return InnertubeParser.collectSongsUntil(Innertube.browse(HISTORY), limit)
+    }
+
+    /**
+     * The raw fetch behind [history]: the account's listening history, newest
+     * first, one row per play collapsed to one row per track.
      *
      * A track played three times today is three rows in the feed — what that
      * dedupe costs is the times, which is fine for "what you have been
@@ -143,22 +164,12 @@ object YtMusicRepository {
      * under Today and Yesterday headings that the shelf parser doesn't carry
      * through either.
      */
-    /**
-     * The newest [limit] tracks in the account's history, for the Recents shelf.
-     *
-     * Deliberately not [fetchHistory]. That one walks the whole page and fills
-     * [historyMemo], which the History page, the taste builder and the dials
-     * read — a twenty-row answer must never stand in for it. This one reads the
-     * rows the shelf shows and stops, so the shelf costs what it shows.
-     */
-    private suspend fun fetchRecentHistory(limit: Int): List<Song> =
-        InnertubeParser.collectSongsUntil(Innertube.browse(HISTORY), limit)
-
     private suspend fun fetchHistory(): List<Song> = historyLock.withLock {
         val identity = Innertube.listenerGeneration
-        // Recents and Top Picks both want the history the moment Home opens;
-        // whichever asks second waits for the first and shares its answer
-        // instead of sending the same request again.
+        // The History page and the taste builder both want the whole list, and
+        // the Recents shelf reads it when it is already here; whichever asks
+        // second waits for the first and shares its answer instead of sending
+        // the same request again.
         historyMemo?.takeIf { it.identity == identity && System.currentTimeMillis() - it.at < HISTORY_SHARE_MS }
             ?.let { return@withLock it.songs }
         InnertubeParser.collectSongsDeep(Innertube.browse(HISTORY)).distinctBy { it.videoId }
