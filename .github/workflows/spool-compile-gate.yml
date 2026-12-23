@@ -66,6 +66,17 @@ jobs:
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/compile.log
 
+    # The unit tests are part of what a commit ships, and a test that does not
+    # compile is not a test. Same source set the quality line's tests job runs,
+    # so a red here is a red there, minutes earlier instead of after a build.
+    - name: Compile the app's unit tests
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:compileDevDebugUnitTestKotlin -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee -a /tmp/compile.log
+
     # Every Kotlin error in the run, on the summary page, so the fix does not
     # need the raw log.
     - name: List the errors

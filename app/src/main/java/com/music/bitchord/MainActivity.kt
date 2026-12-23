@@ -1040,6 +1040,18 @@ private fun BitChordApp(
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    // The photo the account menu answered with at sign-in, kept on the saved
+    // session. Drawn whenever a later answer arrives without one, so the row
+    // shows the face that exists rather than initials.
+    val savedAvatarUrl = remember(googleAccounts, activeAccountId, activeProfileId) {
+        googleAccounts.firstOrNull { it.accountId == activeAccountId }
+            ?.let { session ->
+                session.profiles.firstOrNull { it.profileId == activeProfileId }
+                    ?: session.profiles.firstOrNull()
+            }
+            ?.avatar
+            ?.takeIf { it.startsWith("http") }
+    }
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
@@ -3253,7 +3265,7 @@ private fun BitChordApp(
                             ProfileSettingsPage(
                                 signedIn = signedIn, profileName = selectedChannelName,
                                 accountName = account?.name, accountEmail = account?.email,
-                                accountPhotoUrl = account?.thumbnailUrl,
+                                accountPhotoUrl = account?.thumbnailUrl ?: savedAvatarUrl,
                                 onSwitchProfile = { viewModel.loadChannels(); navigator.push(AppRoute.SwitchProfile) },
                                 onAddAccount = { returnToSettingsAfterSignIn = true; webSession = WebSessionMode.SIGN_IN },
                                 onManageAccounts = { navigator.push(AppRoute.ManageAccounts) },
@@ -3304,6 +3316,7 @@ private fun BitChordApp(
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
                                 account = account,
+                                profileAvatarUrl = savedAvatarUrl,
                                 currentProfileName = selectedChannelName,
                                 onProfile = { navigator.push(AppRoute.Profile) },
                                 onSwitchProfile = { viewModel.loadChannels(); navigator.push(AppRoute.SwitchProfile) },

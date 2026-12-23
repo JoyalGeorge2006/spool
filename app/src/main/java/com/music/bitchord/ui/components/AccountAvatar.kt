@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +57,8 @@ fun AccountAvatar(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(tint ?: MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(tint ?: MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics { testTag = "account-avatar" },
         contentAlignment = Alignment.Center,
     ) {
         if (tint != null) {

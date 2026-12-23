@@ -1740,34 +1740,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The account as the last successful fetch left it, read from the saved
+     * session.
+     *
+     * The account menu is the only thing that can say what the photo is, and it
+     * is one request made at launch: when it is slow, refused or dropped, every
+     * surface that draws the listener fell back to a glyph for the rest of the
+     * session. The saved session already holds the same three fields, written by
+     * the sign-in that worked, so they stand in until a live answer arrives.
+     */
+    private fun savedAccount(): Account? {
+        val session = authStore.activeSession ?: return null
+        val profile = session.profiles.firstOrNull { it.profileId == _activeProfileId.value }
+            ?: session.profiles.firstOrNull()
+        val name = profile?.name?.takeIf { it.isNotBlank() }
+            ?: session.name.takeIf { it.isNotBlank() }
+            ?: return null
+        val email = profile?.handle?.takeIf { it.isNotBlank() } ?: session.email
+        return Account(
+            name = name,
+            email = email,
+            thumbnailUrl = profile?.avatar?.takeIf { it.startsWith("http") },
+        )
+    }
+
     private fun loadAccount() {
         val identity = listenerKey()
         val generation = Innertube.listenerGeneration
+        // Something to draw before the menu answers, and after it fails.
+        if (_account.value == null) _account.value = savedAccount()
         viewModelScope.launch(Innertube.listenerContext(generation)) {
             if (generation != Innertube.listenerGeneration) return@launch
-            val account = YtMusicRepository.account().getOrNull()
+            var result = YtMusicRepository.account()
+            // One retry: a launch is a bad moment for a single request to decide
+            // the listener has no face for the session. A rejection (401/403) is
+            // already retried inside the repository against a refreshed scope;
+            // this covers the transient failure beside it.
+            if (result.isFailure) {
+                delay(600)
+                result = YtMusicRepository.account()
+            }
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return@launch
-            _account.value = account
-            // A channel picked in the in-app browser arrives as ids and nothing
-            // else — the page's `ytcfg` never says what the channel is called.
-            // The account menu, asked *as* that channel, answers with its name,
-            // which is what the settings row needs to show.
-            if (account != null && _selectedChannelKey.value != null) {
-                _selectedChannelName.value = account.name
-                val accountId = _activeAccountId.value
+            val account = result.getOrNull()
+            // A failed fetch keeps the saved one rather than blanking the face.
+            if (account != null) _account.value = account
+            TrackLog.d(
+                "Account",
+                when {
+                    account == null ->
+                        "no account header (${result.exceptionOrNull()?.message ?: "none"})"
+                    account.thumbnailUrl == null -> "header found, no photo"
+                    else -> "header found, photo found"
+                },
+            )
+            if (account != null) {
+                // A channel picked in the in-app browser arrives as ids and
+                // nothing else — the page's `ytcfg` never says what the channel
+                // is called. The account menu, asked *as* that channel, answers
+                // with its name, which is what the settings row needs to show.
+                if (_selectedChannelKey.value != null) _selectedChannelName.value = account.name
+                // Everything the account menu just answered is written back to
+                // the saved session, so the next launch has a face to draw
+                // before the network says anything. Fields the answer left out
+                // keep what they had rather than being cleared.
                 val profileId = _activeProfileId.value
-                val session = accountId?.let { id -> authStore.sessions.firstOrNull { it.accountId == id } }
-                val updated = session?.let { saved -> saved.copy(
-                    name = account.name, email = account.email,
-                    profiles = saved.profiles.map { profile ->
-                        if (profile.profileId == profileId) profile.copy(
-                            name = account.name, handle = account.email, avatar = account.thumbnailUrl,
-                        ) else profile
-                    },
-                ) }
-                if (updated != null) {
-                    authStore.upsertSession(updated, activate = false)
-                    _googleAccounts.value = authStore.sessions
+                val session = _activeAccountId.value?.let { id ->
+                    authStore.sessions.firstOrNull { it.accountId == id }
+                }
+                if (session != null) {
+                    val updated = session.copy(
+                        name = account.name.ifBlank { session.name },
+                        email = account.email.ifBlank { session.email },
+                        profiles = session.profiles.map { profile ->
+                            if (profile.profileId != profileId) profile else profile.copy(
+                                name = account.name.ifBlank { profile.name },
+                                handle = account.email.ifBlank { profile.handle },
+                                avatar = account.thumbnailUrl ?: profile.avatar,
+                            )
+                        },
+                    )
+                    if (updated != session) {
+                        authStore.upsertSession(updated, activate = false)
+                        _googleAccounts.value = authStore.sessions
+                    }
                 }
             }
         }

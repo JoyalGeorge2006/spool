@@ -1248,14 +1248,24 @@ object InnertubeParser {
         val header = collectRenderers(response, "activeAccountHeaderRenderer").firstOrNull()
             ?: return null
         val name = header.o("accountName").runs()
+            .ifBlank { header.o("accountName").s("simpleText").orEmpty() }
         if (name.isBlank()) return null
         val email = header.o("email").runs()
             .ifBlank { header.o("email").s("simpleText").orEmpty() }
             .ifBlank { header.o("channelHandle").runs() }
+        // The photo is optional in the header and some sessions answer without
+        // one, while the same response lists the active channel — as an
+        // `accountItem` — with its picture attached. The header is the first
+        // place to look, not the only one: a face that exists in the answer but
+        // not in its header is the difference between a row with a photo and a
+        // row with initials.
+        val photo = header.o("accountPhoto").a("thumbnails").best()
+            ?: collectRenderers(response, "accountItem")
+                .firstNotNullOfOrNull { item -> item.o("accountPhoto").a("thumbnails").best() }
         return Account(
             name = name,
             email = email,
-            thumbnailUrl = header.o("accountPhoto").a("thumbnails").best(),
+            thumbnailUrl = photo,
         )
     }
 

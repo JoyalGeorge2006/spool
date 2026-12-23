@@ -214,6 +214,13 @@ fun SettingsScreen(
     windowWidth: Dp,
     signedIn: Boolean,
     account: Account?,
+    /**
+     * The photo saved with the account at sign-in, drawn when the live account
+     * has none: the account menu is free to answer without a photo, and a row
+     * that falls back to initials while a face exists on disk is a row that
+     * looks broken.
+     */
+    profileAvatarUrl: String? = null,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onAccountScrobbling: () -> Unit,
@@ -536,7 +543,7 @@ fun SettingsScreen(
                         iconContent = {
                             AccountAvatar(
                                 name = currentProfileName?.takeIf { it.isNotBlank() } ?: account?.name,
-                                photoUrl = account?.thumbnailUrl,
+                                photoUrl = account?.thumbnailUrl ?: profileAvatarUrl,
                                 signedIn = signedIn,
                                 size = 32.dp,
                             )
