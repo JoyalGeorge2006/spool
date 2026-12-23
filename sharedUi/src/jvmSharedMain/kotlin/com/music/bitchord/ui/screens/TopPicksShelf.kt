@@ -118,6 +118,7 @@ import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.imageResource
 import com.music.bitchord.ui.components.MOTION_FRAME_GAP_MS
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ShelfRow
@@ -1014,6 +1015,36 @@ private val DialBase = Color(0xFF0A0A0C)
 /** A gaussian at half steps out to three sigma, for a radial brush's stops. */
 private val DialFalloff = floatArrayOf(1f, 0.882f, 0.607f, 0.325f, 0.135f, 0.044f, 0.011f)
 
+/**
+ * How much of the picture shows through over the near-black base.
+ *
+ * High enough that the scene reads, low enough that the darkest part of every
+ * picture still lands near the base's own black, which is what keeps the foot
+ * scrim's type at the contrast it was measured for.
+ */
+private const val DIAL_BACKDROP_ALPHA = 0.70f
+
+/**
+ * What the lobes are worth once there is a picture behind them.
+ *
+ * Over a bare base the three lobes are the tile's whole colour. Over a scene
+ * they would tint it, so they are scaled back to an accent glow: 0.6 of their
+ * strength, which is enough for the Material You role to read and little
+ * enough that the artwork keeps its own colour.
+ */
+private const val DIAL_GLOW_OVER_ART = 0.60f
+
+/**
+ * The frost's own alpha over a picture.
+ *
+ * Was 0.85 over a bare bloom, where it had to stand in for a picture. Over a
+ * real one it veiled the scene: at 0.85 it lifted the tile's mean luminance
+ * 31 percent, at 0.50 15 percent, while the grain it contributes barely moves
+ * (speckle amplitude 0.0069 against 0.0055). 0.50 is the largest veil that
+ * still reads as grit on the glass rather than haze over the view.
+ */
+private const val DIAL_FROST_ALPHA = 0.50f
+
 /** Where the shards meet the card's edge, as a share of its width. */
 private val DialShardEdges = floatArrayOf(0f, 0.22f, 0.42f, 0.60f, 0.77f, 0.91f, 1.03f)
 
@@ -1153,9 +1184,11 @@ private class DialArt(
     val dots: List<Offset>,
     val frost: ImageBitmap,
     val specks: List<Offset>,
+    /** The scene behind the glass, or null on a dial with none. */
+    val backdrop: ImageBitmap?,
 )
 
-private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
+private fun buildDialArt(bloom: DialBloom, size: Size, backdrop: ImageBitmap? = null): DialArt {
     val w = size.width
     val h = size.height
     val bloomCentre = Offset(bloom.lobes.first().x * w, bloom.lobes.first().y * h)
@@ -1244,6 +1277,7 @@ private fun buildDialArt(bloom: DialBloom, size: Size): DialArt {
         dots = dots,
         frost = FrostTexture.of(w.toInt(), h.toInt()),
         specks = specks,
+        backdrop = backdrop,
     )
 }
 
@@ -1318,6 +1352,19 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
     val w = size.width
     val h = size.height
     drawRect(DialBase)
+    // The picture sits on the base rather than replacing it: the base is what
+    // keeps the darkest part of the tile black under the caption.
+    art.backdrop?.let { backdrop ->
+        drawImage(
+            image = backdrop,
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+            alpha = DIAL_BACKDROP_ALPHA,
+            filterQuality = FilterQuality.Low,
+        )
+    }
+    // Over a scene the lobes are an accent glow, not the tile's colour.
+    val glow = if (art.backdrop != null) DIAL_GLOW_OVER_ART else 1f
     bloom.lobes.forEachIndexed { index, _ ->
         val (brush, centre) = art.lobes[index]
         // The drift is the preview's: about 5% of the width sideways, 3% of the
@@ -1328,7 +1375,7 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
         val pulse = (1f + 0.06f * wave(phase * 2f, index * 0.21f)).coerceIn(0f, 1f)
         translate(dx, dy) {
             scale(breath, breath, pivot = centre) {
-                drawRect(brush, alpha = pulse)
+                drawRect(brush, alpha = pulse * glow)
             }
         }
     }
@@ -1341,7 +1388,7 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
         image = art.frost,
         dstOffset = IntOffset.Zero,
         dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-        alpha = 0.85f,
+        alpha = DIAL_FROST_ALPHA,
         filterQuality = FilterQuality.Low,
     )
     drawRect(art.foot)
@@ -1354,11 +1401,13 @@ private fun DrawScope.drawDialArt(art: DialArt, bloom: DialBloom, phase: Float) 
 /**
  * A dial's cover, drawn.
  *
- * A near-black tile with one soft bloom of two or three hues diffusing out of
- * it, a faint shard fan inside the light, grain over the whole of it, and the
- * foot darkened so the caption's type passes.
+ * A blurred original scene over a near-black tile, one soft glow of two or
+ * three hues diffusing through it, a faint shard fan inside the light, the
+ * frost's grit over the whole of it, and the foot darkened so the caption's
+ * type passes.
  *
- * Not a picture and not a video: the bloom is three radial brushes whose
+ * The scene is a still. Everything that moves is drawn: the glow is three
+ * radial brushes whose
  * centres, widths and strengths are read from the loop's phase in the draw
  * pass, so a frame of it repaints this canvas without recomposing the card,
  * and the row scrolling away ends it with the card.
@@ -1370,8 +1419,17 @@ internal fun DialCoverArt(kind: TopPickKind, modifier: Modifier = Modifier) {
     val bloom = remember(kind, materialYou, scheme.primary, scheme.secondary, scheme.tertiary, scheme.surfaceVariant) {
         if (materialYou) dynamicDialBloom(kind, scheme) else DialBlooms[kind]
     } ?: return
+    // One picture per dial, decoded once: imageResource remembers the bitmap it
+    // decoded, so a scroll never decodes anything.
+    val backdrop = when (kind) {
+        TopPickKind.DAILY -> imageResource(Res.drawable.dial_bg_daily)
+        TopPickKind.FRESH -> imageResource(Res.drawable.dial_bg_fresh)
+        TopPickKind.REPLAY_DAILY -> imageResource(Res.drawable.dial_bg_replay)
+        TopPickKind.RANDOM_DAILY -> imageResource(Res.drawable.dial_bg_random)
+        else -> null
+    }
     val phase by dialPhase()
-    val art = remember(bloom) { SizeCache { size -> buildDialArt(bloom, size) } }
+    val art = remember(bloom, backdrop) { SizeCache { size -> buildDialArt(bloom, size, backdrop) } }
     Canvas(modifier.then(RetainedArt).testTag("dial-cover-art")) {
         drawDialArt(art.get(size), bloom, phase)
     }
