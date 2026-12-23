@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import android.media.AudioManager
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.icons.SfIcons
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -138,6 +144,54 @@ fun ReplayStories(
     fun millisFor(page: ReplayStoryPage): Float =
         ReplaySoundtrack.durationMs(page, hasClip = clips.containsKey(page)).toFloat()
 
+    // ── The soundtrack ────────────────────────────────────────────────────
+    // One clip per card, fading rather than cutting. Everything here is
+    // optional: a story with no songs, a muted listener, a silent ringer or a
+    // card whose stream never arrived all play as silence with the same icon,
+    // and the story never waits for a clip.
+    val context = LocalContext.current
+    val mutedSetting by AppSettings.replayMuted.collectAsStateWithLifecycle()
+    val clipPlayer = remember { ReplayClipPlayer(context) }
+    var frozen by remember { mutableStateOf(false) }
+    var manualMove by remember { mutableStateOf(false) }
+    var forwardMove by remember { mutableStateOf(true) }
+    DisposableEffect(clipPlayer) {
+        clipPlayer.onFocusLost = { frozen = true }
+        onDispose { clipPlayer.release() }
+    }
+    // Silent or vibrate means muted, which is what he approved: a phone with
+    // its ringer off should not start talking because a page opened.
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    val ringerSilent = remember(current) {
+        val mode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        mode != AudioManager.RINGER_MODE_NORMAL
+    }
+    val silent = mutedSetting || ringerSilent || frozen
+
+    LaunchedEffect(current, silent, paused) {
+        val page = pages.getOrElse(current) { ReplayStoryPage.INTRO }
+        val clip = clips[page]
+        when {
+            clip == null -> clipPlayer.stop(ReplayClipFades.FORWARD_MS)
+            silent || paused -> clipPlayer.stop(ReplayClipFades.MUTE_MS)
+            current == 0 -> clipPlayer.play(clip, ReplayClipFades.FADE_IN_MS)
+            else -> clipPlayer.crossfadeTo(
+                clip,
+                ReplayClipFades.forAdvance(manual = manualMove, forward = forwardMove),
+            )
+        }
+    }
+
+    // The next clip is resolved while this one is still playing: a stream URL
+    // costs a round trip, and a card that arrives before its clip has been
+    // prepared would be silent for the one reason the listener can hear.
+    LaunchedEffect(current, silent) {
+        if (silent) return@LaunchedEffect
+        val cardMillis = millisFor(pages.getOrElse(current) { ReplayStoryPage.INTRO })
+        delay(ReplayClipFades.preloadAtMs(cardMillis.toLong()))
+        pages.getOrNull(current + 1)?.let { next -> clips[next]?.let(clipPlayer::prepare) }
+    }
+
     val pagerState = rememberPagerState(
         initialPage = pages.indexOf(start).coerceAtLeast(0),
         pageCount = { pages.size },
@@ -176,6 +230,8 @@ fun ReplayStories(
     }
 
     fun step(forward: Boolean) {
+        manualMove = true
+        forwardMove = forward
         val currentPage = pagerState.settledPage
         // On the last slide, forward tap closes the replay instead of staying put.
         if (forward && currentPage == pages.lastIndex) {
@@ -186,8 +242,8 @@ fun ReplayStories(
     }
 
     LaunchedEffect(current) { progress.snapTo(0f) }
-    LaunchedEffect(current, held, paused) {
-        if (held || paused) return@LaunchedEffect
+    LaunchedEffect(current, held, paused, frozen) {
+        if (held || paused || frozen) return@LaunchedEffect
         val cardMillis = millisFor(pages.getOrElse(current) { ReplayStoryPage.INTRO })
         // On the final slide: animate progress to 1f then close the replay.
         if (current == pages.lastIndex) {
@@ -206,6 +262,8 @@ fun ReplayStories(
         // cancels the effect — and with it the very animation that flipped it.
         // The pager was left wherever the cancellation caught it. [goTo] runs on
         // the composition's scope, which the page change has no bearing on.
+        manualMove = false
+        forwardMove = true
         goTo(current + 1, animate = true)
     }
 
@@ -322,6 +380,8 @@ private fun Stage(
             count = pages.size,
             current = current,
             progress = progress.value,
+            muted = silent,
+            onToggleMute = { AppSettings.setReplayMuted(!mutedSetting) },
             onClose = onClose,
         )
     }
@@ -341,10 +401,32 @@ private fun StoryChrome(
     count: Int,
     current: Int,
     progress: Float,
+    muted: Boolean,
+    onToggleMute: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The soundtrack's only control: 45dp of tap target, drawn as the
+            // speaker it is. Muted also covers a silent ringer and a card with
+            // no clip, so the icon never claims sound that is not there.
+            Icon(
+                imageVector = if (muted) SfIcons.VolumeOff else SfIcons.VolumeUp,
+                contentDescription = stringResource(
+                    if (muted) R.string.replay_sound_on else R.string.replay_sound_off,
+                ),
+                tint = Color.White.copy(alpha = if (muted) 0.65f else 1f),
+                modifier = Modifier
+                    .size(45.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleMute)
+                    .padding(8.dp),
+            )
+            Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),

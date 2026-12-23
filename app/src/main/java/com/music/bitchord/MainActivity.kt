@@ -393,6 +393,7 @@ import com.music.bitchord.ui.festive.DiwaliGreetingScreen
 import com.music.bitchord.ui.replay.ReplayScreen
 import com.music.bitchord.ui.replay.cards
 import com.music.bitchord.ui.replay.ReplayShareSheet
+import com.music.bitchord.ui.replay.ReplayClipFades
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
@@ -4924,6 +4925,46 @@ private fun BitChordApp(
         // covers the window: on a tablet the page is only the left half of the
         // row, and a story laid out inside it would run alongside the player
         // instead of over it.
+        // The soundtrack is the sound while the story is open, so the music
+        // steps aside and comes back where it was left.
+        //
+        // Restoring is deliberately conditional: if a song row was tapped
+        // during the story the player has moved on, and that tap wins. The
+        // check is that the queue position and the track are the ones that were
+        // paused, not that the story asked to be closed.
+        val replayStoryOpen = replayStory != null
+        var replayRestoreVolume by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        DisposableEffect(replayStoryOpen) {
+            if (!replayStoryOpen) return@DisposableEffect onDispose { }
+            val player = controller
+            val wasPlaying = player?.playWhenReady == true
+            val at = player?.currentPosition ?: 0L
+            val index = player?.currentMediaItemIndex ?: 0
+            val wasVolume = player?.volume ?: 1f
+            player?.pause()
+            onDispose {
+                if (player == null || !wasPlaying) return@onDispose
+                val unchanged = player.currentMediaItemIndex == index &&
+                    kotlin.math.abs(player.currentPosition - at) < 1_500
+                if (!unchanged) return@onDispose
+                player.seekTo(at)
+                // Back over 400ms rather than all at once: the story has just
+                // stopped, and a track arriving at full level in the same
+                // frame is the one thing that sounds broken.
+                player.volume = 0f
+                player.play()
+                replayRestoreVolume?.cancel()
+                replayRestoreVolume = scope.launch {
+                    val steps = 20
+                    repeat(steps) { step ->
+                        player.volume = wasVolume * (step + 1) / steps
+                        kotlinx.coroutines.delay(ReplayClipFades.RESTORE_MS.toLong() / steps)
+                    }
+                    player.volume = wasVolume
+                }
+            }
+        }
+
         replayStory?.let { start ->
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
                 ReplayStories(
