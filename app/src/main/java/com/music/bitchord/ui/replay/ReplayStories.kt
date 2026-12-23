@@ -298,6 +298,8 @@ fun ReplayStories(
                 onShare = onShare,
                 artwork = artwork,
                 page = page,
+                muted = silent,
+                onToggleMute = { AppSettings.setReplayMuted(!mutedSetting) },
             )
         }
     }
@@ -346,6 +348,9 @@ private fun Stage(
     onShare: (ReplayStoryPage) -> Unit,
     artwork: String?,
     page: ReplayStoryPage,
+    /** Whether the soundtrack is silent, for the speaker button's state. */
+    muted: Boolean,
+    onToggleMute: () -> Unit,
 ) {
     Box(
         Modifier
@@ -382,8 +387,8 @@ private fun Stage(
             count = pages.size,
             current = current,
             progress = progress.value,
-            muted = silent,
-            onToggleMute = { AppSettings.setReplayMuted(!mutedSetting) },
+            muted = muted,
+            onToggleMute = onToggleMute,
             onClose = onClose,
         )
     }
