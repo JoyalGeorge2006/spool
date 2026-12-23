@@ -862,8 +862,13 @@ object ListeningStats {
                         val (ms, plays) = entry.weekRange(weekRange)
                         if (ms > 0) entry to (ms to plays) else null
                     }
-                    .sortedWith(compareByDescending<Pair<TrackEntry, Pair<Long, Int>>> { it.second.first }
-                        .thenByDescending { it.second.second })
+                    // Songs rank by plays, with minutes as the tie-break: a
+                    // track someone put on repeat twenty times is the song of
+                    // the year even if one long mix ran longer. Approved with
+                    // the Replay soundtrack, and it is what the SONGS card
+                    // shows as well as what the clips are chosen from.
+                    .sortedWith(compareByDescending<Pair<TrackEntry, Pair<Long, Int>>> { it.second.second }
+                        .thenByDescending { it.second.first })
                     .map { (entry, msPlays) ->
                         val (ms, plays) = msPlays
                         RankedSong(
@@ -882,7 +887,9 @@ object ListeningStats {
                     }
             } else {
                 tracks.values
-                    .sortedWith(compareByDescending<TrackEntry> { it.ms }.thenByDescending { it.plays })
+                    // Plays first, minutes as the tie-break; see the note on
+                    // the week-range sort above.
+                    .sortedWith(compareByDescending<TrackEntry> { it.plays }.thenByDescending { it.ms })
                     .map {
                         RankedSong(
                             song = Song(

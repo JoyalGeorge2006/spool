@@ -130,6 +130,14 @@ fun ReplayStories(
             }
         }
     }
+    // Which song each card plays, and for how long. The card's own reading
+    // time comes from the same place as its clip: a card that outlives its
+    // clip runs the story in silence, and a clip that outlives its card is cut
+    // off mid-phrase.
+    val clips = remember(summary, pages) { ReplaySoundtrack.clips(summary, pages) }
+    fun millisFor(page: ReplayStoryPage): Float =
+        ReplaySoundtrack.durationMs(page, hasClip = clips.containsKey(page)).toFloat()
+
     val pagerState = rememberPagerState(
         initialPage = pages.indexOf(start).coerceAtLeast(0),
         pageCount = { pages.size },
@@ -180,15 +188,16 @@ fun ReplayStories(
     LaunchedEffect(current) { progress.snapTo(0f) }
     LaunchedEffect(current, held, paused) {
         if (held || paused) return@LaunchedEffect
+        val cardMillis = millisFor(pages.getOrElse(current) { ReplayStoryPage.INTRO })
         // On the final slide: animate progress to 1f then close the replay.
         if (current == pages.lastIndex) {
-            progress.animateTo(1f, tween(PAGE_MILLIS.toInt(), easing = LinearEasing))
+            progress.animateTo(1f, tween(cardMillis.toInt(), easing = LinearEasing))
             scope.launch { onClose() }
             return@LaunchedEffect
         }
         // Resumed from where the hold left it rather than restarted, so letting
         // go doesn't hand back a card that was nearly finished.
-        val remaining = ((1f - progress.value) * PAGE_MILLIS).toInt().coerceAtLeast(0)
+        val remaining = ((1f - progress.value) * cardMillis).toInt().coerceAtLeast(0)
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         // Handed to [goTo] rather than scrolled from here, and that is the whole
         // fix for a card that stopped three-quarters of the way across on its
@@ -871,9 +880,6 @@ private const val STORY_ROWS = 5
  * rather than following the screen.
  */
 private const val STORY_ASPECT = 9f / 16f
-
-/** How long a card holds before moving on, unless a finger is on the screen. */
-private const val PAGE_MILLIS = 14_000f
 
 /** The share of the width that means "back" — the left edge, as everywhere else. */
 private const val BACK_ZONE = 0.32f
