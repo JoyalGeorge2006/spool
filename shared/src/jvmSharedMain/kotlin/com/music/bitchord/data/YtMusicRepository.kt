@@ -111,7 +111,7 @@ object YtMusicRepository {
      */
     private suspend fun recentlyPlayed(): HomeShelf? {
         val ytSongs = if (Innertube.cookie != null) {
-            runCatching { fetchHistory() }.getOrDefault(emptyList())
+            runCatching { fetchRecentHistory(RECENT_LIMIT) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
@@ -143,6 +143,17 @@ object YtMusicRepository {
      * under Today and Yesterday headings that the shelf parser doesn't carry
      * through either.
      */
+    /**
+     * The newest [limit] tracks in the account's history, for the Recents shelf.
+     *
+     * Deliberately not [fetchHistory]. That one walks the whole page and fills
+     * [historyMemo], which the History page, the taste builder and the dials
+     * read — a twenty-row answer must never stand in for it. This one reads the
+     * rows the shelf shows and stops, so the shelf costs what it shows.
+     */
+    private suspend fun fetchRecentHistory(limit: Int): List<Song> =
+        InnertubeParser.collectSongsUntil(Innertube.browse(HISTORY), limit)
+
     private suspend fun fetchHistory(): List<Song> = historyLock.withLock {
         val identity = Innertube.listenerGeneration
         // Recents and Top Picks both want the history the moment Home opens;

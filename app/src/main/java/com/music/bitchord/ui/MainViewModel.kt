@@ -1675,6 +1675,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.title.equals(YtMusicRepository.RECENT_TITLE, ignoreCase = true)
         } == true
 
+    /**
+     * Puts "Jump back in" on screen from this device's own listening record,
+     * with no request behind it, and says whether a shelf is there now.
+     *
+     * Every other shelf on Home arrives inside the feed. This one is a second
+     * request to the history page behind a parse of that page, so it is always
+     * the last thing to arrive; the plays this phone has recorded are enough to
+     * draw it while that request is out.
+     */
+    private suspend fun paintLocalRecents(): Boolean {
+        if (!_signedIn.value) return false
+        if (homeHasRecents()) return true
+        val songs = runCatching { ListeningStats.recent(RECENTS_LIMIT) }.getOrDefault(emptyList())
+        if (songs.isEmpty()) return false
+        if (homeHasRecents()) return true
+        publishHomeShelves(
+            listOf(
+                HomeShelf(
+                    title = YtMusicRepository.RECENT_TITLE,
+                    items = songs.map { song ->
+                        ShelfItem(
+                            title = song.title,
+                            subtitle = song.artist,
+                            thumbnailUrl = song.thumbnailUrl,
+                            videoId = song.videoId,
+                            browseId = null,
+                        )
+                    },
+                ),
+            ),
+            prepend = true,
+        )
+        return true
+    }
+
     private fun refreshHomeRecents() {
         if (!_signedIn.value) return
         val identity = listenerKey()
@@ -1688,10 +1723,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _homeRecentlyPlayedLoading.value = !homeHasRecents()
         viewModelScope.launch {
             try {
+                // A return to Home with no shelf on screen (a fresh install, or
+                // a feed that arrived without one) builds it from the local
+                // record first, then the account's history replaces it.
+                if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
                 YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
                     // A full load that started meanwhile fetches Recents itself.
                     if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                    shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                    shelf?.let {
+                        publishHomeShelves(listOf(it), prepend = true)
+                    }
                 }
             } finally {
                 if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
@@ -1979,6 +2020,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             } else {
                                 publishHomeShelves(feed.shelves)
                             }
+                            // "Jump back in" is the one section that is not in
+                            // the feed, so it would otherwise arrive last. The
+                            // plays this phone has recorded are enough to draw
+                            // it here, with no request behind it; the account's
+                            // history replaces it when it answers.
+                            if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
                             withContext(Dispatchers.IO) { HomeFeedCache.write(cacheFile, identity, feed.shelves) }
                         }
                         .onFailure { failure ->
@@ -1998,7 +2045,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .onSuccess { shelf ->
                             if (isCurrentHomeLoad(identity, generation)) {
                                 _homeRecentlyPlayedLoading.value = false
-                                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                                shelf?.let {
+                                    publishHomeShelves(listOf(it), prepend = true)
+                                }
                             }
                         }
                         .onFailure {
@@ -2997,6 +3046,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The last feed this listener was shown — see [HomeFeedCache]. */
         private const val HOME_FEED_FILE = "home_feed_v1.json"
+
+        /** How many plays "Jump back in" shows, the same count the history shelf uses. */
+        private const val RECENTS_LIMIT = 20
         private const val TASTE_FILE = "taste_profile_v1.json"
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */
