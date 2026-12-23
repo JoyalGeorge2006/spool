@@ -4,6 +4,7 @@ import com.music.bitchord.playback.AudioFocusPolicy
 import com.music.bitchord.playback.FocusDecision
 import com.music.bitchord.playback.FocusEvent
 import com.music.bitchord.playback.FocusTransport
+import com.music.bitchord.playback.PauseCause
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -110,6 +111,48 @@ class AudioFocusPolicyTest {
         assertEquals(
             decision(duck = false, transport = FocusTransport.PAUSE),
             policy.onFocusChange(FocusEvent.LOSS, playing = true),
+        )
+    }
+
+    @Test
+    fun `a pause the policy asked for is not the listener's, and a gain resumes`() {
+        // The sequence the service runs: the policy decides to pause, the
+        // service pauses the player, the player reports that pause back with no
+        // reason of its own, and the call ends.
+        val policy = AudioFocusPolicy()
+        assertEquals(
+            decision(duck = null, transport = FocusTransport.PAUSE),
+            policy.onFocusChange(FocusEvent.TRANSIENT, playing = true),
+        )
+        assertEquals(PauseCause.FOCUS, policy.onPauseCallback(fromFocusLoss = false))
+        assertEquals(
+            decision(duck = null, transport = FocusTransport.RESUME),
+            policy.onFocusChange(FocusEvent.GAIN, playing = false),
+        )
+    }
+
+    @Test
+    fun `a pause nobody here asked for is the listener's, and a gain leaves it paused`() {
+        // A refused focus request lands this way: the app pauses itself, and
+        // that pause must not become a resume when the other app is done.
+        val policy = AudioFocusPolicy()
+        assertEquals(PauseCause.LISTENER, policy.onPauseCallback(fromFocusLoss = false))
+        assertEquals(
+            decision(duck = null, transport = FocusTransport.NONE),
+            policy.onFocusChange(FocusEvent.GAIN, playing = false),
+        )
+    }
+
+    @Test
+    fun `a listener pause during a call still wins over the resume`() {
+        val policy = AudioFocusPolicy()
+        policy.onFocusChange(FocusEvent.TRANSIENT, playing = true)
+        assertEquals(PauseCause.FOCUS, policy.onPauseCallback(fromFocusLoss = false))
+        // The listener pressed pause while the call was still up.
+        policy.onPausedByListener()
+        assertEquals(
+            decision(duck = null, transport = FocusTransport.NONE),
+            policy.onFocusChange(FocusEvent.GAIN, playing = false),
         )
     }
 }

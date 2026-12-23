@@ -594,11 +594,17 @@ class PlaybackService : MediaLibraryService() {
             .build()
     }
 
-    /** Asks for the audio. Called when the player is about to start, never on a pause. */
-    private fun requestAudioFocus(): Boolean =
+    /**
+     * Asks for the audio. Called when the player is about to start, never on a pause.
+     *
+     * Null means the question could not be asked at all (no audio service, or a
+     * throw), which is not the same as a refusal: only a plain `false` means
+     * another app has the audio and this one must not play over it.
+     */
+    private fun requestAudioFocus(): Boolean? =
         runCatching {
             audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        }.getOrDefault(false)
+        }.getOrNull()
 
     private fun abandonAudioFocus() {
         runCatching { audioManager?.abandonAudioFocusRequest(focusRequest) }
@@ -1219,15 +1225,26 @@ class PlaybackService : MediaLibraryService() {
             // command that starts sound, not on the callback that reports it,
             // which is seconds late for a YouTube track.
             if (playWhenReady) {
-                requestAudioFocus()
+                // A refusal is an answer too. Another app has the audio, so this
+                // one does not play over it: Media3 used to hold this line and
+                // it no longer handles focus at all. The pause below comes back
+                // through this same callback and is read as a listener's, which
+                // is right — it is not one a regain may undo.
+                if (requestAudioFocus() == false) player?.pause()
             } else if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
-                // A pause the listener asked for, or the app on their behalf.
-                // A pause taken for a focus loss keeps the request: the regain
-                // is what starts it again.
-                focusPolicy.onPausedByListener()
-                loudnessA.setDuck(false)
-                loudnessB.setDuck(false)
-                abandonAudioFocus()
+                // A pause this service took for a focus loss is not the
+                // listener's: reading it as one cleared the intent to resume and
+                // gave the request up, which is why a call stopped the music for
+                // good. Only a pause nobody here asked for ends the request.
+                val cause = focusPolicy.onPauseCallback(
+                    fromFocusLoss = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
+                )
+                if (cause == PauseCause.LISTENER) {
+                    focusPolicy.onPausedByListener()
+                    loudnessA.setDuck(false)
+                    loudnessB.setDuck(false)
+                    abandonAudioFocus()
+                }
             }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door

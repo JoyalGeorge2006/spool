@@ -21,7 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -96,8 +95,15 @@ class ReplayClipPlayer(private val context: Context) {
     var onSilent: ((ReplayStoryPage) -> Unit)? = null
 
     private var muted = false
-    private var ramp: Job? = null
-    private var preload: Job? = null
+
+    /** One ramp per player — see [ClipVolumes] for why not one for both. */
+    private val ramps = ClipVolumes(scope)
+
+    /** Resolutions in flight, by video id, so one card is asked for once. */
+    private val preparing = HashMap<String, Job>()
+
+    /** The clip waiting for its stream, when the card on screen could not start. */
+    private val waiting = ClipWait()
 
     /** Resolved stream URLs, by video id: a card is prepared once, not twice. */
     private val resolved = HashMap<String, String>()
@@ -106,37 +112,62 @@ class ReplayClipPlayer(private val context: Context) {
     private var playing: ReplayClip? = null
 
     /**
+     * Set once [release] has run. A resolution that lands after the story closed
+     * would otherwise start a clip on a released player, which is a crash and
+     * not a late sound.
+     */
+    private var released = false
+
+    /**
      * Starts [clip], fading it up over [fadeMs].
      *
      * The clip always starts at 0:00: these are songs someone played a lot, and
      * the opening is what they would recognise.
      */
     fun play(clip: ReplayClip, fadeMs: Int) {
+        if (released) return
         if (muted) {
             // Muted is not "play silently": nothing is prepared, so a muted
             // story costs no network and no battery.
             playing = clip
-            return
-        }
-        if (!requestFocus()) {
-            onSilent?.invoke(clip.page)
+            waiting.clear()
             return
         }
         val url = resolved[clip.song.videoId]
         if (url == null) {
+            // The normal state of the card the story opens on: resolving a
+            // stream is a network round trip, so nothing has it yet. The card
+            // draws as silent and the clip starts the moment the stream lands,
+            // instead of the card being silent for its whole length because
+            // nothing ever asked again.
+            playing = clip
+            waiting.expect(clip)
+            prepare(clip)
             onSilent?.invoke(clip.page)
             return
         }
-        val next = players[active]
+        if (!requestFocus()) {
+            onSilent?.invoke(clip.page)
+            waiting.clear()
+            return
+        }
+        waiting.clear()
+        start(clip, url, fadeMs)
+    }
+
+    /** Puts [clip] on the active player from [url] and fades it up. */
+    private fun start(clip: ReplayClip, url: String, fadeMs: Int) {
+        val index = active
+        val next = players[index]
         next.stop()
         next.clearMediaItems()
-        httpFactories[active].setDefaultRequestProperties(headersFor(url))
+        httpFactories[index].setDefaultRequestProperties(headersFor(url))
         next.setMediaItem(mediaItem(clip.song, url))
         next.prepare()
         next.playWhenReady = true
-        next.volume = 0f
+        ramps.snap(index, 0f) { i, value -> players[i].volume = value }
         playing = clip
-        rampTo(next, if (muted) 0f else 1f, fadeMs)
+        rampTo(index, 1f, fadeMs)
     }
 
     /**
@@ -147,35 +178,61 @@ class ReplayClipPlayer(private val context: Context) {
      * rather than two clips meeting.
      */
     fun crossfadeTo(clip: ReplayClip, fadeMs: Int) {
+        if (released) return
         if (muted) {
             stop()
             playing = clip
             return
         }
-        val url = resolved[clip.song.videoId] ?: run {
+        val url = resolved[clip.song.videoId]
+        if (url == null) {
+            // The outgoing clip fades out rather than cutting, and this one
+            // starts as soon as its stream lands: a late resolution costs the
+            // card its first moment, not the whole of it.
             stop(fadeMs)
+            playing = clip
+            waiting.expect(clip)
+            prepare(clip)
             onSilent?.invoke(clip.page)
             return
         }
-        val outgoing = players[active]
-        val incoming = players[1 - active]
-        incoming.stop()
-        incoming.clearMediaItems()
-        httpFactories[1 - active].setDefaultRequestProperties(headersFor(url))
-        incoming.setMediaItem(mediaItem(clip.song, url))
-        incoming.prepare()
-        incoming.playWhenReady = true
-        incoming.volume = 0f
-        rampTo(incoming, 1f, fadeMs)
-        rampTo(outgoing, 0f, fadeMs, stopAtEnd = true)
-        active = 1 - active
+        // A crossfade is still sound: it needs the audio as much as a first
+        // clip does, and a stop before it gave the request back.
+        if (!requestFocus()) {
+            stop(fadeMs)
+            playing = clip
+            waiting.expect(clip)
+            prepare(clip)
+            onSilent?.invoke(clip.page)
+            return
+        }
+        waiting.clear()
+        val outgoing = active
+        val incoming = 1 - active
+        val next = players[incoming]
+        next.stop()
+        next.clearMediaItems()
+        httpFactories[incoming].setDefaultRequestProperties(headersFor(url))
+        next.setMediaItem(mediaItem(clip.song, url))
+        next.prepare()
+        next.playWhenReady = true
+        next.volume = 0f
+        ramps.snap(incoming, 0f)
+        ramps.crossfade(
+            incoming = incoming,
+            outgoing = outgoing,
+            millis = fadeMs,
+            set = { index, value -> players[index].volume = value },
+        ) { players[outgoing].stop() }
+        active = incoming
         playing = clip
     }
 
     /** Fades out and stops. Used on close, on a tap that leaves, and on mute. */
     fun stop(fadeMs: Int = ReplayClipFades.FADE_IN_MS) {
-        val current = players[active]
-        rampTo(current, 0f, fadeMs, stopAtEnd = true)
+        if (released) return
+        waiting.clear()
+        rampTo(active, 0f, fadeMs, stopAtEnd = true)
         playing = null
         abandonFocus()
     }
@@ -188,19 +245,29 @@ class ReplayClipPlayer(private val context: Context) {
      * rather than at the boundary.
      */
     fun prepare(clip: ReplayClip) {
-        if (resolved.containsKey(clip.song.videoId)) return
-        preload?.cancel()
-        preload = scope.launch {
-            // A downloaded song plays from the phone: no network, no headers,
-            // and the one case where a card is never silent for want of a
-            // stream.
-            val local = withContext(Dispatchers.IO) {
-                runCatching { Downloads.savedUri(context, clip.song.videoId) }.getOrNull()
+        val id = clip.song.videoId
+        if (resolved.containsKey(id) || preparing.containsKey(id)) return
+        preparing[id] = scope.launch {
+            try {
+                // A downloaded song plays from the phone: no network, no
+                // headers, and the one case where a card is never silent for
+                // want of a stream.
+                val local = withContext(Dispatchers.IO) {
+                    runCatching { Downloads.savedUri(context, id) }.getOrNull()
+                }
+                val url = local?.toString() ?: withContext(Dispatchers.IO) {
+                    runCatching { StreamResolver.resolve(id) }.getOrNull()
+                }
+                if (url == null) return@launch
+                resolved[id] = url
+                // A card that was waiting on this stream starts now, rather
+                // than staying silent for the rest of its length.
+                waiting.takeIfResolved(id)?.let { ready ->
+                    play(ready, ReplayClipFades.FADE_IN_MS)
+                }
+            } finally {
+                preparing.remove(id)
             }
-            val url = local?.toString() ?: withContext(Dispatchers.IO) {
-                runCatching { StreamResolver.resolve(clip.song.videoId) }.getOrNull()
-            }
-            if (url != null) resolved[clip.song.videoId] = url
         }
     }
 
@@ -211,10 +278,10 @@ class ReplayClipPlayer(private val context: Context) {
      * running underneath either way.
      */
     fun setMuted(value: Boolean) {
-        if (muted == value) return
+        if (released || muted == value) return
         muted = value
         if (muted) {
-            rampTo(players[active], 0f, ReplayClipFades.MUTE_MS, stopAtEnd = true)
+            rampTo(active, 0f, ReplayClipFades.MUTE_MS, stopAtEnd = true)
             abandonFocus()
         } else {
             // Unmuting starts the card's clip again from the top rather than
@@ -226,8 +293,11 @@ class ReplayClipPlayer(private val context: Context) {
 
     /** Releases everything. The story closing is the only caller. */
     fun release() {
-        ramp?.cancel()
-        preload?.cancel()
+        released = true
+        ramps.cancelAll()
+        preparing.values.forEach { it.cancel() }
+        preparing.clear()
+        waiting.clear()
         players.forEach { player ->
             runCatching {
                 player.stop()
@@ -257,29 +327,16 @@ class ReplayClipPlayer(private val context: Context) {
             .build()
 
     /**
-     * Ramps [player]'s volume to [target] over [millis].
+     * Ramps [index]'s player to [target] over [millis].
      *
-     * Twenty-millisecond steps: small enough to be a ramp on a phone speaker,
-     * large enough that the coroutine is not the reason a frame is late.
+     * The ramp belongs to [ClipVolumes], which keeps one job per player: a
+     * crossfade starts two ramps in the same call, and one shared job made the
+     * second cancel the first.
      */
-    private fun rampTo(player: ExoPlayer, target: Float, millis: Int, stopAtEnd: Boolean = false) {
-        ramp?.cancel()
-        if (millis <= 0) {
-            player.volume = target
+    private fun rampTo(index: Int, target: Float, millis: Int, stopAtEnd: Boolean = false) {
+        val player = players[index]
+        ramps.ramp(index, target, millis, set = { i, value -> players[i].volume = value }) {
             if (stopAtEnd && target == 0f) player.stop()
-            return
-        }
-        ramp = scope.launch {
-            val from = player.volume
-            val steps = (millis / STEP_MS).coerceAtLeast(1)
-            for (step in 1..steps) {
-                player.volume = from + (target - from) * (step.toFloat() / steps)
-                delay(STEP_MS.toLong())
-            }
-            player.volume = target
-            if (stopAtEnd && target == 0f) {
-                player.stop()
-            }
         }
     }
 
@@ -332,7 +389,6 @@ class ReplayClipPlayer(private val context: Context) {
 
     private companion object {
         const val TAG = "Replay"
-        const val STEP_MS = 20
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     }
