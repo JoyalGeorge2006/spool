@@ -17,7 +17,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.request.crossfade
+import kotlinx.coroutines.runBlocking
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers.Pixel7
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -105,6 +108,14 @@ class SettingsAccountPhotoTest {
         // the row.
         SingletonImageLoader.setUnsafe(original.newBuilder().crossfade(false).build())
         try {
+            // Prove Coil can read the fixture before the row is judged on it,
+            // and warm the cache so the draw is not a race with the decode.
+            val warm = runBlocking {
+                SingletonImageLoader.get(context).execute(
+                    ImageRequest.Builder(context).data(url).size(64).build(),
+                )
+            }
+            assertTrue("the fixture image did not load: $warm", warm is SuccessResult)
             compose.setContent(row(url, "account-row-with-photo"))
             val frame = settle("account-row-with-photo", "account_row_photo")
             val centre = centreOfAvatar(frame)
