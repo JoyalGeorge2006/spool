@@ -77,6 +77,7 @@ import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.stats.ReplaySummary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -144,6 +145,15 @@ fun ReplayStories(
     fun millisFor(page: ReplayStoryPage): Float =
         ReplaySoundtrack.durationMs(page, hasClip = clips.containsKey(page)).toFloat()
 
+    val pagerState = rememberPagerState(
+        initialPage = pages.indexOf(start).coerceAtLeast(0),
+        pageCount = { pages.size },
+    )
+    val scope = rememberCoroutineScope()
+    var held by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+    val current by remember { derivedStateOf { pagerState.settledPage } }
+
     // ── The soundtrack ────────────────────────────────────────────────────
     // One clip per card, fading rather than cutting. Everything here is
     // optional: a story with no songs, a muted listener, a silent ringer or a
@@ -192,14 +202,6 @@ fun ReplayStories(
         pages.getOrNull(current + 1)?.let { next -> clips[next]?.let(clipPlayer::prepare) }
     }
 
-    val pagerState = rememberPagerState(
-        initialPage = pages.indexOf(start).coerceAtLeast(0),
-        pageCount = { pages.size },
-    )
-    val scope = rememberCoroutineScope()
-    var held by remember { mutableStateOf(false) }
-    val progress = remember { Animatable(0f) }
-    val current by remember { derivedStateOf { pagerState.settledPage } }
 
     /**
      * Where a tap sends the story.

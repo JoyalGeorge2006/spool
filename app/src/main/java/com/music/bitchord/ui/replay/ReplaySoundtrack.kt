@@ -58,8 +58,12 @@ object ReplaySoundtrack {
         val out = LinkedHashMap<ReplayStoryPage, ReplayClip>(pages.size)
         pages.forEach { page ->
             val rank = RANK[page] ?: return@forEach
-            val song = summary.songs.getOrNull(rank - 1) ?: return@forEach
-            out[page] = ReplayClip(page = page, song = song, durationMs = durationMs(page, hasClip = true))
+            val ranked = summary.songs.getOrNull(rank - 1) ?: return@forEach
+            out[page] = ReplayClip(
+                page = page,
+                song = ranked.song,
+                durationMs = durationMs(page, hasClip = true),
+            )
         }
         return out
     }
