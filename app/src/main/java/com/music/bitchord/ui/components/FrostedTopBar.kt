@@ -256,8 +256,8 @@ fun FrostedTopBar(
     }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = rememberFrostEnabled()
-    val useFloatingChrome = artworkPageChrome ||
-        (LocalLiquidGlassEnabled.current && isGlassSupported())
+    // Glass is gone, so the floating chrome is the artwork pages' alone.
+    val useFloatingChrome = artworkPageChrome
     val titleAlpha by animateFloatAsState(
         targetValue = if (scrolled() || trailingTitle != null) 1f else 0f,
         animationSpec = tween(220),

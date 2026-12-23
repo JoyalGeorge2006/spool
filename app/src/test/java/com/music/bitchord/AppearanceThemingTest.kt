@@ -154,6 +154,5 @@ class PaletteSettingsPersistenceTest {
  @Test fun flatDesignForcingsUnaffectedByNewSettings() {
   AppSettings.setPaletteMode(PaletteMode.MATERIAL_YOU);AppSettings.setBlurEffects(true);AppSettings.reload()
   assertTrue(AppSettings.reduceDynamicBlur.value)
-  assertFalse(AppSettings.liquidGlass.value)
  }
 }

@@ -297,8 +297,6 @@ import com.music.bitchord.ui.components.HeaderActionButton
 import com.music.bitchord.ui.components.HeaderIcon
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
-import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
-import com.music.bitchord.ui.components.LocalSurfaceMaterial
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -475,8 +473,6 @@ class MainActivity : AppCompatActivity() {
             val paletteMode by AppSettings.paletteMode.collectAsStateWithLifecycle()
             val themeStyle by AppSettings.themeStyle.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
-            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
-            val surfaceMaterial by AppSettings.surfaceMaterial.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
@@ -514,8 +510,6 @@ class MainActivity : AppCompatActivity() {
                 val captionScrimBlur = rememberFrostEnabled()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
-                    LocalSurfaceMaterial provides surfaceMaterial,
                     LocalAppBackdrop provides appBackdrop,
                     LocalCaptionScrimBlur provides captionScrimBlur,
                 ) {
@@ -616,15 +610,12 @@ private fun BitChordApp(
     // [LocalRootSheetHost]. Held here because the sheet is drawn at this level,
     // after the bars, not in the page's tree.
     val rootSheetHost = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
-    // Recording the backdrop layer costs a draw pass, so it only runs when a
-    // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
-    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
-    // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
+    // "Reduce dynamic blur" keeps the bar's *shape* — the folding
     // now-playing-and-tabs component is a layout, not an effect, and dropping
     // back to the two stacked bars would be answering a question about material
     // with a different screen. What it drops is the sampling: the surfaces fill
-    // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
-    // below goes with them, which is the part that costs a draw pass.
+    // solid, and the whole-page layer recording below goes with them, which is
+    // the part that costs a draw pass.
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
@@ -4404,7 +4395,7 @@ private fun BitChordApp(
                     }
                 }
 
-                if (glassActive) Column(
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)

@@ -582,30 +582,10 @@ object AppSettings {
      */
     val disableBlendEffects = MutableStateFlow(false)
 
-    /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
-    val liquidGlass = MutableStateFlow(false)
-
-    /**
-     * Frosts the glass instead of refracting it, for phones the lens shader is too
-     * much for: the bar's rim, shadow, tint and motion all stay. A Liquid Glass
-     * option, honoured only while [liquidGlass] is on.
-     */
-    val glassPerformance = MutableStateFlow(false)
-
-    /**
-     * Which material the blurred surfaces are drawn in, while [blurEffects] is on.
-     * [SurfaceMaterial.GLASS] is BitChord's liquid glass - the sampled backdrop
-     * with its lens refraction and its rim. [SurfaceMaterial.FROSTED] is Spool's
-     * own frost: the same backdrop sampled and blurred, tinted with our own
-     * alphas, and no lens. Blur off draws neither, as it always has.
-     */
-    val surfaceMaterial = MutableStateFlow(SurfaceMaterial.FROSTED)
-
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
-     * just below them, instead of fading it to the page colour. A Liquid Glass
-     * option, honoured only while [liquidGlass] is on. Off by default: it costs
-     * frames. Reduce dynamic blur overrides it.
+     * just below them, instead of fading it to the page colour. Off by default:
+     * it costs frames. Reduce dynamic blur overrides it.
      */
     val progressiveBlur = MutableStateFlow(false)
 
@@ -1213,13 +1193,14 @@ object AppSettings {
         }.getOrDefault(ThemeStyle.EXPRESSIVE)
         blurEffects.value = prefs.getBoolean(KEY_BLUR_EFFECTS, false)
         disableBlendEffects.value = true // Flat design: blend effects off, always.
-        liquidGlass.value = false // Flat design: liquid glass removed.
-        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
-        surfaceMaterial.value = runCatching {
-            SurfaceMaterial.valueOf(
-                prefs.getString(KEY_SURFACE_MATERIAL, null) ?: SurfaceMaterial.FROSTED.name,
-            )
-        }.getOrDefault(SurfaceMaterial.FROSTED)
+        // Glass is gone from the app, so the three preferences that described it
+        // are cleared rather than left behind: an install that once chose glass
+        // keeps no value for a surface nothing can draw any more.
+        prefs.edit()
+            .remove(KEY_LIQUID_GLASS)
+            .remove(KEY_GLASS_PERFORMANCE)
+            .remove(KEY_SURFACE_MATERIAL)
+            .apply()
         progressiveBlur.value = false // Flat design: progressive blur removed.
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1783,16 +1764,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DISABLE_BLEND_EFFECTS, value).apply()
     }
 
-
-    fun setGlassPerformance(value: Boolean) {
-        glassPerformance.value = value
-        prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
-    }
-
-    fun setSurfaceMaterial(value: SurfaceMaterial) {
-        surfaceMaterial.value = value
-        prefs.edit().putString(KEY_SURFACE_MATERIAL, value.name).apply()
-    }
 
     fun setHighPerformanceMode(value: Boolean) {
         // High refresh and accessibility preferences are independent.
@@ -2599,6 +2570,7 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
+    /** Glass's preferences. Nothing reads them; the load clears them once. */
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_SURFACE_MATERIAL = "surface_material"
@@ -2674,10 +2646,3 @@ object AppSettings {
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
-
-/**
- * The two materials a blurred surface can be drawn with, chosen in Appearance
- * while blur effects are on. [FROSTED] is Spool's own frost and the default;
- * [GLASS] is BitChord's liquid glass, drawn on the same shape.
- */
-enum class SurfaceMaterial { FROSTED, GLASS }

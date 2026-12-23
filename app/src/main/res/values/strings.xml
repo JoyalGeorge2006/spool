@@ -387,10 +387,6 @@
     <string name="theme_style_vibrant">Vibrant</string>
     <string name="blur_effects">Blur effects</string>
     <string name="blur_effects_subtitle">Frost the mini player and navigation bar. Solid fallback where unsupported.</string>
-    <string name="surface_material">Surface material</string>
-    <string name="surface_material_subtitle">What the bar is drawn in while Blur effects is on.</string>
-    <string name="surface_frosted">Frosted blur</string>
-    <string name="surface_glass">Glass</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · Original heavy weights</string>
     <string name="font_geist_subtitle">Geist · by Vercel</string>
@@ -401,11 +397,7 @@
     <string name="reduce_dynamic_blur_subtitle">Uses solid fills instead of frosted glass across the app</string>
     <string name="disable_blend_effects">Disable blend effects</string>
     <string name="disable_blend_effects_subtitle">Shows player icons, text and dark menus in plain white instead of tinting them with the artwork</string>
-    <string name="liquid_glass">Liquid Glass</string>
-    <string name="liquid_glass_subtitle">Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.</string>
     <string name="progressive_blur">Progressive Blur</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="player_theme">Player theme</string>
     <string name="player_theme_default">Default</string>

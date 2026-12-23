@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.SurfaceMaterial
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -193,10 +192,6 @@ fun FloatingBottomBar(
     // Android 12+ only, tint included so labels keep their contrast. Off, or
     // below 12: the flat v6 surface. The mini player makes the same choice.
     val frost = rememberFrostEnabled()
-    // Which material the frost is made of - see [SurfaceMaterial]. Frosted is
-    // Spool's own and the default; Glass is BitChord's liquid glass drawn on the
-    // same shape, so the bar keeps its layout and only its surface changes.
-    val material = LocalSurfaceMaterial.current
     // Large text gets two rows rather than clipped labels in four narrow cells.
     if (LocalDensity.current.fontScale >= 1.5f) {
         Column(modifier.windowInsetsPadding(floatingBarInsets).padding(horizontal = NAV_BAR_GUTTER)
@@ -204,8 +199,6 @@ fun FloatingBottomBar(
             .then(
                 when {
                     !frost -> Modifier.background(MaterialTheme.colorScheme.surface)
-                    material == SurfaceMaterial.GLASS ->
-                        Modifier.liquidGlass(shape = RoundedCornerShape(16.dp))
                     else -> Modifier.hazeEffect(
                         state = hazeState,
                         style = SpoolFrost.style(MaterialTheme.colorScheme.surface),
@@ -312,7 +305,6 @@ fun FloatingBottomBar(
             .then(
                 when {
                     !frost -> Modifier.background(container)
-                    material == SurfaceMaterial.GLASS -> Modifier.liquidGlass(shape = dockShape)
                     else -> Modifier.hazeEffect(
                         state = hazeState,
                         style = SpoolFrost.style(container),

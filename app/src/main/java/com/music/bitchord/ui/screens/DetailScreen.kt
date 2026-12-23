@@ -161,7 +161,6 @@ import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.frostedCard
 import com.music.bitchord.ui.components.rememberFrostEnabled
-import com.music.bitchord.ui.components.liquidGlassRim
 import com.music.bitchord.ui.components.GLASS_EDGE_WIDTH
 import com.music.bitchord.ui.components.GLASS_EDGE_COLOR
 import dev.chrisbanes.haze.HazeState
@@ -1910,9 +1909,8 @@ private fun StatChip(icon: ImageVector, text: String, palette: ArtworkPalette, b
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .frostedCard(backdrop, MaterialTheme.colorScheme.surface, CircleShape)
-            // Liquid Glass retains only its optional decoration. The master
-            // Blur switch alone selects frost versus the opaque fallback.
-            .liquidGlassRim(CircleShape)
+            // The Blur switch alone selects frost versus the opaque fallback;
+            // the hairline below is this chip's whole edge.
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {

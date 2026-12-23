@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.backdrop.Backdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
@@ -517,9 +516,9 @@ internal fun FlatSelectionPill(
  * At the end of that it is drawing the bar, the fill and the tabs with no lens,
  * which is exactly what [FlatSelectionPill] under the tabs draws.
  *
- * Under [AppSettings.glassPerformance] it makes the same moves with no lens. The
- * fill stays on throughout, because with nothing bending behind it, a clear pill
- * would be a rim around nothing.
+ * The lens is gone with the rest of the glass: it makes the same moves with no
+ * refraction, and the fill stays on throughout, because with nothing bending
+ * behind it a clear pill would be a rim around nothing.
  */
 @Composable
 internal fun GlassSelectionPill(
@@ -531,26 +530,14 @@ internal fun GlassSelectionPill(
 ) {
     val page = LocalAppBackdrop.current
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
-        SelectionPillBackdrop(page, barGlass, tabRow) {
-            if (glassPerformance) fillColor
-            else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
-        }
+    val backdrop = remember(page, barGlass, tabRow, fillColor) {
+        SelectionPillBackdrop(page, barGlass, tabRow) { fillColor }
     }
     Box(
         modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
-            effects = {
-                if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(
-                        refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                        refractionAmount = LENS_AMOUNT.toPx() * motion.material,
-                        chromaticAberration = true,
-                    )
-                }
-            },
+            // No lens: the glass's refraction went with the glass.
             highlight = {
                 val alpha = motion.material * rimOf(motion.glassPresence)
                 if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
@@ -566,8 +553,6 @@ internal fun GlassSelectionPill(
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-private val LENS_HEIGHT = 12.dp
-private val LENS_AMOUNT = 14.dp
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,

@@ -358,10 +358,6 @@
     <string name="theme_style_vibrant">Vibrant</string>
     <string name="blur_effects">ബ്ലർ ഇഫക്ടുകൾ</string>
     <string name="blur_effects_subtitle">മിനി പ്ലേയറും നാവിഗേഷൻ ബാറും മഞ്ഞുപോലെ മസൂരിപ്പിക്കുക. പിന്തുണയില്ലാത്തിടത്ത് കട്ടിയുള്ള ബദൽ.</string>
-    <string name="surface_material">ഉപരിതല വസ്തു</string>
-    <string name="surface_material_subtitle">ബ്ലർ ഇഫക്ടുകൾ ഓണായിരിക്കുമ്പോൾ ബാർ ഏത് വസ്തുവിൽ വരയ്ക്കണം.</string>
-    <string name="surface_frosted">ഫ്രോസ്റ്റഡ് ബ്ലർ</string>
-    <string name="surface_glass">ഗ്ലാസ്</string>
     <string name="font_default_subtitle">Figtree</string>
     <string name="font_legacy_subtitle">SF Pro Display · യഥാർത്ഥ കട്ടിയുള്ള വെയ്റ്റുകൾ</string>
     <string name="font_geist_subtitle">Geist · Vercel</string>
@@ -372,11 +368,7 @@
     <string name="reduce_dynamic_blur_subtitle">ആപ്പിലുടനീളം മഞ്ഞുപോലുള്ള ഗ്ലാസിന് പകരം കട്ടിയുള്ള നിറങ്ങൾ ഉപയോഗിക്കുന്നു</string>
     <string name="disable_blend_effects">ബ്ലെൻഡ് ഇഫക്ടുകൾ പ്രവർത്തനരഹിതമാക്കുക</string>
     <string name="disable_blend_effects_subtitle">പ്ലേയർ ഐക്കണുകളും അക്ഷരങ്ങളും ഇരുണ്ട മെനുകളും ആർട്ട്‌വർക്കിന്റെ നിറത്തിന് പകരം വെറും വെളുപ്പിൽ കാണിക്കുക</string>
-    <string name="liquid_glass">Liquid Glass</string>
-    <string name="liquid_glass_subtitle">ഫ്ലോട്ടിംഗ് നാവ് ബാറിൽ യഥാർത്ഥ വിഭജിക്കുന്ന ഗ്ലാസ്. Android 12+ മാത്രം; കൂടുതൽ GPU ഉപയോഗിക്കുന്നു.</string>
     <string name="progressive_blur">Progressive Blur</string>
-    <string name="glass_performance">Glass-ന് മെച്ചപ്പെട്ട പ്രകടനം</string>
-    <string name="liquid_glass_unavailable">Android 12 അല്ലെങ്കിൽ പുതിയത് ആവശ്യമാണ്</string>
     <string name="full_screen_cover_art">ഫുൾ-സ്ക്രീൻ കവർ ആർട്ട്</string>
     <string name="player_theme">പ്ലേയർ തീം</string>
     <string name="player_theme_default">സ്ഥിരം</string>

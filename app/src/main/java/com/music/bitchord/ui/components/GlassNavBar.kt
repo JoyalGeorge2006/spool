@@ -81,7 +81,7 @@ import androidx.compose.foundation.layout.fillMaxSize
  * [scrollConnection], which the page's scroll has to be dispatched into for any
  * of this to move; see MainActivity's `nestedScroll`.
  *
- * Every surface here samples the app backdrop through [Modifier.liquidGlass], so
+ * Every surface here is filled flat with the theme's surface colour, so
  * this is only ever used where that is supported and switched on — off either,
  * MainActivity draws [MiniPlayer] and [FloatingBottomBar] instead.
  *
