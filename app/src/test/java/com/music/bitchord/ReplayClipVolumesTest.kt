@@ -23,10 +23,14 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReplayClipVolumesTest {
+    // The ramps run on the test's own scope, not backgroundScope: advanceUntilIdle
+    // does not drive work launched on the background one, so every ramp here
+    // stopped at the step advanceTimeBy happened to reach and the numbers read
+    // low. Nothing about the ramps changes — same calls, same order.
 
     @Test
     fun `a crossfade raises the incoming clip while the outgoing one falls`() = runTest {
-        val volumes = ClipVolumes(backgroundScope, stepMs = 10)
+        val volumes = ClipVolumes(this, stepMs = 10)
         val heard = FloatArray(2)
         val set: (Int, Float) -> Unit = { index, value -> heard[index] = value }
         volumes.snap(0, 1f, set)
@@ -53,7 +57,7 @@ class ReplayClipVolumesTest {
     @Test
     fun `starting the second ramp does not cancel the first`() = runTest {
         // The player starts these two in this order, one line apart.
-        val volumes = ClipVolumes(backgroundScope, stepMs = 10)
+        val volumes = ClipVolumes(this, stepMs = 10)
         val heard = FloatArray(2)
         val set: (Int, Float) -> Unit = { index, value -> heard[index] = value }
 
@@ -67,7 +71,7 @@ class ReplayClipVolumesTest {
 
     @Test
     fun `a new ramp on the same player replaces the old one`() = runTest {
-        val volumes = ClipVolumes(backgroundScope, stepMs = 10)
+        val volumes = ClipVolumes(this, stepMs = 10)
         val heard = FloatArray(2)
         val set: (Int, Float) -> Unit = { index, value -> heard[index] = value }
 
@@ -83,7 +87,7 @@ class ReplayClipVolumesTest {
 
     @Test
     fun `a snap stops the ramp it interrupts`() = runTest {
-        val volumes = ClipVolumes(backgroundScope, stepMs = 10)
+        val volumes = ClipVolumes(this, stepMs = 10)
         val heard = FloatArray(2)
         val set: (Int, Float) -> Unit = { index, value -> heard[index] = value }
 
@@ -99,7 +103,7 @@ class ReplayClipVolumesTest {
 
     @Test
     fun `a zero length ramp is a snap and still reports done`() = runTest {
-        val volumes = ClipVolumes(backgroundScope, stepMs = 10)
+        val volumes = ClipVolumes(this, stepMs = 10)
         var done = false
         volumes.ramp(0, 1f, 0, set = { _, _ -> }) { done = true }
         assertTrue("a zero-length ramp never finished", done)
