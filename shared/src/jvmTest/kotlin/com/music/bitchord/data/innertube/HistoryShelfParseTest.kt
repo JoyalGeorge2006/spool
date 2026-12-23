@@ -114,14 +114,17 @@ class HistoryShelfParseTest {
     }
 
     /**
-     * A page that lists one track twice. The deep walk keys rows by video id, so
-     * the second copy overwrites the first and the full read carries the later
-     * metadata; stopped at the limit, the second copy is never reached. Same
-     * track in the same position either way — this records which copy's title
-     * the shelf shows, rather than leaving it to be discovered on a device.
+     * A page that lists one track twice, the second copy after the row the
+     * shelf stops at.
+     *
+     * Inside the window the walk still sees a repeat and overwrites it, exactly
+     * as the full read does. Past the window the walk has stopped, so a repeat
+     * there never lands and the earlier copy's metadata stands. Same track in
+     * the same position either way; this records which copy's title the shelf
+     * shows rather than leaving it to be discovered on a device.
      */
     @Test
-    fun aTrackListedTwiceCarriesTheFirstCopysMetadataWhenStoppedAtTheLimit() {
+    fun aTrackListedTwicePastTheLimitKeepsTheFirstCopysMetadata() {
         fun rowOf(videoId: String, title: String) = buildJsonObject {
             put("playlistItemData", buildJsonObject { put("videoId", videoId) })
             put(
@@ -142,18 +145,18 @@ class HistoryShelfParseTest {
                 put("musicShelfRenderer", buildJsonObject {
                     put("contents", buildJsonArray {
                         add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("same", "First filing")) })
-                        add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("same", "Second filing")) })
                         add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("other", "Another song")) })
+                        add(buildJsonObject { put("musicResponsiveListItemRenderer", rowOf("same", "Second filing")) })
                     })
                 })
             })
         }
 
         val deep = InnertubeParser.collectSongsDeep(response)
-        val until = InnertubeParser.collectSongsUntil(response, 2)
+        val until = InnertubeParser.collectSongsUntil(response, 1)
 
         assertEquals(listOf("same", "other"), deep.map { it.videoId })
-        assertEquals(listOf("same", "other"), until.map { it.videoId })
+        assertEquals(listOf("same"), until.map { it.videoId })
         assertEquals("Second filing", deep.first().title)
         assertEquals("First filing", until.first().title)
     }

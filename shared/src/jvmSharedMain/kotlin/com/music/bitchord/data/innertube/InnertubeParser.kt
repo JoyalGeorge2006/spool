@@ -561,10 +561,12 @@ object InnertubeParser {
      * answer.
      *
      * One difference worth knowing: the deep walk keys rows by video id, so a
-     * page that lists the same track twice ends up with the *last* row's
-     * metadata. Stopped at [limit], a repeat of a track already in hand is
-     * never reached, so the first row's metadata stands. Same track, same
-     * position; only a duplicate row's title or artwork can differ.
+     * page that lists the same track twice ends up with the last of those rows'
+     * metadata. Inside the window a repeat is still seen and overwrites exactly
+     * as the full read does; only a repeat that appears *after* [limit] distinct
+     * songs have been found is never reached, so the earlier copy's metadata
+     * stands. Same track, same position; only a duplicate row's title or
+     * artwork can differ.
      */
     fun collectSongsUntil(root: JsonObject, limit: Int): List<Song> =
         collectSongsDeep(root, limit = limit)
