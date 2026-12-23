@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
+import coil3.request.crossfade
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers.Pixel7
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
