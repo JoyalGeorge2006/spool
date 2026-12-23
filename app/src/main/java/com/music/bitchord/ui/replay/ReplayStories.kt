@@ -298,7 +298,11 @@ fun ReplayStories(
                 onShare = onShare,
                 artwork = artwork,
                 page = page,
-                muted = silent,
+                // Silent covers this card having no clip of its own as well as
+                // the listener's mute and a ringer that is off: the speaker is
+                // the only thing on screen claiming there is sound, so it must
+                // never claim sound that this card does not have.
+                muted = silent || clips[page] == null,
                 onToggleMute = { AppSettings.setReplayMuted(!mutedSetting) },
             )
         }
