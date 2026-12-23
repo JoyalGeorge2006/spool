@@ -516,17 +516,11 @@ object InnertubeParser {
      * [parseMultiRowListItem] — and are credited to [show], since they don't
      * name it themselves; see [podcastShow].
      */
-    fun collectSongsDeep(root: JsonElement, show: String? = null, limit: Int = Int.MAX_VALUE): List<Song> {
+    fun collectSongsDeep(root: JsonElement, show: String? = null): List<Song> {
         val out = LinkedHashMap<String, Song>()
         // A release's own rows are credited by its header, not one by one.
         val pageCredit = pageCredit(root)
         fun walk(node: JsonElement) {
-            // The caller's own limit is the stop: a shelf that shows twenty
-            // rows has no use for the rest of the page, and walking it anyway
-            // is most of the cost of reading a history page. Stopping where
-            // the answer is complete cannot change the answer — same order,
-            // same first-occurrence-wins de-duplication.
-            if (out.size >= limit) return
             when (node) {
                 is JsonObject -> {
                     node["musicResponsiveListItemRenderer"]?.let { renderer ->
@@ -537,7 +531,6 @@ object InnertubeParser {
                         parseMultiRowListItem(renderer as? JsonObject, show)
                             ?.let { out[it.videoId] = it }
                     }
-                    if (out.size >= limit) return
                     node.values.forEach(::walk)
                 }
                 is JsonArray -> node.forEach(::walk)
@@ -547,25 +540,6 @@ object InnertubeParser {
         walk(root)
         return out.values.toList()
     }
-
-    /**
-     * The first [limit] distinct songs a browse page lists, newest first as the
-     * page lists them — without walking the rest of the response.
-     *
-     * [collectSongsDeep] visits every node of a page to find its rows. A history
-     * page is a hundred-odd rows at roughly eleven kilobytes each, so that is a
-     * megabyte of JSON walked to produce the twenty rows a shelf shows, and it
-     * runs on every Home open. The rows a browse page lists are in one known
-     * place, in play order, so this reads that place and stops as soon as it has
-     * [limit] of them.
-     *
-     * Same rows, same order, same first-occurrence-wins de-duplication as the
-     * deep walk: it stops early, it does not change the answer. A page whose
-     * shape this does not recognise falls back to [collectSongsDeep], so an
-     * unexpected layout still answers.
-     */
-    fun collectSongsUntil(root: JsonObject, limit: Int): List<Song> =
-        collectSongsDeep(root, limit = limit)
 
     /**
      * The show a podcast page lists episodes for, off its own header — or null
