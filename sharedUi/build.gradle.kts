@@ -148,7 +148,10 @@ tasks.withType<Test>().configureEach {
 dependencies {
     // The bare Activity the Compose test host starts, declared in the debug
     // manifest. Without it a Compose test on Android has nothing to launch.
-    debugImplementation("org.jetbrains.compose.ui:ui-test-manifest:$cmp")
+    // The androidx coordinate and version, because Compose Multiplatform does
+    // not publish this one under its own group: 1.10.0 is the androidx Compose
+    // this module's android target already resolves.
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.10.0")
 }
 
 compose.resources {
