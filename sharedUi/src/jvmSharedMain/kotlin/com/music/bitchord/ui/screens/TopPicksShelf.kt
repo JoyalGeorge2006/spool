@@ -117,6 +117,7 @@ import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.coverStep
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.imageResource
 import com.music.bitchord.ui.components.MOTION_FRAME_GAP_MS
@@ -286,17 +287,6 @@ internal fun artworkPxFor(widthDp: Float, density: Float, oversample: Float = 1.
     coverStep((widthDp * density * oversample).toInt().coerceIn(64, 1600))
 
 /**
- * The size the catalogue is actually asked for: the next step up from what the
- * surface wants, out of a fixed set.
- *
- * Every distinct pixel count is a distinct URL, a distinct disk entry and a
- * distinct download, so a phone that asks for 393 here and 396 there pays for
- * the same cover twice. Rounding up to four sizes means a cover fetched for one
- * surface is the cover the next one draws.
- */
-internal fun coverStep(px: Int): Int = COVER_STEPS.firstOrNull { it >= px } ?: COVER_STEPS.last()
-
-/**
  * What to ask the catalogue for, given the pixels a surface draws.
  *
  * Every distinct pixel count is a distinct URL, a distinct disk entry and a
@@ -306,9 +296,6 @@ internal fun coverStep(px: Int): Int = COVER_STEPS.firstOrNull { it >= px } ?: C
  * 101px cell and a 108px cell were two downloads of the same picture.
  */
 internal fun requestPxFor(drawnPx: Int): Int = coverStep(drawnPx)
-
-/** 240 for a row, 360 for a tile on a 3x phone, 480 and 720 for cards. */
-internal val COVER_STEPS = intArrayOf(240, 360, 480, 720)
 
 /**
  * The size of the first-stage copy: a few kB, so a tile has the right picture

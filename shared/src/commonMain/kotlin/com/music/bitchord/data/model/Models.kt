@@ -327,13 +327,41 @@ private val SIZE_HINT = Regex("""w\d+-h\d+""")
 private val PARAM_SIZE_HINT = Regex("""=s\d+""")
 
 /**
+ * The rungs every cover request in the app is rounded to.
+ *
+ * One list, and every surface asks off it, because every distinct pixel count
+ * is a distinct URL: a cover the shelves fetched at 240 and the queue fetched at
+ * 160 is the same picture downloaded twice, decoded twice and cached twice. A
+ * rung exists because some surface draws at that size; nothing is rounded onto
+ * a rung no one draws on.
+ *
+ * Ordered, and read by [coverStep]. Adding a rung is how a new surface joins the
+ * ladder; a surface with its own private size is a cache entry only it fills.
+ */
+val COVER_PX_STEPS = intArrayOf(64, 160, 240, 360, 480, 544, 720, 1200)
+
+/**
+ * The rung a surface asking for [px] gets: the next one up, never the next one
+ * down, so nothing is ever drawn softer than it was drawn before.
+ *
+ * Anything above the top rung gets the top rung rather than a size of its own.
+ */
+fun coverStep(px: Int): Int = COVER_PX_STEPS.firstOrNull { it >= px } ?: COVER_PX_STEPS.last()
+
+/**
  * Artwork for a list row — 52dp at most, so about 140px on a 3x screen.
  * Rounded up, and one value for every row in the app rather than one per
  * row height, so they share a cache entry instead of each fetching its own.
  */
 const val ROW_ART_PX = 160
 
-/** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
+/**
+ * Artwork for a shelf card: 166dp wide, so a little under 450px at 3x.
+ *
+ * Also the rung a small tile or a mood tile lands on, and the size the Explore
+ * artwork asks for — it used to ask for nothing at all and let Coil size it off
+ * the measured tile, which made every tile a download of its own.
+ */
 const val CARD_ART_PX = 480
 
 /** Artwork for a page header, drawn near enough full width. */
@@ -343,6 +371,9 @@ const val HEADER_ART_PX = 720
  * Artwork handed to the media session — the lock screen, the notification,
  * Android Auto. Generous because those surfaces draw it large and take one
  * copy: unlike a list row, nothing goes back for a better one later.
+ *
+ * A rung in [COVER_PX_STEPS] like the rest, so the widget's own size picker can
+ * fall back to the copy the session already fetched instead of the wire.
  */
 const val NOTIFICATION_ART_PX = 544
 
@@ -350,8 +381,9 @@ const val NOTIFICATION_ART_PX = 544
  * Artwork for the full player — the sleeve and the full-bleed banner both, and
  * the largest rung on the ladder.
  *
- * Named here rather than left as a private constant in the player because the
- * home-screen widget picks its own size off this ladder, and a size only one
+ * The top rung of [COVER_PX_STEPS], named here rather than left as a private
+ * constant in the player because the home-screen widget picks its own size off
+ * this ladder, and a size only one
  * surface asks for is a cache entry only that surface fills. A large widget and
  * an open player were fetching the same cover twice at two sizes, and either
  * fetch could fail on its own — so the two could disagree about whether the

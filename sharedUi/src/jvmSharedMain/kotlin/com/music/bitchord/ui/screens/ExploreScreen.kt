@@ -45,11 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.ArtworkCaptionScrim
 import com.music.bitchord.ui.components.CaptionEdge
 import com.music.bitchord.ui.components.MessageState
@@ -240,7 +243,12 @@ fun MoodGenreArtworkCard(
         ) {
             item.thumbnailUrl?.let { artwork ->
                 AsyncImage(
-                    model = artwork,
+                    // A rung, not the measured tile: an unsized request lets
+                    // Coil ask for whatever the box measures, which is a size
+                    // and a download per grid width. At two columns on a phone
+                    // this draws about 540px from a 480px copy, which is the
+                    // upscale nobody sees.
+                    model = artwork.artworkAt(CARD_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -300,7 +308,9 @@ fun MoodGenreSleeve(
         ) {
             item.thumbnailUrl?.let { artwork ->
                 AsyncImage(
-                    model = artwork,
+                    // Same ladder as the rest: the sleeve's picture zone is
+                    // the widest surface here, so it asks at the header rung.
+                    model = artwork.artworkAt(HEADER_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = tone.duotone,

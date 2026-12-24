@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.data.model.COVER_PX_STEPS
 import kotlin.test.*
 
 /**
@@ -15,7 +16,7 @@ class CoverRequestSizeTest {
         for (drawn in listOf(64, 100, 101, 108, 180, 240, 241, 360, 361, 480, 481, 720, 900)) {
             val asked = requestPxFor(drawn)
             assertTrue(asked >= drawn, "asked for $asked for a surface that draws $drawn")
-            assertTrue(asked in COVER_STEPS.toList(), "asked for $asked, which is not a step")
+            assertTrue(asked in COVER_PX_STEPS.toList(), "asked for $asked, which is not a step")
         }
     }
 

@@ -2,6 +2,7 @@ package com.music.bitchord.data.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ModelsTest {
     @Test
@@ -55,5 +56,40 @@ class ModelsTest {
         val listenAgain = HomeShelf("Listen again", (1..10).map { song("s$it") } + album("a1") + album("a2"))
         val albums = HomeShelf("Albums & singles", (1..10).map { album("a$it") })
         assertEquals(listOf(listenAgain), listOf(listenAgain).withoutRepeatsOf(listOf(recents, albums)))
+    }
+
+    /**
+     * One ladder, and every named cover size is a rung of it.
+     *
+     * The point of the ladder is that two surfaces drawing the same cover share
+     * one download. A constant that is not a rung quietly breaks that: it is a
+     * size one surface asks for, so it is a cache entry one surface fills, and
+     * the same picture comes down the wire twice.
+     */
+    @Test
+    fun everyNamedCoverSizeIsARungOfTheLadder() {
+        val rungs = COVER_PX_STEPS.toList()
+        val named = listOf(
+            "ROW_ART_PX" to ROW_ART_PX,
+            "CARD_ART_PX" to CARD_ART_PX,
+            "NOTIFICATION_ART_PX" to NOTIFICATION_ART_PX,
+            "HEADER_ART_PX" to HEADER_ART_PX,
+            "PLAYER_ART_PX" to PLAYER_ART_PX,
+        )
+        for ((name, px) in named) {
+            assertTrue(px in rungs, "$name is $px, which is not on the ladder $rungs")
+        }
+    }
+
+    /** The ladder rounds up, is idempotent, and has a top that holds. */
+    @Test
+    fun theLadderRoundsUpAndNeverDown() {
+        assertEquals(COVER_PX_STEPS.sorted().toList(), COVER_PX_STEPS.toList(), "ladder out of order")
+        for (px in 1..COVER_PX_STEPS.last()) {
+            val step = coverStep(px)
+            assertTrue(step >= px, "coverStep($px) = $step rounds down")
+            assertEquals(step, coverStep(step), "coverStep is not idempotent at $px")
+        }
+        assertEquals(COVER_PX_STEPS.last(), coverStep(COVER_PX_STEPS.last() * 4))
     }
 }

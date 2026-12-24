@@ -478,8 +478,12 @@ private val TILE_SPACING = 12.dp
 private val TILE_CORNER = 12.dp
 private val WIDE_GRID_WIDTH = 600.dp
 
-/** Small enough that stretching it to a tile leaves only colour. */
-private const val TILE_BLUR_ART_PX = 48
+/**
+ * Small enough that stretching it to a tile leaves only colour, and the ladder's
+ * smallest rung rather than a size of its own: 48 was a download nothing else in
+ * the app asked for, and 64 is the first-stage copy the shelves already fetched.
+ */
+private const val TILE_BLUR_ART_PX = 64
 private val TILE_BLUR_RADIUS = 24.dp
 
 /** How far past the tile the blurred art is drawn, so its soft rim is clipped off. */
