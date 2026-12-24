@@ -163,7 +163,7 @@ jobs:
       run: |
         set -o pipefail
         run_tests() {
-          bash gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:testDevDebugUnitTest \
+          bash gradlew --init-script /tmp/platform.gradle :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest \
             --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
             '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
             -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
