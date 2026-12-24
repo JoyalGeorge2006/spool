@@ -382,7 +382,7 @@ internal fun InlineQueue(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                Icons.Rounded.Lock,
+                                BitChordIcons.Lock,
                                 contentDescription = null,
                                 tint = chromeWhite(0.55f),
                                 modifier = Modifier.size(14.dp),
@@ -1052,7 +1052,7 @@ internal fun InlineQueueRow(
                 // cross did (approved as B3).
                 if (locked) {
                     Icon(
-                        Icons.Rounded.Lock,
+                        BitChordIcons.Lock,
                         stringResource(Res.string.queue_locked_by_host),
                         tint = chromeWhite(0.45f),
                         modifier = Modifier.size(20.dp),

@@ -681,6 +681,41 @@ object BitChordIcons {
         }.build()
     }
 
+    /**
+     * A padlock: the reason a queue row cannot be removed while a party holds
+     * it (approved as B3). Drawn in the family's own weight — a shackle over a
+     * body, both strokes, round joins — because the rounded Material set this
+     * module bundles has no lock in it.
+     */
+    val Lock: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_lock",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke,
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Body.
+                moveTo(5.8f, 10.8f)
+                lineTo(18.2f, 10.8f)
+                lineTo(18.2f, 19.6f)
+                lineTo(5.8f, 19.6f)
+                close()
+                // Shackle, over the top of it.
+                moveTo(8.6f, 10.8f)
+                lineTo(8.6f, 8.4f)
+                arcToRelative(3.4f, 3.4f, 0f, isMoreThanHalf = true, isPositiveArc = true, 6.8f, 0f)
+                lineTo(15.4f, 10.8f)
+            }
+        }.build()
+    }
+
     /** Speed gauge used by high-performance display settings. */
     val Performance: ImageVector by lazy {
         ImageVector.Builder(
