@@ -4,7 +4,12 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.ui.player.activeLyricRows
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class LyricFocusTest {
     private val overlap = listOf(
         LyricLine(1_000, "upper", sungUntilMs = 4_000),

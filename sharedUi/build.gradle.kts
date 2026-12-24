@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /*
@@ -88,12 +89,22 @@ kotlin {
         jvmMain.dependencies {
             api("org.jetbrains.compose.ui:ui-desktop:$CMP_DESKTOP")
         }
-        jvmTest.dependencies {
+        // The UI tests run on the Android target, not the desktop one.
+        //
+        // They were on jvmTest, which cannot run: this module's shared UI is
+        // written against the JDK (jvmSharedMain), and a few of those files use
+        // Android APIs — android.graphics.Color in the cover colours, the
+        // Android-only LocalConfiguration in the home screen — so
+        // :sharedUi:compileKotlinJvm fails and the tests never execute. The
+        // Android compilation has no such problem, so the tests moved to it,
+        // with Robolectric standing in for the device the way the app module's
+        // own 72 Robolectric tests already do.
+        androidUnitTest.dependencies {
             implementation(kotlin("test"))
             implementation("junit:junit:4.13.2")
-            implementation("org.jetbrains.compose.ui:ui-test-junit4:$CMP_DESKTOP")
-            implementation(compose.desktop.currentOs)
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+            implementation("org.jetbrains.compose.ui:ui-test-junit4:$cmp")
+            implementation("org.robolectric:robolectric:4.18")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
         androidMain.dependencies {
             // The phone's own versions, so nothing here moves them.
@@ -111,6 +122,33 @@ android {
     defaultConfig {
         minSdk = 26
     }
+    testOptions {
+        unitTests {
+            // Robolectric reads resources and assets out of the merged build
+            // output; without this the tests see an empty package. And the stub
+            // android.jar throws rather than returns, which android.util.Log
+            // does not survive — the same two settings the app module carries.
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+}
+
+// Robolectric fetches its android-all jar from Maven Central at test runtime, and
+// Central's rate limiting has already failed a whole proof run with "Failed to
+// fetch maven artifact". Google's mirror of the same repository serves the same
+// artifacts.
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+    )
+}
+
+dependencies {
+    // The bare Activity the Compose test host starts, declared in the debug
+    // manifest. Without it a Compose test on Android has nothing to launch.
+    debugImplementation("org.jetbrains.compose.ui:ui-test-manifest:$cmp")
 }
 
 compose.resources {

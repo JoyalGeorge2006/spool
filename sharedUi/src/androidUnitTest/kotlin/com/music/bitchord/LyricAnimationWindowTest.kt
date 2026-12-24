@@ -7,12 +7,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * A line outside [LyricLine.animatesFromMs]..[LyricLine.animatesUntilMs] stops
  * reading the clock and is drawn at one fixed position either side. That is only
  * invisible if nothing the draw passes ask of the line changes out there.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class LyricAnimationWindowTest {
     private val lines = listOf(
         // Plain words, one split into syllables.

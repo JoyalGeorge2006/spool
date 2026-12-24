@@ -2,6 +2,9 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.data.model.COVER_PX_STEPS
 import kotlin.test.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * What a surface asks the catalogue for.
@@ -11,6 +14,8 @@ import kotlin.test.*
  * next one draws. A collage cell used to ask at its own width, which made a
  * 101px cell and a 108px cell two downloads of the same picture.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class CoverRequestSizeTest {
     @Test fun aSurfaceAsksAtAStepThatCoversWhatItDraws() {
         for (drawn in listOf(64, 100, 101, 108, 180, 240, 241, 360, 361, 480, 481, 720, 900)) {

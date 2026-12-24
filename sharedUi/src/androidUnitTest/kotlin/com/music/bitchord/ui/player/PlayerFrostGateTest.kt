@@ -28,6 +28,9 @@ import dev.chrisbanes.haze.hazeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The player drawers' Blur-effects gate, rendered for real: the exact
@@ -44,6 +47,8 @@ import kotlin.test.assertTrue
  * energy), and real blur quality still needs a device.
  */
 @OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PlayerFrostGateTest {
 
     private fun installFrostHost(enabled: Boolean) {

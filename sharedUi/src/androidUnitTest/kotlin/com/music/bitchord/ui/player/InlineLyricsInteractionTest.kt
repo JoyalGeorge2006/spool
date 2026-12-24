@@ -17,9 +17,14 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.playback.PlaybackPosition
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Real bounded lyrics panel; no Android gesture/inset or online provider claims. */
 @OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class InlineLyricsInteractionTest {
     private fun ComposeUiTest.mount(inline: Boolean, scale: Float = 1f, picking: Boolean = false,
         seeks: MutableList<Long> = mutableListOf(), picks: MutableList<Int> = mutableListOf()) {

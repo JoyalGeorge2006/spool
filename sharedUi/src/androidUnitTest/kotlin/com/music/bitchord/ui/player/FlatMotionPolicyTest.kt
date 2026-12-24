@@ -9,8 +9,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Static status is independent of tempo, phase, playback and translation toggles. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FlatMotionPolicyTest {
     @Test fun automixOpacityDoesNotFollowBeatOrPlayback() {
         val blend = mutableStateOf<MixBlend?>(null)

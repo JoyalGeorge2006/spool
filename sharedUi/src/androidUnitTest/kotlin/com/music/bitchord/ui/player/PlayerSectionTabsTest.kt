@@ -5,8 +5,13 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PlayerSectionTabsTest {
     @Test fun `main offers three independent section buttons`() = runComposeUiTest {
         installQueueTestHost()

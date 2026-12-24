@@ -9,6 +9,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.Song
 import kotlin.test.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * DIAGNOSTIC probe for the two pre-existing RelatedMusicPanelTest failures
@@ -26,6 +29,8 @@ import kotlin.test.Test
  * down which placement state that is.
  */
 @OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RelatedMusicPanelFirstFrameProbe {
     private fun song(id: String) = Song(videoId = id, title = "Track $id", artist = "Artist", thumbnailUrl = null)
 

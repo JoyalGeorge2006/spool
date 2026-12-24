@@ -9,6 +9,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The menu bridge: [PlayerMenuRequest] consumed by the real
@@ -20,6 +23,8 @@ import kotlin.test.assertNull
  * the sheets the callbacks open. Those are the host's and need a device.
  */
 @OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PlayerMenuRequestTest {
     @AfterTest
     fun reset() {

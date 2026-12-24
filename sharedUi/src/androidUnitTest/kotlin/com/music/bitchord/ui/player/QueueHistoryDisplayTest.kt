@@ -5,7 +5,12 @@ import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class QueueHistoryDisplayTest {
     private fun song(id: String, tier: QueueTier = QueueTier.CONTEXT) =
         Song(videoId = id, title = id, artist = "Artist", thumbnailUrl = null, queueTier = tier)
