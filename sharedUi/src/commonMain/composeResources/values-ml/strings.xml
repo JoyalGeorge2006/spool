@@ -90,6 +90,7 @@
     <string name="remove">നീക്കം ചെയ്യുക</string>
     <string name="remove_from_liked">Liked Music-ൽ നിന്ന് നീക്കുക</string>
     <string name="remove_from_queue">ക്യൂവിൽ നിന്ന് നീക്കുക</string>
+    <string name="queue_locked_by_host">ഹോസ്റ്റ് ലോക്ക് ചെയ്തിരിക്കുന്നു</string>
     <string name="repeat_all">എല്ലാം ആവർത്തിക്കുക</string>
     <string name="repeat_off">ആവർത്തനം ഓഫ്</string>
     <string name="repeat_one">ഒന്ന് ആവർത്തിക്കുക</string>

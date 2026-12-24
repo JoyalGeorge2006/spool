@@ -110,6 +110,7 @@
     <string name="queue">播放队列</string>
     <string name="remove_from_liked">从喜欢的音乐中移除</string>
     <string name="remove_from_queue">从播放队列中移除</string>
+    <string name="queue_locked_by_host">主持人已锁定</string>
     <string name="repeat_all">全部循环</string>
     <string name="repeat_off">循环已关闭</string>
     <string name="repeat_one">单曲循环</string>

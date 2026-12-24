@@ -110,6 +110,7 @@
     <string name="queue">Kolejka</string>
     <string name="remove_from_liked">Usuń z Polubionych Utworów</string>
     <string name="remove_from_queue">Usuń z kolejki</string>
+    <string name="queue_locked_by_host">Zablokowana przez hosta</string>
     <string name="repeat_all">Powtórz wszystkie</string>
     <string name="repeat_off">Powtarzanie wyłączone</string>
     <string name="repeat_one">Powtórz jeden</string>

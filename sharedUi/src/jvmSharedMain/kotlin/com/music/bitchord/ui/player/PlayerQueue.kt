@@ -373,6 +373,29 @@ internal fun InlineQueue(
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
                 contentPadding = PaddingValues(start = sideGutter, end = sideGutter, bottom = 18.dp),
             ) {
+                if (controlsLocked) {
+                    // The reason, above the list, once: the rows below carry the
+                    // padlock and nothing else says why they cannot be removed.
+                    item(key = "queue-locked") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = chromeWhite(0.55f),
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = stringResource(Res.string.queue_locked_by_host),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = chromeWhite(0.7f),
+                            )
+                        }
+                    }
+                }
                 if (!relatedOnly && tracks.history.isNotEmpty()) {
                     item(key = "header-history") {
                         QueueHeading(
@@ -1024,8 +1047,24 @@ internal fun InlineQueueRow(
                 modifier = Modifier.size(48.dp)
                     .testTag("queue-row-remove-${song.queueEntryId ?: song.videoId}"),
             ) {
-                Icon(Icons.Rounded.Close, stringResource(Res.string.remove_from_queue),
-                    tint = chromeWhite(0.7f), modifier = Modifier.size(20.dp))
+                // A locked queue is not a dimmed control: a padlock says why the
+                // row cannot be removed, instead of inviting the tap a faded
+                // cross did (approved as B3).
+                if (locked) {
+                    Icon(
+                        Icons.Rounded.Lock,
+                        stringResource(Res.string.queue_locked_by_host),
+                        tint = chromeWhite(0.45f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.Close,
+                        stringResource(Res.string.remove_from_queue),
+                        tint = chromeWhite(0.7f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         if (draggable) {

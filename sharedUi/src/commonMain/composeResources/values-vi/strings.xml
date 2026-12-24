@@ -110,6 +110,7 @@
     <string name="queue">Hàng đợi</string>
     <string name="remove_from_liked">Xóa khỏi Nhạc đã thích</string>
     <string name="remove_from_queue">Xóa khỏi hàng đợi</string>
+    <string name="queue_locked_by_host">Chủ phòng đã khóa</string>
     <string name="repeat_all">Lặp lại tất cả</string>
     <string name="repeat_off">Tắt lặp lại</string>
     <string name="repeat_one">Lặp lại một bài</string>

@@ -110,6 +110,7 @@
     <string name="queue">Warteschlange</string>
     <string name="remove_from_liked">Aus „Gefällt mir“-Musik entfernen</string>
     <string name="remove_from_queue">Aus der Warteschlange entfernen</string>
+    <string name="queue_locked_by_host">Vom Host gesperrt</string>
     <string name="repeat_all">Alle wiederholen</string>
     <string name="repeat_off">Wiederholung aus</string>
     <string name="repeat_one">Einzeltitel wiederholen</string>

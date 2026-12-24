@@ -110,6 +110,7 @@
     <string name="queue">คิว</string>
     <string name="remove_from_liked">นำออกจากเพลงที่ถูกใจ</string>
     <string name="remove_from_queue">นำออกจากคิว</string>
+    <string name="queue_locked_by_host">โฮสต์ล็อกไว้</string>
     <string name="repeat_all">วนซ้ำทั้งหมด</string>
     <string name="repeat_off">ปิดวนซ้ำ</string>
     <string name="repeat_one">วนซ้ำเพลงเดียว</string>

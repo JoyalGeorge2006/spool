@@ -118,6 +118,7 @@
     <string name="remove">Remove</string>
     <string name="remove_from_liked">Remove from Liked Music</string>
     <string name="remove_from_queue">Remove from queue</string>
+    <string name="queue_locked_by_host">Locked by the host</string>
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_one">Repeat one</string>

@@ -200,6 +200,39 @@ class InlineQueueInteractionTest {
         assertEquals(emptyList<Int>(), removed)
     }
 
+    /**
+     * B3, approved: a locked queue's cross is replaced by a padlock and the list
+     * says who locked it. The point of the change is that a dimmed cross read as
+     * a control that was merely unavailable, so the rows no longer offer a cross
+     * at all while the host holds them.
+     */
+    @Test
+    fun `a locked queue says who locked it and shows a padlock instead of the cross`() = runComposeUiTest {
+        mountQueue(songs(6), locked = true, removed = mutableListOf())
+        onNodeWithText("Locked by the host").assertIsDisplayed()
+        assertTrue(
+            "every removable row must carry the padlock",
+            onAllNodesWithContentDescription("Locked by the host").fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "a locked queue must not offer the cross at all",
+            onAllNodesWithContentDescription("Remove from queue").fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    @Test
+    fun `an unlocked queue keeps the cross and says nothing about a host`() = runComposeUiTest {
+        mountQueue(songs(6), locked = false, removed = mutableListOf())
+        assertTrue(
+            "nothing should mention a host when the queue is the listener's",
+            onAllNodesWithText("Locked by the host").fetchSemanticsNodes().isEmpty(),
+        )
+        assertTrue(
+            "an unlocked queue must keep its cross",
+            onAllNodesWithContentDescription("Remove from queue").fetchSemanticsNodes().isNotEmpty(),
+        )
+    }
+
     @Test
     fun `the first autoplay row swipes away with its own timeline index`() = runComposeUiTest {
         val queue = songs(3) + Song(

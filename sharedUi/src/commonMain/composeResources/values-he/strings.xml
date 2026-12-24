@@ -110,6 +110,7 @@
     <string name="queue">תור ההשמעה</string>
     <string name="remove_from_liked">הסר ממוזיקה שאהבתי</string>
     <string name="remove_from_queue">הסר מהתור</string>
+    <string name="queue_locked_by_host">נעול על ידי המארח</string>
     <string name="repeat_all">חזור על הכל</string>
     <string name="repeat_off">חזרה כבויה</string>
     <string name="repeat_one">חזור על אחד</string>

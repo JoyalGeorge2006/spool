@@ -110,6 +110,7 @@
     <string name="queue">Cola</string>
     <string name="remove_from_liked">Quitar de canciones favoritas</string>
     <string name="remove_from_queue">Quitar de la cola</string>
+    <string name="queue_locked_by_host">Bloqueada por el anfitrión</string>
     <string name="repeat_all">Repetir todo</string>
     <string name="repeat_off">Repetición desactivada</string>
     <string name="repeat_one">Repetir una canción</string>

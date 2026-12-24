@@ -113,6 +113,7 @@
     <string name="queue">대기열</string>
     <string name="remove_from_liked">좋아요 표시한 음악에서 삭제</string>
     <string name="remove_from_queue">대기열에서 삭제</string>
+    <string name="queue_locked_by_host">호스트가 잠금</string>
     <string name="repeat_all">모두 반복</string>
     <string name="repeat_off">반복 끔</string>
     <string name="repeat_one">한 곡 반복</string>

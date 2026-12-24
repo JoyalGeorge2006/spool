@@ -110,6 +110,7 @@
     <string name="queue">कतार</string>
     <string name="remove_from_liked">पसंदीदा संगीत से हटाएं</string>
     <string name="remove_from_queue">कतार से हटाएं</string>
+    <string name="queue_locked_by_host">होस्ट द्वारा लॉक किया गया</string>
     <string name="repeat_all">सभी दोहराएं</string>
     <string name="repeat_off">दोहराना बंद</string>
     <string name="repeat_one">एक गाना दोहराएं</string>

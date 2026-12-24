@@ -110,6 +110,7 @@
     <string name="queue">Sıra</string>
     <string name="remove_from_liked">Beğenilen Müzikten kaldır</string>
     <string name="remove_from_queue">Sıradan kaldır</string>
+    <string name="queue_locked_by_host">Ev sahibi kilitledi</string>
     <string name="repeat_all">Tümünü tekrarla</string>
     <string name="repeat_off">Tekrar kapalı</string>
     <string name="repeat_one">Birini tekrarla</string>

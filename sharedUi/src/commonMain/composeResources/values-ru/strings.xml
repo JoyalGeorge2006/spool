@@ -110,6 +110,7 @@
     <string name="queue">Очередь</string>
     <string name="remove_from_liked">Удалить из понравившейся музыки</string>
     <string name="remove_from_queue">Удалить из очереди</string>
+    <string name="queue_locked_by_host">Заблокировано хостом</string>
     <string name="repeat_all">Повтор всех</string>
     <string name="repeat_off">Повтор выключен</string>
     <string name="repeat_one">Повтор одной песни</string>

@@ -110,6 +110,7 @@
     <string name="queue">再生キュー</string>
     <string name="remove_from_liked">高く評価した音楽から削除</string>
     <string name="remove_from_queue">再生キューから削除</string>
+    <string name="queue_locked_by_host">ホストがロック中</string>
     <string name="repeat_all">すべてリピート</string>
     <string name="repeat_off">リピート: オフ</string>
     <string name="repeat_one">1曲をリピート</string>

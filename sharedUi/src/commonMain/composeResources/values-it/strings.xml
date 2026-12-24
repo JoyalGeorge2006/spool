@@ -110,6 +110,7 @@
     <string name="queue">Coda</string>
     <string name="remove_from_liked">Rimuovi da Musica che mi piace</string>
     <string name="remove_from_queue">Rimuovi dalla coda</string>
+    <string name="queue_locked_by_host">Bloccata dall\'host</string>
     <string name="repeat_all">Ripeti tutto</string>
     <string name="repeat_off">Ripeti disattivo</string>
     <string name="repeat_one">Ripeti uno</string>
