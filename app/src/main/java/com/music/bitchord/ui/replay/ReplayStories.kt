@@ -192,6 +192,17 @@ fun ReplayStories(
         }
     }
 
+    // The opening card is the one card whose stream cannot have been resolved
+    // yet — the story has only just opened — so its clip is asked for here,
+    // with the story's first frame, and the card after it at the same time.
+    // Before this the first card played its whole eighteen seconds silent
+    // whenever the round trip outlasted the card's fade in.
+    LaunchedEffect(silent) {
+        if (silent) return@LaunchedEffect
+        pages.firstOrNull()?.let { first -> clips[first]?.let(clipPlayer::prepare) }
+        pages.getOrNull(1)?.let { second -> clips[second]?.let(clipPlayer::prepare) }
+    }
+
     // The next clip is resolved while this one is still playing: a stream URL
     // costs a round trip, and a card that arrives before its clip has been
     // prepared would be silent for the one reason the listener can hear.
