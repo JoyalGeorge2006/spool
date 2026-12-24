@@ -284,7 +284,21 @@ fun FrostedTopBar(
     ) {
         if (rootTitle != null) {
             Row(
-                Modifier.fillMaxWidth().windowInsetsPadding(statusBarInsets)
+                Modifier.fillMaxWidth()
+                    // The page's own colour behind the row, strongest at the top
+                    // and gone by its bottom edge (approved as A3). At rest there
+                    // is nothing under the row and the wash is the page colour on
+                    // the page colour, so it cannot be seen; while scrolling, a
+                    // title, a search field or a chip that reaches the row fades
+                    // out instead of running through the back circle and the
+                    // capsule. Nothing else about the row changes.
+                    .background(
+                        Brush.verticalGradient(
+                            0f to MaterialTheme.colorScheme.background,
+                            1f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                        ),
+                    )
+                    .windowInsetsPadding(statusBarInsets)
                     .heightIn(min = TopBarContentHeight).padding(horizontal = 16.dp, vertical = 8.dp)
                     .semantics { testTag = "root-header" },
                 verticalAlignment = Alignment.CenterVertically,
