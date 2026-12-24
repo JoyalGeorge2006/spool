@@ -3,14 +3,13 @@ package com.music.bitchord
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -65,7 +64,7 @@ class QueueLockedRenderTest {
             BitChordTheme(darkTheme = true) {
                 CompositionLocalProvider(LocalPlayerFlat provides true, LocalPlayerPageGestures provides true) {
                     Box(
-                        Modifier.width(390.dp).height(420.dp)
+                        Modifier.fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
                             .testTag("queue-render"),
                     ) {
@@ -86,7 +85,10 @@ class QueueLockedRenderTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("queue-render").captureRoboImage(
+        // The whole device, not a box: a 390dp box inside a 411dp screen laid
+        // the queue out wider than the picture and clipped its left edge, which
+        // made the first render unreadable for exactly the person it was for.
+        compose.onRoot().captureRoboImage(
             "build/outputs/roborazzi/$name.png",
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
