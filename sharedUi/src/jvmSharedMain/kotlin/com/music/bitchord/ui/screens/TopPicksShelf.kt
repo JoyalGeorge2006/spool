@@ -246,7 +246,7 @@ internal fun TopPicksShelf(
 
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
-    item(key = "skeleton:top-picks") {
+    item(key = "skeleton:top-picks", contentType = "skeleton") {
         Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
@@ -256,7 +256,7 @@ fun LazyListScope.topPicksSkeleton() {
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     userScrollEnabled = false,
                 ) {
-                    items(2) {
+                    items(2, contentType = { "skeleton-card" }) {
                         ShimmerBox(
                             modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
                             shape = TopPickShape,
@@ -2270,7 +2270,7 @@ internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             state = rowState,
         ) {
-            items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
+            items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }, contentType = { "mood" }) { mood ->
                 MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH))
             }
         }

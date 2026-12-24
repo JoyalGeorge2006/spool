@@ -276,7 +276,7 @@ fun SearchScreen(
             ),
         ) {
             if (scrollingHeader) {
-                item(key = "search:scrolling-header") {
+                item(key = "search:scrolling-header", contentType = "search-header") {
                     Column {
                         if (pageTitle != null) Text(
                             text = pageTitle,
@@ -363,7 +363,7 @@ fun SearchScreen(
                     val isCurrentRow = playingRowMatcher(tracks, currentSong)
                     val topResult = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
                     if (filter == SearchFilter.ALL && topResult != null) {
-                        item(key = "search:top-result:${topResult.song.videoId}") {
+                        item(key = "search:top-result:${topResult.song.videoId}", contentType = "top-result") {
                             SwipeToQueueBox(
                                 onSwipeToQueue = { onSongSwipe(topResult.song) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -379,7 +379,7 @@ fun SearchScreen(
                     }
                     searchSections(results.data, filter).forEach { section ->
                         section.title?.let { title ->
-                            item(key = "search-section:$title") {
+                            item(key = "search-section:$title", contentType = "section-header") {
                                 Text(
                                     text = title,
                                     modifier = Modifier.padding(
@@ -506,15 +506,15 @@ private fun LazyListScope.librarySearchResults(
     when (results) {
         null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
             recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
-        } else item(key = "library:empty") {
+        } else item(key = "library:empty", contentType = "message") {
             MessageState(
                 stringResource(if (addons) Res.string.search_addons_empty else Res.string.search_library_empty),
             )
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:library")
-        is UiState.Error -> item(key = "library:error") { MessageState(results.message) }
+        is UiState.Error -> item(key = "library:error", contentType = "message") { MessageState(results.message) }
         is UiState.Success -> if (results.data.isEmpty()) {
-            item(key = "library:no-match") {
+            item(key = "library:no-match", contentType = "message") {
                 MessageState(
                     if (addons) {
                         stringResource(Res.string.search_addons_no_results, query)
@@ -656,7 +656,7 @@ private fun LazyListScope.searchSuggestions(
     // This is a list-level inset rather than padding hidden inside the first
     // row. It keeps the gap under the field stable even when that row changes
     // its text or icon treatment.
-    item(key = "suggestions:top-inset") { Spacer(Modifier.height(8.dp)) }
+    item(key = "suggestions:top-inset", contentType = "inset") { Spacer(Modifier.height(8.dp)) }
     // Skip the echo of the typed text (element 0) — it's already visible in
     // the search field itself — and cap at N so the list stays compact above
     // the playable-media cards.
@@ -754,20 +754,24 @@ private fun LazyListScope.searchTypeaheadDropdown(
         typeaheadResults.mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song },
         currentSong,
     )
-    item(key = "typeahead:divider") {
+    item(key = "typeahead:divider", contentType = "inset") {
         HorizontalDivider(
             modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER),
             thickness = 0.5.dp,
             color = androidx.compose.ui.graphics.Color.Transparent,
         )
     }
-    items(typeaheadResults, key = { result ->
-        when (result) {
-            is SearchResult.Track -> "ta:track:${result.song.videoId}"
-            is SearchResult.Browse -> "ta:browse:${result.item.browseId}"
-            is SearchResult.TopTrack -> "ta:top:${result.song.videoId}"
-        }
-    }) { result ->
+    items(
+        typeaheadResults,
+        key = { result ->
+            when (result) {
+                is SearchResult.Track -> "ta:track:${result.song.videoId}"
+                is SearchResult.Browse -> "ta:browse:${result.item.browseId}"
+                is SearchResult.TopTrack -> "ta:top:${result.song.videoId}"
+            }
+        },
+        contentType = { "typeahead" },
+    ) { result ->
         when (result) {
             is SearchResult.Track -> TypeaheadSongRow(
                 song = result.song,
@@ -860,7 +864,7 @@ private fun LazyListScope.recentSearches(
     onClear: () -> Unit,
     onSongSwipe: (Song) -> Unit,
 ) {
-    item(key = "recent:header") {
+    item(key = "recent:header", contentType = "section-header") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -933,7 +937,7 @@ private fun LazyListScope.recentAddonSearches(
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
 ) {
-    item(key = "addon-recent:header") {
+    item(key = "addon-recent:header", contentType = "section-header") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -957,7 +961,7 @@ private fun LazyListScope.recentAddonSearches(
             )
         }
     }
-    items(history, key = { "addon-recent:$it" }) { term ->
+    items(history, key = { "addon-recent:$it" }, contentType = { "addon-recent" }) { term ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -298,7 +298,7 @@ private fun FeatureCarousel(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(items, key = { it.browseId ?: it.title }) { item ->
+            items(items, key = { it.browseId ?: it.title }, contentType = { "mix-item" }) { item ->
                 FeatureCard(
                     item = item,
                     onClick = { onItemClick(item) },

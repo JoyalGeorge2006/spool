@@ -160,7 +160,7 @@ fun LibraryScreen(
             // worth reading below the fold.
             val loadedShelves = (state as? UiState.Success)?.data?.shelves.orEmpty()
             if (signedIn && state is UiState.Success && loadedShelves.all { it.items.isEmpty() }) {
-                item(key = "library-empty") {
+                item(key = "library-empty", contentType = "message") {
                     Box(
                         modifier = Modifier
                             .fillParentMaxWidth()
@@ -177,13 +177,13 @@ fun LibraryScreen(
                 }
                 return@LazyColumn
             }
-            item(key = "replay") { replay() }
-            item(key = "listening") { listening() }
+            item(key = "replay", contentType = "replay") { replay() }
+            item(key = "listening", contentType = "listening") { listening() }
             if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+                item(key = "links", contentType = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
             if (deviceItems.isNotEmpty()) {
-                item(key = "shelf:$onDevice") {
+                item(key = "shelf:$onDevice", contentType = "shelf") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
                     LibraryGridShelf(
                         shelf = onDeviceShelf,
@@ -248,7 +248,7 @@ fun LibraryScreen(
                         }
                     }
                     shelves.forEach { shelf ->
-                        item(key = "shelf:${shelf.title}") {
+                        item(key = "shelf:${shelf.title}", contentType = "shelf") {
                             if (shelf.title == PLAYLISTS) {
                                 val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
                                 PlaylistShelf(
@@ -440,8 +440,8 @@ internal fun LibraryGridShelf(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
         ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(visibleItems) { item ->
+            leadingCard?.let { card -> item(key = "leading", contentType = "leading") { card() } }
+            items(visibleItems, contentType = { "shelf-item" }) { item ->
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },
@@ -502,7 +502,7 @@ fun LibraryGridPage(
                     )
                 }
             }
-            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+            items(sortedShelf.items, key = { it.browseId ?: it.title }, contentType = { "shelf-item" }) { item ->
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },

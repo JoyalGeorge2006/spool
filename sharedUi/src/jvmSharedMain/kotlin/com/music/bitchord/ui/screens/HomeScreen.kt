@@ -258,7 +258,7 @@ fun HomeScreen(
                 }
             }
             if (onSearchClick != null) {
-                item(key = "search-entry") {
+                item(key = "search-entry", contentType = "search-entry") {
                     com.music.bitchord.ui.components.V6SearchEntry(
                         hint = stringResource(Res.string.search_hint),
                         onClick = onSearchClick,
@@ -267,11 +267,11 @@ fun HomeScreen(
                 }
             }
             if (onMoodClick != null) {
-                item(key = "mood-chips") { MoodChipRow(onMoodClick, onMoodsShowAll, onForYouClick) }
+                item(key = "mood-chips", contentType = "mood-chips") { MoodChipRow(onMoodClick, onMoodsShowAll, onForYouClick) }
             }
             if (onTopPickClick != null) {
                 when {
-                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+                    !topPicks.isNullOrEmpty() -> item(key = "top-picks", contentType = "top-picks") {
                         TopPicksShelf(
                             picks = topPicks,
                             listenerName = listenerName,
@@ -353,7 +353,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     exportedMp3Ids: Set<String> = emptySet(),
 ) {
     shelves.forEachIndexed { index, shelf ->
-        item(key = shelf.title + index) {
+        item(key = shelf.title + index, contentType = "shelf") {
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             val isRecents = shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
             val isNewReleases = NEW_RELEASES_TITLES.any { shelf.title.equals(it, ignoreCase = true) }
@@ -408,7 +408,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
  * arrived and pushed them down.
  */
 private fun LazyListScope.recentsPlaceholder(onHistoryClick: (() -> Unit)?) {
-    item(key = "skeleton:recently-played") {
+    item(key = "skeleton:recently-played", contentType = "skeleton") {
         RecentShelf(
             shelf = HomeShelf(
                 title = RECENTS_TITLE,
@@ -471,7 +471,7 @@ private fun RecentShelf(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN), contentType = { "recent-column" }) { column ->
                     Column(
                         Modifier
                             .width(columnWidth)
@@ -1023,8 +1023,8 @@ internal fun Shelf(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
+            leadingCard?.let { card -> item(key = "leading", contentType = "leading") { card() } }
+            items(shelf.items, contentType = { "shelf-card" }) { item ->
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,

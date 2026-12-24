@@ -376,7 +376,7 @@ internal fun InlineQueue(
                 if (controlsLocked) {
                     // The reason, above the list, once: the rows below carry the
                     // padlock and nothing else says why they cannot be removed.
-                    item(key = "queue-locked") {
+                    item(key = "queue-locked", contentType = "queue-locked") {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -397,13 +397,13 @@ internal fun InlineQueue(
                     }
                 }
                 if (!relatedOnly && tracks.history.isNotEmpty()) {
-                    item(key = "header-history") {
+                    item(key = "header-history", contentType = "queue-heading") {
                         QueueHeading(
                             title = stringResource(Res.string.previously_played),
                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
                         )
                     }
-                    items(tracks.history, key = { it.key }) { track ->
+                    items(tracks.history, key = { it.key }, contentType = { "queue-row" }) { track ->
                         InlineQueueRow(
                             song = track.song,
                             isCurrent = false,
@@ -415,7 +415,7 @@ internal fun InlineQueue(
                     }
                 }
                 if (!relatedOnly && nowPlaying != null) {
-                    item(key = "header-now-playing") {
+                    item(key = "header-now-playing", contentType = "queue-heading") {
                         QueueHeading(
                             title = stringResource(Res.string.now_playing),
                             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
@@ -433,7 +433,7 @@ internal fun InlineQueue(
                     }
                 }
                 if (!relatedOnly && tracks.user.isNotEmpty()) {
-                    item(key = "header-user-queue") {
+                    item(key = "header-user-queue", contentType = "queue-heading") {
                         QueueHeading(
                             title = stringResource(Res.string.next_in_queue),
                             modifier = Modifier.padding(top = 18.dp, bottom = 6.dp).then(queueMotion()),
