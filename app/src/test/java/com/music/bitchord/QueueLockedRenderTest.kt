@@ -4,6 +4,7 @@ package com.music.bitchord
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -63,8 +64,14 @@ class QueueLockedRenderTest {
         compose.setContent {
             BitChordTheme(darkTheme = true) {
                 CompositionLocalProvider(LocalPlayerFlat provides true, LocalPlayerPageGestures provides true) {
+                    // The player page's own gutter. InlineQueue bleeds 30dp
+                    // outward on each side on the understanding that its parent
+                    // already gave it that inset; without the inset the bleed
+                    // pushes the heading and the covers off the left edge, which
+                    // is exactly how the first two attempts came out.
                     Box(
                         Modifier.fillMaxSize()
+                            .padding(horizontal = 30.dp)
                             .background(MaterialTheme.colorScheme.background)
                             .testTag("queue-render"),
                     ) {
