@@ -1,0 +1,93 @@
+name: Spool attach an OTA catalog to a release that is already published
+
+# The gap this closes: a release can be published by hand and left with no
+# catalog, which makes it a release the app cannot update through. This attaches
+# one to a release that already exists, and refuses to write the catalog unless
+# every patch it names rebuilds the target exactly through the app's own decoder.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to attach the catalog to'
+        required: true
+        type: string
+      bases:
+        description: 'How many previous releases to build patches from'
+        required: false
+        default: '3'
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: spool-ota-attach
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: JoyalGeorge2006/spool
+  TAG: ${{ inputs.tag }}
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: android-actions/setup-android@v3
+
+    - name: Download the target and its bases
+      env:
+        BASES: ${{ inputs.bases }}
+      run: |
+        set -euo pipefail
+        mkdir -p dist bases
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/release.json
+        jq -r '.assets[] | select(.name=="spool.apk") | .name' /tmp/release.json > /tmp/target-name.txt
+        test -s /tmp/target-name.txt
+        gh release download "$TAG" --repo "$REPO" -p "$(cat /tmp/target-name.txt)" -D dist
+        mv "dist/$(cat /tmp/target-name.txt)" dist/spool.apk
+        sha256sum dist/spool.apk
+        gh api "repos/$REPO/releases?per_page=40" > /tmp/releases.json
+        python3 tools/ota/pick_bases.py /tmp/releases.json "$TAG" "$BASES" > /tmp/bases.txt
+        echo 'bases:'
+        cat /tmp/bases.txt
+        i=0
+        while IFS="	" read -r tag name; do
+          [ -n "$tag" ] || continue
+          i=$((i+1))
+          gh release download "$tag" --repo "$REPO" -p "$name" -D "bases/$i"
+        done < /tmp/bases.txt
+        ls -l bases/*/*.apk
+
+    - name: Generate a patch for each base
+      run: |
+        set -euo pipefail
+        python3 tools/ota/make_catalog.py generate \
+          --target dist/spool.apk \
+          --out ota \
+          --tag "$TAG" \
+          --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" \
+          $(ls bases/*/*.apk | sed 's/^/--base /' | tr '\n' ' ')
+
+    - name: Rebuild every patch through the app's own decoder
+      run: |
+        set -euo pipefail
+        javac -d /tmp/delta-classes \
+          app/src/main/java/com/music/bitchord/data/SpoolDelta.java tools/ota/DeltaApply.java
+        python3 tools/ota/verify_patches.py ota/patch-plan.json
+
+    - name: Attach the patches, then the catalog that names them
+      run: |
+        set -euo pipefail
+        gh release upload "$TAG" --repo "$REPO" ota/*.spdelta --clobber
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/live.json
+        python3 tools/ota/make_catalog.py finalize \
+          --plan ota/patch-plan.json --release /tmp/live.json --out ota
+        gh release upload "$TAG" --repo "$REPO" ota/spool-ota-v1.json --clobber
+
+    - name: Check it the way the app checks a release
+      run: |
+        set -euo pipefail
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/live.json
+        python3 tools/ota/verify_release_catalog.py \
+          --repo "$REPO" --tag "$TAG" --release /tmp/live.json \
+          --expect-prerelease false --full-asset spool.apk
