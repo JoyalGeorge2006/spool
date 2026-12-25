@@ -2351,7 +2351,12 @@ fun MoodRegionCard(label: String, onClick: () -> Unit) {
             }
         }
         Column(Modifier.weight(1f)) {
-            Text("MUSIC FOR", fontSize = 11.5.sp, letterSpacing = 0.3.sp, color = scheme.onSurfaceVariant)
+            Text(
+                text = stringResource(Res.string.explore_region_eyebrow),
+                fontSize = 11.5.sp,
+                letterSpacing = 0.3.sp,
+                color = scheme.onSurfaceVariant,
+            )
             Text(
                 text = label,
                 fontSize = 16.sp,
@@ -2371,7 +2376,11 @@ private fun ChangeButton(onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(17.dp)).background(scheme.surfaceContainerHighest).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text("Change  \u203a", fontSize = 13.sp, color = scheme.onSurface)
+        Text(
+            text = stringResource(Res.string.explore_region_change) + "  \u203a",
+            fontSize = 13.sp,
+            color = scheme.onSurface,
+        )
     }
 }
 

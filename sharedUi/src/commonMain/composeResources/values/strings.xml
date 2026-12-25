@@ -341,4 +341,6 @@
     <string name="mixes_none">No mixes yet. Keep listening and YouTube Music will make some for you.</string>
     <string name="best_part">Best Part</string>
     <string name="best_part_description">Skip to the best part</string>
+    <string name="explore_region_eyebrow">MUSIC FOR</string>
+    <string name="explore_region_change">Change</string>
 </resources>
