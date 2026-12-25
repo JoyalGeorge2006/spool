@@ -4,24 +4,26 @@ package com.music.bitchord
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.music.bitchord.data.model.QueueTier
-import com.music.bitchord.data.model.Song
-import com.music.bitchord.ui.player.InlineQueue
-import com.music.bitchord.ui.player.LocalPlayerFlat
-import com.music.bitchord.ui.player.LocalPlayerPageGestures
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.LastPlayerScreen
+import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.ui.player.PartyUi
+import com.music.bitchord.ui.player.PlayerHost
+import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.theme.BitChordTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,15 +32,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The real queue, rendered, for the eye rather than for an assertion.
+ * The locked queue as a listener sees it, rendered from the real player.
  *
  * B3 replaced the dimmed cross with a padlock and added "Locked by the host"
  * above the list. A test can say the content descriptions changed; only a
  * picture says whether the row now reads as a reason instead of a control that
  * is merely unavailable, which is the whole point of the change.
  *
- * Both states are captured side by side so the comparison is the two rows and
- * nothing else: same queue, same sizes, locked and unlocked.
+ * Not a hand-built box. The queue bleeds past the player's gutter on the
+ * understanding that the player page gave it that inset, so anything short of
+ * the real page lays it out wrong - the first two attempts at this render came
+ * out clipped for exactly that reason. This mounts the real NowPlayingScreen on
+ * the queue page with the same stub host the other player screenshots use, and
+ * the only difference between the two images is whether that host holds the
+ * queue.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,64 +53,46 @@ import org.robolectric.annotation.GraphicsMode
 class QueueLockedRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun queue() = List(6) { i ->
-        Song(
-            videoId = "id$i",
-            title = if (i == 0) "Paniyon Sa" else "Queue song $i",
-            artist = "Atif Aslam",
-            thumbnailUrl = null,
-            queueEntryId = "entry$i",
-            queueTier = QueueTier.CONTEXT,
-        )
-    }
-
-    private fun render(locked: Boolean, name: String) {
-        val fixture = V6ScreenshotTest()
-        fixture.installUiHost()
-        fixture.installVideoStubHost()
-        compose.setContent {
-            BitChordTheme(darkTheme = true) {
-                CompositionLocalProvider(LocalPlayerFlat provides true, LocalPlayerPageGestures provides true) {
-                    // The player page's own gutter. InlineQueue bleeds 30dp
-                    // outward on each side on the understanding that its parent
-                    // already gave it that inset; without the inset the bleed
-                    // pushes the heading and the covers off the left edge, which
-                    // is exactly how the first two attempts came out.
-                    Box(
-                        Modifier.fillMaxSize()
-                            .padding(horizontal = 30.dp)
-                            .background(MaterialTheme.colorScheme.background)
-                            .testTag("queue-render"),
-                    ) {
-                        InlineQueue(
-                            queue = queue(),
-                            currentIndex = 0,
-                            autoplayEnabled = false,
-                            controlsLocked = locked,
-                            onJumpTo = {},
-                            onRemove = {},
-                            onMove = { _, _ -> },
-                            onClear = {},
-                            tabbed = true,
-                            sideGutter = 16.dp,
-                        )
+    private fun shot(locked: Boolean, name: String) {
+        val fixture = V6ScreenshotTest().also { it.installUiHost() }
+        val restore = fixture.installVideoStubHost()
+        val installed: PlayerHost = PlayerPlatform.host
+        PlayerPlatform.install(object : PlayerHost by installed {
+            override val party: StateFlow<PartyUi> =
+                MutableStateFlow(PartyUi(inParty = locked, controlsLocked = locked))
+        })
+        val oldTheme = AppSettings.playerTheme.value
+        val oldPane = AppSettings.lastPlayerScreen.value
+        AppSettings.playerTheme.value = PlayerTheme.FLAT
+        AppSettings.lastPlayerScreen.value = LastPlayerScreen.QUEUE
+        try {
+            compose.setContent {
+                BitChordTheme(darkTheme = true) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        fixture.PlayerShot()
                     }
                 }
             }
+            compose.waitForIdle()
+            if (compose.onAllNodesWithText("Queue").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText("Queue").performClick()
+                compose.mainClock.advanceTimeBy(800L)
+                compose.waitForIdle()
+            }
+            compose.onRoot().captureRoboImage(
+                "build/outputs/roborazzi/$name.png",
+                RoborazziOptions(taskType = RoborazziTaskType.Record),
+            )
+        } finally {
+            AppSettings.playerTheme.value = oldTheme
+            AppSettings.lastPlayerScreen.value = oldPane
+            PlayerPlatform.install(restore)
         }
-        compose.waitForIdle()
-        // The whole device, not a box: a 390dp box inside a 411dp screen laid
-        // the queue out wider than the picture and clipped its left edge, which
-        // made the first render unreadable for exactly the person it was for.
-        compose.onRoot().captureRoboImage(
-            "build/outputs/roborazzi/$name.png",
-            RoborazziOptions(taskType = RoborazziTaskType.Record),
-        )
     }
 
     @Test
-    fun rendersTheLockedQueue() = render(locked = true, name = "queue_locked")
+    fun rendersTheLockedQueue() = shot(locked = true, name = "queue_locked")
 
     @Test
-    fun rendersTheUnlockedQueue() = render(locked = false, name = "queue_unlocked")
+    fun rendersTheUnlockedQueue() = shot(locked = false, name = "queue_unlocked")
 }
