@@ -766,8 +766,17 @@ jobs:
           sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; sleep 15; done'
           sleep 30
           echo "PROBE PHASE measure start"
-          timeout 20m bash tools/perf-probe.sh || echo "PROBE PHASE measure TIMED OUT after 20m"
-          echo "PROBE PHASE measure done"
+          set +e
+          timeout 20m bash tools/perf-probe.sh
+          probe_status=$?
+          set -e
+          # Say what actually happened. The last run printed "TIMED OUT" for a
+          # failed install, which sends the next hour after the wrong thing.
+          case "$probe_status" in
+            0) echo "PROBE PHASE measure done" ;;
+            124) echo "PROBE PHASE measure TIMED OUT after 20m" ;;
+            *) echo "PROBE PHASE measure FAILED with status $probe_status" ;;
+          esac
           adb pull /sdcard/Android/data/app.spool.music/files frames/trace 2>/dev/null || echo "NO TRACE DIRECTORY PULLED"
     - name: Upload the measurements
       if: always()

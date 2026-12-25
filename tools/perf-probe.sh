@@ -17,10 +17,11 @@ PKG=app.spool.music
 OUT=frames
 mkdir -p "$OUT"
 
-# The universal APK is 153 MB against 86 for the arm64 split, and installing it
-# is most of a minute of the run's budget on every attempt. The split is what a
-# phone gets anyway, so this measures the shape a listener runs.
-APK=$(ls apk/*arm64*.apk 2>/dev/null | head -1)
+# The emulator is x86_64, so an arm64-only APK will not install on it at all:
+# "install failed" after ninety seconds, which is what the last run did. Its own
+# split is the right one to measure - 90 MB against 153 for the universal, the
+# same code and the same startup path a phone runs.
+APK=$(ls apk/*x86_64*.apk 2>/dev/null | head -1)
 [ -n "${APK:-}" ] || APK=$(ls apk/*universal*.apk 2>/dev/null | head -1)
 [ -n "${APK:-}" ] || APK=$(ls apk/*.apk 2>/dev/null | head -1)
 if [ -z "${APK:-}" ]; then
