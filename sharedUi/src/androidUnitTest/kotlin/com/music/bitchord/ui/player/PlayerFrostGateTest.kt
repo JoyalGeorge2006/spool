@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -60,16 +63,22 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 class PlayerFrostGateTest {
 
-    private fun installFrostHost(enabled: Boolean) {
+    /**
+     * The host answers the gate from [enabled] rather than from a captured
+     * boolean, because both captures happen in one composition: a Compose test
+     * sets its content once, and the switch has to be able to move underneath
+     * it the way the real Settings row does.
+     */
+    private fun installFrostHost(enabled: () -> Boolean) {
         installQueueTestHost()
         val base = PlayerPlatform.host
         PlayerPlatform.install(object : PlayerHost by base {
             @Composable
-            override fun frostEnabled(): Boolean = enabled
+            override fun frostEnabled(): Boolean = enabled()
         })
     }
 
-    private fun ComposeUiTest.renderPanel(): BufferedImage {
+    private fun ComposeUiTest.renderPanel() {
         setContent {
             val haze = remember { HazeState() }
             Box(Modifier.fillMaxSize()) {
@@ -114,14 +123,19 @@ class PlayerFrostGateTest {
                 )
             }
         }
-        // Captured through roborazzi, not captureToImage. A frost panel keeps a
-        // frame callback alive, so the composition never reports idle and
-        // captureToImage waits until it times out; roborazzi draws the view into
-        // a bitmap on its own frozen clock, which is how the app module's pixel
-        // tests have always captured a player drawer.
+    }
+
+    /**
+     * Captured through roborazzi, not captureToImage. A frost panel keeps a frame
+     * callback alive, so the composition never reports idle and captureToImage
+     * waits until it times out; roborazzi draws the view into a bitmap on its own
+     * frozen clock, which is how the app module's pixel tests have always
+     * captured a player drawer.
+     */
+    private fun ComposeUiTest.captureRow(): IntArray {
         val file = File.createTempFile("frost", ".png")
         onRoot().captureRoboImage(file.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
-        return ImageIO.read(file)
+        return panelRow(ImageIO.read(file))
     }
 
     /** A row of pixels across the panel's middle. */
@@ -132,10 +146,13 @@ class PlayerFrostGateTest {
 
     @Test
     fun frostGateFlipsTheRenderPath() = runComposeUiTest {
-        installFrostHost(enabled = false)
-        val off = panelRow(renderPanel())
-        installFrostHost(enabled = true)
-        val on = panelRow(renderPanel())
+        var enabled by mutableStateOf(false)
+        installFrostHost { enabled }
+        renderPanel()
+        val off = captureRow()
+        enabled = true
+        waitForIdle()
+        val on = captureRow()
 
         assertEquals(off.size, on.size)
         // OFF: the panel is the solid fill, top to bottom - no page in it.
