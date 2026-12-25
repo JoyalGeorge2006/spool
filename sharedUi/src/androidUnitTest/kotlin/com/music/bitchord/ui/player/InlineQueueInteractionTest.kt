@@ -69,10 +69,17 @@ class InlineQueueInteractionTest {
         outerInset: androidx.compose.ui.unit.Dp = 16.dp,
         dragStates: MutableList<Boolean>? = null,
         flat: Boolean = false,
+        // The production player draws the queue inside its swipe pager, and that
+        // local is what makes the row's trailing control exist at all: with it
+        // off, a row has no cross and no padlock, only its text and its handle.
+        paging: Boolean = false,
     ) {
         installQueueTestHost()
         setContent {
-            MaterialTheme { CompositionLocalProvider(LocalPlayerFlat provides flat) {
+            MaterialTheme { CompositionLocalProvider(
+                LocalPlayerFlat provides flat,
+                LocalPlayerPageGestures provides paging,
+            ) {
                 Box(Modifier.width(320.dp).height(360.dp)) {
                     InlineQueue(
                         queue = queue,
@@ -213,7 +220,7 @@ class InlineQueueInteractionTest {
      */
     @Test
     fun `a locked queue says who locked it and shows a padlock instead of the cross`() = runComposeUiTest {
-        mountQueue(songs(6), locked = true, removed = mutableListOf())
+        mountQueue(songs(6), locked = true, removed = mutableListOf(), paging = true)
         onNodeWithText("Locked by the host").assertIsDisplayed()
         assertTrue(
             onAllNodesWithContentDescription("Locked by the host").fetchSemanticsNodes().isNotEmpty(),
@@ -227,7 +234,7 @@ class InlineQueueInteractionTest {
 
     @Test
     fun `an unlocked queue keeps the cross and says nothing about a host`() = runComposeUiTest {
-        mountQueue(songs(6), locked = false, removed = mutableListOf())
+        mountQueue(songs(6), locked = false, removed = mutableListOf(), paging = true)
         assertTrue(
             onAllNodesWithText("Locked by the host").fetchSemanticsNodes().isEmpty(),
             "nothing should mention a host when the queue is the listener's",
@@ -260,7 +267,6 @@ class InlineQueueInteractionTest {
         // The autoplay section follows context rows and its heading. Semantics
         // can retain a row below this bounded pane; target a displayed row,
         // just as a person must scroll it into view before swiping.
-        println("AUTOPLAY_BEFORE_SCROLL row=${onNodeWithText("Autoplay pick").fetchSemanticsNode().boundsInRoot} root=${onRoot().fetchSemanticsNode().boundsInRoot}")
         onNode(hasScrollAction()).performScrollToNode(hasText("Autoplay pick"))
         onNodeWithText("Autoplay pick").assertIsDisplayed().performTouchInput { swipeLeft() }
         waitForIdle()
