@@ -755,15 +755,25 @@ jobs:
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
         script: |
           set -o pipefail
-          bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
-            :app:generateProdBaselineProfile -Pbitchord.bundleWear=false --max-workers=2 \
-            '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
-            -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/profile.log
+          COMMON="--no-daemon --console=plain --init-script /tmp/platform.gradle -Pbitchord.bundleWear=false --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Pkotlin.compiler.execution.strategy=in-process"
+          # The task name is the plugin's to choose (it follows the variant the
+          # consumer configures), so ask it rather than assuming one. If the
+          # listing itself fails, /tmp/tasks.log says why and the next step shows it.
+          bash gradlew $COMMON :app:tasks --all 2>&1 | tee /tmp/tasks.log || true
+          TASK=$(grep -oE 'generate[A-Za-z0-9]*BaselineProfile' /tmp/tasks.log | sort -u | grep -i prod | head -1)
+          [ -n "$TASK" ] || TASK=$(grep -oE 'generate[A-Za-z0-9]*BaselineProfile' /tmp/tasks.log | sort -u | head -1)
+          if [ -z "$TASK" ]; then
+            echo "::error::no generate*BaselineProfile task exists on :app"
+            exit 1
+          fi
+          echo "recording with :app:$TASK"
+          bash gradlew $COMMON ":app:$TASK" 2>&1 | tee /tmp/profile.log
     - name: Show what the run produced
       if: always()
       run: |
+        grep -oE 'generate[A-Za-z0-9]*BaselineProfile' /tmp/tasks.log 2>/dev/null | sort -u || true
         find app/src -name 'baseline-prof*.txt' -print -exec wc -l {} \; || true
-        grep -nE "Baseline profile|baseline-prof|BUILD (SUCCESSFUL|FAILED)" /tmp/profile.log | tail -20 || true
+        grep -nE "Baseline profile|baseline-prof|BUILD (SUCCESSFUL|FAILED)" /tmp/profile.log 2>/dev/null | tail -20 || true
     - name: Upload the recorded profile
       if: always()
       uses: actions/upload-artifact@v4

@@ -14,6 +14,10 @@
 plugins {
     id("com.android.test")
     id("org.jetbrains.kotlin.android")
+    // The wrapper plugin picks its side from the module type: consumer on an
+    // application module, producer on a test module. This one is the producer,
+    // which is what turns the recorder into a task :app can call.
+    id("androidx.baselineprofile")
 }
 
 android {
@@ -66,9 +70,7 @@ dependencies {
     implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
 }
 
-// Where the profile lands. src means it is written back into the repository, so
-// the next build compiles against it without anyone copying a file by hand.
-baselineProfile {
-    saveInSrc = true
-    includeInAndroidTest = false
-}
+// Where the recorded profile lands is the consumer's setting, so it sits on :app
+// beside the plugin that owns it. A producer module has no such switch: applying
+// `baselineProfile` here only wires the recorder, and the DSL does not exist in
+// this module (the first run proved that - "Unresolved reference: baselineProfile").

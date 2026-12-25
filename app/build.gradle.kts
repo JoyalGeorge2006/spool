@@ -67,6 +67,15 @@ plugins {
     id("androidx.baselineprofile")
 }
 
+// Where the recorded profile lands. src means it is written back into the
+// repository under app/src/<variant>/generated/baselineProfiles, so the next
+// build compiles against it instead of leaving it in build/ for someone to copy
+// by hand. 1.5.0 has no `includeInAndroidTest` switch; the earlier build script
+// guessed one and the gate caught it.
+baselineProfile {
+    saveInSrc = true
+}
+
 /**
  * Signing details, kept out of the repository in `keystore.properties`
  * (see keystore.properties.example). Absent on a fresh checkout, in which case
