@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -199,8 +200,10 @@ private fun StationGrid(
             )
         }
         val tiles = buildList {
-            if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
             items.forEach { item -> add(item to { onItemClick(item) }) }
+            // Last, not first: the sixth slot is the empty one he circled, and
+            // putting it there leaves the five he already knows where they are.
+            if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
         }
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
             tiles.chunked(columns).forEach { row ->
@@ -249,18 +252,30 @@ private fun StationTile(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = TILE_BLUR_OVERSCAN
-                    scaleY = TILE_BLUR_OVERSCAN
-                }
-                .blur(TILE_BLUR_RADIUS),
-        )
+        if (item.thumbnailUrl == null) {
+            // A station with no artwork of its own - Deep Cuts is built from
+            // this phone's listening, not fetched from the account - draws its
+            // own wash, in the same family as the blurred ones beside it, so it
+            // reads as one more of them rather than a different kind of tile.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.linearGradient(DEEP_CUTS_WASH)),
+            )
+        } else {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = TILE_BLUR_OVERSCAN
+                        scaleY = TILE_BLUR_OVERSCAN
+                    }
+                    .blur(TILE_BLUR_RADIUS),
+            )
+        }
         // A light veil, so a pale wash still carries the white mark and name.
         Box(
             Modifier
@@ -507,6 +522,14 @@ private val WIDE_GRID_WIDTH = 600.dp
  */
 private const val TILE_BLUR_ART_PX = 64
 private val TILE_BLUR_RADIUS = 24.dp
+
+/**
+ * Deep Cuts' wash: the two colours its tile is painted with, because it has no
+ * artwork to blur. Deep enough to carry the white mark and name the way the
+ * blurred tiles do, and in the family of the washes beside it rather than a
+ * flat surface dropped into the grid.
+ */
+private val DEEP_CUTS_WASH = listOf(Color(0xFF3B2A7A), Color(0xFF1F2A55))
 
 /** How far past the tile the blurred art is drawn, so its soft rim is clipped off. */
 private const val TILE_BLUR_OVERSCAN = 1.5f
