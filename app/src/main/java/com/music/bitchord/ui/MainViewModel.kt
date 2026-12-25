@@ -2065,7 +2065,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadHome() {
-        SpoolPerf.mark("home.load.start")
+        com.music.bitchord.data.LoadMarks.begin("home.load")
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
         val listenerGeneration = Innertube.listenerGeneration
@@ -2095,7 +2095,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val cacheFile = File(getApplication<Application>().filesDir, HOME_FEED_FILE)
             val cached = withContext(Dispatchers.IO) { HomeFeedCache.read(cacheFile, identity) }
             val paintedFromCache = cached != null && isCurrentHomeLoad(identity, generation)
-            SpoolPerf.mark(if (paintedFromCache) "home.cache.painted" else "home.cache.miss")
+            com.music.bitchord.data.LoadMarks.emit(
+                if (paintedFromCache) "home.cache-painted" else "home.cache-miss",
+                com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+            )
             if (paintedFromCache) {
                 _home.value = UiState.Success(cached!!)
                 // The stored feed carries its own Recents shelf, so the slot is
@@ -2105,10 +2108,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             launch {
                 try {
-                    SpoolPerf.mark("home.feed.start")
+                    com.music.bitchord.data.LoadMarks.begin("home.feed")
                     YtMusicRepository.home()
                         .onSuccess { feed ->
-                            SpoolPerf.mark("home.feed.end")
+                            com.music.bitchord.data.LoadMarks.end("home.feed", "home.feed")
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
                             if (paintedFromCache) {

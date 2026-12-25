@@ -6,10 +6,8 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
-import coil3.EventListener
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import com.music.bitchord.ui.SpoolPerf
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
@@ -63,6 +61,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // process started, so "first cover at 2.4s" means from the app opening
         // rather than from whenever the page happened to compose.
         com.music.bitchord.data.LoadMarks.begin("app.start")
+        // What the app's own data is made of: one file walk on a background
+        // thread a moment after the app is up, so "81 MB of user data" has an
+        // answer taken from the phone instead of a guess about the code.
+        Thread { com.music.bitchord.data.StorageReport.report(this) }.start()
         // First, so a crash anywhere below is written down and counted.
         com.music.bitchord.diagnostics.CrashLog.init(this)
         com.music.bitchord.data.UpdateDownloads.initialize(this)
@@ -289,16 +291,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 // Wikimedia 403s Coil's default client; see [coilHttpClient].
                 add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))
             }
-            // How long the covers take to arrive, which no clock outside the app
-            // can see: the first one, then every sixteenth, so a launch's log
-            // shows the row filling rather than just its first pixel.
-            .eventListener(object : EventListener() {
-                private val seen = java.util.concurrent.atomic.AtomicInteger()
-                override fun onSuccess(request: coil3.request.ImageRequest, result: coil3.request.SuccessResult) {
-                    val n = seen.incrementAndGet()
-                    if (n == 1 || n % 16 == 0) SpoolPerf.mark(if (n == 1) "cover.first" else "cover.$n")
-                }
-            })
             .memoryCache {
                 // An explicit ceiling, not a share of the heap. Coil's 20%
                 // default is about 100MB on a 512MB device, and a cache that

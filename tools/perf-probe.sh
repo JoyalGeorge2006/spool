@@ -33,10 +33,21 @@ for run in 1 2 3; do
   sleep 2
   echo "=== run $run ==="
   adb shell am start -W -n "$PKG/com.music.bitchord.MainActivity" | tee "$OUT/start-$run.txt"
+  # Memory while the page loads: the app's own total, sampled, so the peak is a
+  # measurement rather than the one number left at the end.
+  : > "$OUT/mem-$run.txt"
+  for sample in $(seq 1 12); do
+    adb shell dumpsys meminfo "$PKG" 2>/dev/null \
+      | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL +[0-9]+/{print $2; exit}' >> "$OUT/mem-$run.txt" || true
+    sleep 2
+  done
   # Long enough for the row to compose, the feed to land and the covers to draw.
-  sleep 25
-  adb logcat -d -s SpoolPerf:I > "$OUT/marks-$run.txt" || true
+  sleep 12
+  adb logcat -d -s SpoolLoad:I SpoolStorage:I > "$OUT/marks-$run.txt" || true
   cat "$OUT/marks-$run.txt"
+  # Storage as Android's own Storage page reports it, plus what the app says its
+  # data directory is made of.
+  adb shell dumpsys diskstats > "$OUT/diskstats-$run.txt" 2>&1 || true
   adb shell dumpsys gfxinfo "$PKG" > "$OUT/gfx-$run.txt" 2>&1 || true
   # The row as it ended up, so the numbers have a picture beside them.
   adb exec-out screencap -p > "$OUT/screen-$run.png" || true
@@ -58,13 +69,20 @@ for run in (1, 2, 3):
     print(f'run {run}: cold start TotalTime {total.group(1) if total else "?"} ms'
           f', WaitTime {wait.group(1) if wait else "?"} ms')
     if marks.exists():
-        lines = [l.split('ms ', 1)[1].strip() for l in marks.read_text(errors='replace').splitlines() if 'ms ' in l]
-        order = []
-        seen = set()
-        for l in lines:
-            name = l.split(' ')[0] if l else ''
-            if name and name not in seen:
-                seen.add(name)
-                order.append(name)
-        print('   marks: ' + ', '.join(order))
+        text = marks.read_text(errors='replace')
+        lines = [l.split('SpoolLoad: ', 1)[1].strip() for l in text.splitlines() if 'SpoolLoad: ' in l]
+        print('   load marks: ' + ', '.join(dict.fromkeys(lines)) if lines else '   load marks: none')
+        storage = [l.split('SpoolStorage: ', 1)[1].strip() for l in text.splitlines() if 'SpoolStorage: ' in l]
+        for line in storage:
+            print('   storage: ' + line)
+    mem = out / f'mem-{run}.txt'
+    if mem.exists():
+        values = [int(v) for v in re.findall(r'\d+', mem.read_text(errors='replace'))]
+        if values:
+            print(f'   memory: peak {max(values) // 1024} MB, ended {values[-1] // 1024} MB ({len(values)} samples)')
+    disk = out / f'diskstats-{run}.txt'
+    if disk.exists():
+        for line in disk.read_text(errors='replace').splitlines():
+            if 'app.spool.music' in line:
+                print('   disk: ' + ' '.join(line.split()))
 PY
