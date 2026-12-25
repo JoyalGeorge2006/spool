@@ -98,6 +98,14 @@ for run in 1 2 3; do
   adb exec-out screencap -p > "$OUT/screen-$run.png" || true
   adb shell dumpsys gfxinfo "$PKG" > "$OUT/gfx-$run.txt" 2>&1 || true
   adb shell dumpsys diskstats > "$OUT/diskstats-$run.txt" 2>&1 || true
+  # The app writes its trace at the first frame, and on a cold start that is
+  # fifteen seconds in on this emulator - longer than the sampling above. Wait for
+  # the file itself rather than reading at the moment the loop happens to end: an
+  # empty marks file reads as "no data" when the truth is "not yet".
+  for wait in $(seq 1 15); do
+    adb shell test -s "/sdcard/Android/data/$PKG/files/diag/startup.txt" >/dev/null 2>&1 && break
+    sleep 2
+  done
   marks > "$OUT/marks-$run.txt" 2>&1 || true
 done
 
