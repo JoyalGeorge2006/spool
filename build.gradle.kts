@@ -81,4 +81,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0" apply false
     id("org.jetbrains.compose") version "1.10.3" apply false
+    // Records the Baseline Profile on a device instead of declaring one by hand.
+    // 1.5.0 is the current stable of the plugin, and it pairs with the 1.5.0
+    // macrobenchmark library the journeys are written against.
+    id("androidx.baselineprofile") version "1.5.0" apply false
 }

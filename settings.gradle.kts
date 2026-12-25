@@ -47,6 +47,10 @@ val androidSdk: String? = file("local.properties")
 
 if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":app")
+    // The Baseline Profile recorder: a test-only module that drives the app on a
+    // device and writes the profile the release compiles against. Android-only,
+    // like the app it targets.
+    include(":baselineprofile")
     // :tv and :wearos left out for this compile run on a 2 GB box.
 } else {
     logger.lifecycle("No Android SDK found — building the desktop targets only.")

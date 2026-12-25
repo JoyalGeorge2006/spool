@@ -61,6 +61,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("io.github.takahirom.roborazzi") version "1.79.0"
+    // The producer side of the Baseline Profile: gives this module the
+    // `baselineProfile` build type the recorder targets and the task that writes
+    // the recorded profile back into the repository.
+    id("androidx.baselineprofile")
 }
 
 /**
@@ -547,6 +551,7 @@ dependencies {
     // v6 screenshot proof: Roborazzi renders the rebuilt screens on the JVM
     // (Robolectric) and records PNGs the CI build publishes as an artifact.
     testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    baselineProfile(project(":baselineprofile"))
     testImplementation("org.robolectric:robolectric:4.18")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
