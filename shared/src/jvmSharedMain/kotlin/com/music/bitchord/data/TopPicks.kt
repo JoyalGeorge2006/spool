@@ -826,7 +826,7 @@ object TopPicks {
 
     // ---- Cards --------------------------------------------------------------
 
-    private class ArtistCard(val page: ArtistPage, val browseId: String) {
+    internal class ArtistCard(val page: ArtistPage, val browseId: String) {
         val name: String get() = page.name.orEmpty()
 
         /**
@@ -999,7 +999,7 @@ object TopPicks {
      * do. The kind is [TopPickKind.DISCOVERY_STATION] on purpose - that is the
      * queue path that takes a radio and an exclusion list, and this is one.
      */
-    fun deepCuts(artists: List<ArtistCard>, history: List<Song>, local: LocalTaste): TopPick? {
+    internal fun deepCuts(artists: List<ArtistCard>, history: List<Song>, local: LocalTaste): TopPick? {
         // The artist he plays most, with the rest of the top few behind it: a
         // radio needs one seed, and the one he plays most is the honest choice.
         val seed = artists.firstOrNull() ?: return null
