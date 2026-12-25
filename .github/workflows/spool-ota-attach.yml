@@ -23,15 +23,10 @@ on:
         required: false
         default: 'false'
         type: string
-  # GitHub only offers workflow_dispatch for a workflow that exists on the
-  # default branch, and main is not this task's to touch. A push to this file, or
-  # to the tooling it runs, is the trigger that works from a working branch; the
-  # tag is read from the release the channel points at, not typed into a run.
-  push:
-    branches: [artwork-speed]
-    paths:
-      - '.github/workflows/spool-ota-attach.yml'
-      - 'tools/ota/**'
+  # No push trigger: this runs when someone decides to run it. A push to this
+  # file or to the tooling it uses would otherwise rebuild the catalog of
+  # whatever the channel happens to point at, with default inputs, which is a
+  # way to lose patches that were chosen on purpose (the four bases below).
 permissions:
   contents: write
   actions: read
