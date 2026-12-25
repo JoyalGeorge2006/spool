@@ -76,9 +76,6 @@ import com.music.bitchord.data.LoadMarks
 import com.music.bitchord.ui.components.CardArt
 import com.music.bitchord.ui.components.CardGrain
 import com.music.bitchord.ui.components.CardPalette
-import com.music.bitchord.ui.components.LocalCaptionScrimBlur
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -518,11 +515,12 @@ private fun TopPickCard(
     //
     // The caption sits on whatever the card drew, and a card can draw a grid of
     // covers: white type straight on that is unreadable, which is what a scrim
-    // under the caption is for. The artwork is a haze source so the scrim can
-    // blur it as well as darken it, where the phone and the Blur effects switch
-    // allow; the gradient carries the text either way.
-    val captionHaze = remember { HazeState() }
-    val blurCaptions = LocalCaptionScrimBlur.current
+    // under the caption is for. The scrim is a gradient and nothing else - see
+    // ArtworkCaptionScrim, whose blurred half is not in the build - so the card
+    // is not a haze source. It used to be one, and that crashed: a source inside
+    // a lazy list is placed while detached during a scroll, and Haze asks it for
+    // its screen position at that moment. A source with no consumer bought
+    // nothing but that crash.
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
@@ -539,7 +537,7 @@ private fun TopPickCard(
         // colours by kind, which made one row read as four rows; it is the same
         // let-through white on all of them now, and the logo badge is gone from
         // every kind rather than sitting on six of ten.
-        Box(Modifier.fillMaxSize().then(if (blurCaptions) Modifier.hazeSource(captionHaze) else Modifier)) {
+        Box(Modifier.fillMaxSize()) {
             when (pick.kind) {
                 // The two stations keep their test tag: what those tests prove is
                 // that the art is drawn, coloured and the row's 3:4, not how.
@@ -581,10 +579,7 @@ private fun TopPickCard(
                 }
             }
         }
-        ArtworkCaptionScrim(
-            modifier = Modifier.matchParentSize(),
-            hazeState = if (blurCaptions) captionHaze else null,
-        )
+        ArtworkCaptionScrim(modifier = Modifier.matchParentSize())
         CardCaption(text, Modifier.align(Alignment.BottomStart))
     }
 }
