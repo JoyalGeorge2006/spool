@@ -275,9 +275,10 @@ object TopPicks {
         // see prepareStationArtwork.
         val moodArt: Map<TopPickMood, String?> = emptyMap()
 
-        // The first card is always the new release when there is one, as on
-        // Apple Music; the rest come in a different order every build.
+        // The newest release leads the row when there is one, as on Apple
+        // Music; the row's own order is decided in speedDial.
         val rest = buildList {
+            latestRelease(artists)?.let(::add)
             personalStation(mixes, history, local)?.let(::add)
             moods.forEach { mood ->
                 val base = if (mood == hourMood) moodPick(mood, local) else moodStation(mood)
@@ -413,12 +414,22 @@ object TopPicks {
     }
 
     /**
-     * Home's Speed dial: nine tiles in a fixed order. Discovery Station,
-     * joyal's Station (the personal one), Daily, Random Daily, Fresh and
-     * Replay Daily, then three moods. Pinned moods keep their tile; the
-     * unpinned ones are Focus, Chill and Party, then the hour's own mood.
-     * A tile whose source isn't available is skipped and the row is topped
-     * up from the other Top Picks cards, so it never shows a hole.
+     * Home's Speed dial: nine tiles, three of which hold their places.
+     *
+     * First the newest release when there is one, then joyal's Station (the
+     * personal one), then the hour's own mood. Those are the cards pressed
+     * without looking, and Apple's Listen Now gets the same thing right by
+     * computing its order and refreshing it on a schedule instead of
+     * reshuffling every time the page opens: a row that moves every time you
+     * look at it is a row you always have to scan.
+     *
+     * Everything browsable rotates behind them - Discovery Station, the four
+     * daily dials, the artist and release cards, the rest of the moods - on one
+     * rotation per day rather than one per open. Random Daily keeps the last
+     * tile, bottom-right, for the thumb.
+     *
+     * A card whose source isn't available is skipped, so the row never shows a
+     * hole.
      */
     private fun speedDial(
         cards: List<TopPick>,
@@ -446,38 +457,42 @@ object TopPicks {
             ?: mixes.values.firstNotNullOfOrNull { it.watchTarget() }
             ?: cards.firstNotNullOfOrNull { it.watch }
         val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: fallbackWatch
-        val fixed = listOfNotNull(
-            discovery,
-            personal,
-            // Signed out there may be no watch target at all; the dials then draw
-            // their songs from a mood playlist when tapped (see dialSource).
-            TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch),
-            TopPick(kind = TopPickKind.RANDOM_DAILY, watch = fallbackWatch),
-            TopPick(kind = TopPickKind.FRESH, watch = freshWatch),
-            TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch),
-        )
+        // The hour's mood is its own card: it already changes through the day by
+        // its own logic, so the row feels alive without the cards he reaches for
+        // moving.
+        val hourTile = moodPick(hourMood, local).copy(images = listOfNotNull(moodArt[hourMood]))
+        val release = cards.firstOrNull { it.kind == TopPickKind.LATEST_RELEASE }
+        // Fixed: the three pressed without looking.
+        val lead = listOfNotNull(release, personal, hourTile)
         val pinned = com.music.bitchord.data.DialPins.keys.value
             .filter { it.startsWith("MOOD:") }
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
         val moodOrder = (
-            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, hourMood, TopPickMood.SLEEP) +
+            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, TopPickMood.SLEEP) +
                 MOOD_CARD_SET + TopPickMood.entries
-            ).distinct()
-        // Always nine tiles: whatever the fixed dials leave open is filled with moods.
-        val moodSlots = (9 - fixed.size).coerceAtLeast(0)
-        val moods = moodOrder.take(moodSlots).map { mood ->
-            val base = if (mood == hourMood) moodPick(mood, local) else moodStation(mood)
-            base.copy(images = listOfNotNull(moodArt[mood]))
+            ).distinct().filter { it != hourMood }
+        // Everything browsable, in one rotation per day.
+        val rotating = buildList {
+            add(discovery)
+            add(TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch))
+            add(TopPick(kind = TopPickKind.FRESH, watch = freshWatch))
+            add(TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch))
+            cards.filter {
+                it.kind == TopPickKind.ARTIST_AND_SIMILAR ||
+                    it.kind == TopPickKind.FEATURED_ARTIST ||
+                    it.kind == TopPickKind.NEW_RELEASE_MIX
+            }.forEach(::add)
+            moodOrder.forEach { mood ->
+                add(moodStation(mood).copy(images = listOfNotNull(moodArt[mood])))
+            }
         }
-        // Random Daily sits bottom-right (row 3, column 3, tile 9): easy to reach with a thumb.
-        val grid = (fixed + moods).take(9).toMutableList()
-        val random = grid.indexOfFirst { it.kind == TopPickKind.RANDOM_DAILY }
-        if (random >= 0 && grid.size >= 9) {
-            val other = grid[8]
-            grid[8] = grid[random]
-            grid[random] = other
-        }
-        return grid
+        val body = (lead + rotating.shuffled(Random(todaySeed())))
+            .distinctBy { it.kind to it.mood }
+            .filter { it.kind != TopPickKind.RANDOM_DAILY }
+            .take(8)
+        // Random Daily sits bottom-right (row 3, column 3, tile 9): easy to reach
+        // with a thumb.
+        return (body + TopPick(kind = TopPickKind.RANDOM_DAILY, watch = fallbackWatch)).take(9)
     }
 
     /**
