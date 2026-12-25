@@ -984,6 +984,39 @@ object TopPicks {
         )
     }
 
+    /**
+     * Deep Cuts: a station seeded on an artist he plays, with everything this
+     * phone has a record of playing kept out of the queue it builds.
+     *
+     * "Never played once" can only mean "no record of it on this phone": the
+     * recent history it fetched, the plays it recorded, and the taste it keeps.
+     * A track he played on another device, or before this install, can still
+     * turn up, which is the same limit every tile on that page has, because
+     * every one of them is built from what this phone knows.
+     *
+     * It is a radio, not a fixed list: the exclusion is applied to the queue the
+     * station builds, so the songs reshuffle per open the way the other stations
+     * do. The kind is [TopPickKind.DISCOVERY_STATION] on purpose - that is the
+     * queue path that takes a radio and an exclusion list, and this is one.
+     */
+    fun deepCuts(artists: List<ArtistCard>, history: List<Song>, local: LocalTaste): TopPick? {
+        // The artist he plays most, with the rest of the top few behind it: a
+        // radio needs one seed, and the one he plays most is the honest choice.
+        val seed = artists.firstOrNull() ?: return null
+        val radio = seed.page.radio ?: return null
+        val heard = (history.map { it.videoId } + local.songs.map { it.videoId })
+            .filter { it.isNotBlank() }
+            .distinct()
+        return TopPick(
+            kind = TopPickKind.DISCOVERY_STATION,
+            title = "Deep Cuts",
+            subtitle = "Artists you play, tracks you have not",
+            artistName = seed.name,
+            watch = radio,
+            exclude = heard,
+        )
+    }
+
     // ---- Artists ------------------------------------------------------------
 
     /**
