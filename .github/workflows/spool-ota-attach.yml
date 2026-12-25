@@ -1,3 +1,5 @@
+# One release, one catalog. Re-runnable: it clobbers the patches and the catalog
+# it writes, so a rerun after a fix is the same run as the first.
 name: Spool attach an OTA catalog to a release that is already published
 
 # The gap this closes: a release can be published by hand and left with no
