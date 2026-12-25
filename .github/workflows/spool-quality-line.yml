@@ -766,7 +766,7 @@ jobs:
           sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; sleep 15; done'
           sleep 30
           echo "PROBE PHASE measure start"
-          timeout 12m bash tools/perf-probe.sh || echo "PROBE PHASE measure TIMED OUT after 12m"
+          timeout 20m bash tools/perf-probe.sh || echo "PROBE PHASE measure TIMED OUT after 20m"
           echo "PROBE PHASE measure done"
           adb pull /sdcard/Android/data/app.spool.music/files frames/trace 2>/dev/null || echo "NO TRACE DIRECTORY PULLED"
     - name: Upload the measurements
