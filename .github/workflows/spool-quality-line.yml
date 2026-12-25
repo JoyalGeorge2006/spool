@@ -728,9 +728,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.perf_probe == 'true' && inputs.minify != 'false'
     needs: [release]
     runs-on: ubuntu-latest
-    # A probe that needs longer than this is not slow, it is stuck: the first
-    # attempt sat for 68 minutes and wrote not one log line.
-    timeout-minutes: 25
+    # The emulator boot can take fifteen minutes and the measure step has its own
+    # twenty-minute ceiling, so twenty-five killed the job mid-probe and
+    # GitHub reported that as cancelled - which read like an outside hand.
+    timeout-minutes: 50
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
