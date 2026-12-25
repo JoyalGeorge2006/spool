@@ -1063,7 +1063,6 @@ internal fun Shelf(
         ) {
             leadingCard?.let { card -> item(key = "leading", contentType = "leading") { card() } }
             items(shelf.items, contentType = { "shelf-card" }) { item ->
-                LoadMarks.emit("home.shelf", LoadMarks.since("app.start") ?: 0L)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,
