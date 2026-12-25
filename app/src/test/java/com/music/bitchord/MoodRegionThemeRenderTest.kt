@@ -28,7 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * The country and languages card on Explore, on both pages.
@@ -82,12 +81,13 @@ class MoodRegionThemeRenderTest {
 
     /** Mean luminance of the card's own fill, three dp below its top edge. */
     private fun cardFill(file: File): Double {
-        val img = ImageIO.read(file)
+        val img = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+            ?: error("could not read the frame back: ${file.absolutePath}")
         val y = ((16 + 3) * density).toInt()
         var sum = 0.0
         var n = 0
         for (x in (img.width / 4) until (img.width * 3 / 4)) {
-            val rgb = img.getRGB(x, y)
+            val rgb = img.getPixel(x, y)
             val r = (rgb shr 16) and 0xFF
             val g = (rgb shr 8) and 0xFF
             val b = rgb and 0xFF
