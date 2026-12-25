@@ -18,6 +18,11 @@ on:
         required: false
         default: '3'
         type: string
+      selector_only:
+        description: 'Run only the app''s own asset selector over the live release, nothing else'
+        required: false
+        default: 'false'
+        type: string
   # GitHub only offers workflow_dispatch for a workflow that exists on the
   # default branch, and main is not this task's to touch. A push to this file, or
   # to the tooling it runs, is the trigger that works from a working branch; the
@@ -43,6 +48,7 @@ env:
   BASES: ${{ github.event.inputs.bases || '3' }}
 jobs:
   catalog:
+    if: inputs.selector_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -147,3 +153,50 @@ jobs:
         python3 tools/ota/verify_release_catalog.py \
           --repo "$REPO" --tag "$TAG" --release /tmp/live.json \
           --expect-prerelease false --full-asset spool.apk
+
+  # The half of the check the Python cannot do: the app's own selector, over the
+  # release the update channel actually points at. A release whose asset names
+  # none of the selector's shapes match offers every phone nothing and nothing
+  # else notices, so this runs the shipped code, not an imitation of it.
+  selector:
+    if: inputs.selector_only == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: The app's own selector, over the live release
+      run: |
+        set -euo pipefail
+        sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0'
+        gh api "repos/$REPO/releases/latest" > /tmp/live.json
+        python3 - <<'PY'
+        import json
+        r = json.load(open('/tmp/live.json'))
+        print('selector runs over %s (prerelease=%s)' % (r['tag_name'], r['prerelease']))
+        print('assets: %s' % sorted(a['name'] for a in r['assets']))
+        PY
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :shared:jvmTest --tests '*PublishedReleaseAssetTest*' \
+          -Pspool.releaseJson=/tmp/live.json \
+          -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process
