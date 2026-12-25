@@ -31,6 +31,7 @@ import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The player drawers' Blur-effects gate, rendered for real: the exact
@@ -48,6 +49,10 @@ import org.robolectric.annotation.Config
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
+// Reads pixels back off the root, which the default Robolectric graphics mode
+// does not draw: LEGACY hands back a blank bitmap, so every colour assertion
+// would fail on the mode rather than on the frost.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class PlayerFrostGateTest {
 
