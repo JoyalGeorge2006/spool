@@ -398,6 +398,9 @@ object AppUpdateChecker {
      *
      * Identical names are never newer, so a build never offers itself.
      */
+    // Named for the JVM explicitly: an internal member is name-mangled with the
+    // module, and AppUpdateSafetyTest reaches this one by reflection.
+    @kotlin.jvm.JvmName("isNewer")
     internal fun isNewer(latest: String, current: String): Boolean {
         val l = parseVersion(latest)
         val c = parseVersion(current)

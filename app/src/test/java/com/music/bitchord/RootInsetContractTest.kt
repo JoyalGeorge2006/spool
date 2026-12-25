@@ -46,7 +46,10 @@ class RootInsetContractTest {
         // Search's idle page is Recent searches now: the browse moods and genres
         // grid was removed on Joyal's instruction (Explore already carries it), so
         // the deepest row this page has is the last recent search, not a mood card.
-        val target = listOf("Crimson Sky 1", "Jazz", "Golden Hour Drive", "Neon Skyline")[page]
+        // Home's deepest row: Jump back in sits below the row that leads the feed
+        // since 2026-12-25, so the last thing on the page is its last track, not
+        // the first card of New releases.
+        val target = listOf("Midnight Rain 4", "Jazz", "Golden Hour Drive", "Neon Skyline")[page]
         val name = "root_contract_${page}_${font}_${dark}_${resized}_${playing}"
         try {
             compose.setContent {

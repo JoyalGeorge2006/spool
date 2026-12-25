@@ -107,7 +107,6 @@ jobs:
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
           :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
-            -Pspool.liveUpdateCheck=${{ inputs.live_update_check || 'false' }} \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
 
     - name: Stage the APKs
@@ -169,6 +168,7 @@ jobs:
         set -o pipefail
         run_tests() {
           bash gradlew --init-script /tmp/platform.gradle --continue :shared:jvmTest :sharedUi:testDebugUnitTest :app:testDevDebugUnitTest \
+            -Pspool.liveUpdateCheck=${{ inputs.live_update_check || 'false' }} \
             --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
             '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
             -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
