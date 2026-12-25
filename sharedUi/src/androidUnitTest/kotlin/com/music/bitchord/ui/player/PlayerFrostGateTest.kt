@@ -110,7 +110,16 @@ class PlayerFrostGateTest {
                 )
             }
         }
-        return onRoot().captureToImage()
+        // The frame clock is stopped for the capture. A frost panel is drawn by
+        // an effect that keeps a frame callback alive, so the composition never
+        // reports idle and captureToImage waits until it times out - the same
+        // reason the app module's pixel tests capture on roborazzi's frozen
+        // clock rather than the live one.
+        mainClock.autoAdvance = false
+        waitForIdle()
+        val image = onRoot().captureToImage()
+        mainClock.autoAdvance = true
+        return image
     }
 
     /** A row of pixels across the panel's middle. */
