@@ -24,19 +24,20 @@ if [ -z "${APK:-}" ]; then
   exit 1
 fi
 
-# Root, so a release build's own files - the diagnostics log the load marks go
-# to - can be read. The emulator image allows it; a phone does not, which is
-# why this is a probe and not something the app does.
-adb root >/dev/null 2>&1 || true
-sleep 3
-adb wait-for-device
-
+# The app writes its startup marks to its own external files directory, which
+# the shell user can read: no root, and the same path on any device. The internal
+# diagnostics log stays internal, and a phone in someone's hand needs no
+# debugger for this to work.
 marks() {
-  # The app's own diagnostics file, wherever it keeps it.
-  adb shell "find /data/data/$PKG -name '*diagnostic*' -o -name '*track*' -o -name '*crash*'" 2>/dev/null | tr -d '\r' | while read -r f; do
-    [ -n "$f" ] || continue
-    echo "--- $f"
-    adb shell cat "$f" 2>/dev/null
+  for path in \
+    "/sdcard/Android/data/$PKG/files/diag/startup.txt" \
+    "/storage/emulated/0/Android/data/$PKG/files/diag/startup.txt"; do
+    out=$(adb shell cat "$path" 2>/dev/null | tr -d '\r')
+    if [ -n "${out:-}" ]; then
+      echo "--- $path"
+      echo "$out"
+      return 0
+    fi
   done
 }
 
@@ -114,8 +115,8 @@ for run in (1, 2, 3):
     marks = out / f'marks-{run}.txt'
     if marks.exists():
         for line in marks.read_text(errors='replace').splitlines():
-            if 'SpoolLoad: ' in line or 'SpoolStorage: ' in line:
-                print('   ' + line.split('SpoolLoad: ')[-1].split('SpoolStorage: ')[-1].strip())
+            if re.match(r'^[a-z0-9._-]+=\d+ms$', line.strip()):
+                print('   ' + line.strip())
     mem = out / f'mem-{run}.txt'
     if mem.exists():
         values = [int(v) for v in re.findall(r'\d+', mem.read_text(errors='replace'))]

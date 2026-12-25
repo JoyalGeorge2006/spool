@@ -67,12 +67,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         Thread { com.music.bitchord.data.StorageReport.report(this) }.start()
         // First, so a crash anywhere below is written down and counted.
         com.music.bitchord.diagnostics.CrashLog.init(this)
+        com.music.bitchord.data.StartupTrace.mark("crashlog")
         com.music.bitchord.data.UpdateDownloads.initialize(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
+        com.music.bitchord.data.StartupTrace.mark("ui.host")
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {
@@ -113,6 +115,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
+        com.music.bitchord.data.StartupTrace.mark("authstore")
         // Opened off the main thread, alongside everything below: none of these
         // reads a setting or the session, and between them they are the slowest
         // opens at startup — SourceRegistry's encrypted store most of all.
@@ -120,6 +123,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // share one keystore master key and a first launch must not have two
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
+        com.music.bitchord.data.StartupTrace.mark("background.start")
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
@@ -146,6 +150,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.music.bitchord.data.StartupTrace.mark("settings")
         // The launcher entry the user picked, made the only one. After
         // [AppSettings.init] rather than before it: read earlier, every launch
         // would put the default icon back and switch the chosen one off. Old
@@ -170,6 +175,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)
+        com.music.bitchord.data.StartupTrace.mark("audiocache")
         // A sideloaded update is just a new APK over the old one, so app data —
         // including whatever the old build left in the image cache — survives
         // it untouched. Wipe that on the first launch of a higher versionCode so
@@ -202,6 +208,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // that. It is logged instead, and the store simply stays shut until
         // the screen that needs it asks again.
         backgroundInit.join()
+        com.music.bitchord.data.StartupTrace.mark("background.joined")
         thread(name = "startup-later") {
             // One failure in here must not take the process down, and must not
             // skip the rest either: an uncaught exception on any thread ends the
@@ -229,6 +236,19 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // above warns about. Starting after the join costs nothing the first
         // frame can feel, because the main thread was waiting for these two
         // either way.
+        //
+        // What the whole of onCreate cost, written where a probe can read it
+        // without root: R8 strips android.util.Log from a release build, so a
+        // mark that only went to logcat would be invisible in the build people
+        // install.
+        com.music.bitchord.data.StartupTrace.mark("oncreate.end")
+        com.music.bitchord.data.StartupTrace.dump(this)
+        // Once more after the first frame, so the feed, the row and the covers
+        // land in the same file as the startup sections.
+        Thread {
+            runCatching { Thread.sleep(12_000) }
+            com.music.bitchord.data.StartupTrace.dump(this)
+        }.start()
     }
 
     /**
