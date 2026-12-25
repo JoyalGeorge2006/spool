@@ -472,8 +472,10 @@ object TopPicks {
                 MOOD_CARD_SET + TopPickMood.entries
             ).distinct().filter { it != hourMood }
         // Everything browsable, in one rotation per day.
-        val rotating = buildList {
-            add(discovery)
+        val rotating = buildList<TopPick> {
+            // Discovery can be null when there is nothing to build it from; the
+            // row simply has one fewer browsable card then.
+            discovery?.let(::add)
             add(TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch))
             add(TopPick(kind = TopPickKind.FRESH, watch = freshWatch))
             add(TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch))
