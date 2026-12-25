@@ -72,6 +72,9 @@ import androidx.compose.ui.graphics.BlendMode
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.ArtworkCaptionScrim
+import com.music.bitchord.ui.components.CardArt
+import com.music.bitchord.ui.components.CardGrain
+import com.music.bitchord.ui.components.CardPalette
 import com.music.bitchord.ui.components.LocalCaptionScrimBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -523,92 +526,62 @@ private fun TopPickCard(
             // bounds rather than guessing where its foot is.
             .testTag("top-pick-card"),
     ) {
-        var eyebrowColor: Color = PhotoEyebrow
-        var branded = false
+        // One treatment for every card. The eyebrow used to carry four different
+        // colours by kind, which made one row read as four rows; it is the same
+        // let-through white on all of them now, and the logo badge is gone from
+        // every kind rather than sitting on six of ten.
         Box(Modifier.fillMaxSize().then(if (blurCaptions) Modifier.hazeSource(captionHaze) else Modifier)) {
-        when (pick.kind) {
-            TopPickKind.PERSONAL_STATION -> {
-                PersonalStationArt(Modifier.fillMaxSize().testTag("station-art-drawn"))
-                eyebrowColor = Color(0xFFFFD2DA)
-                branded = true
+            when (pick.kind) {
+                // The two stations keep their test tag: what those tests prove is
+                // that the art is drawn, coloured and the row's 3:4, not how.
+                TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION ->
+                    CardArt(
+                        cardPalette(pick.kind, pick.mood),
+                        Modifier.fillMaxSize().testTag("station-art-drawn"),
+                    )
+                TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
+                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
+                // A card that shows a photograph keeps it, and takes the same
+                // grain as the drawn ones: one texture across the row.
+                TopPickKind.ARTIST_AND_SIMILAR -> {
+                    ArtistCollageArt(pick.images, Modifier.fillMaxSize())
+                    CardGrain(Modifier.fillMaxSize())
+                }
+                TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
+                    ReleaseArt(pick.images.firstOrNull(), Modifier.fillMaxSize(), px = cardPx)
+                    CardGrain(Modifier.fillMaxSize())
+                }
+                TopPickKind.FEATURED_ARTIST -> {
+                    AsyncImage(
+                        model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    CardGrain(Modifier.fillMaxSize())
+                }
+                else -> {
+                    DialCollageArt(
+                        pick.images,
+                        Modifier.fillMaxSize(),
+                        question = pick.kind == TopPickKind.RANDOM_DAILY,
+                        cellPx = cardPx / 2,
+                    )
+                    CardGrain(Modifier.fillMaxSize())
+                }
             }
-            TopPickKind.DISCOVERY_STATION -> {
-                DiscoveryStationArt(Modifier.fillMaxSize().testTag("station-art-drawn"))
-                eyebrowColor = Color(0xFFCDBDFF)
-                branded = true
-            }
-            TopPickKind.MOOD -> {
-                val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
-                MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, Modifier.fillMaxSize())
-                eyebrowColor = style.eyebrow
-                branded = true
-            }
-            TopPickKind.ARTIST_AND_SIMILAR -> {
-                ArtistCollageArt(pick.images, Modifier.fillMaxSize())
-                eyebrowColor = PhotoEyebrow
-                branded = true
-            }
-            TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
-                ReleaseArt(
-                    pick.images.firstOrNull(),
-                    Modifier.fillMaxSize(),
-                    px = cardPx,
-                )
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-            TopPickKind.FEATURED_ARTIST -> {
-                AsyncImage(
-                    model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                // The darkened foot is the shared scrim below, the same one every
-                // other kind draws, so a photo card and a collage card cannot
-                // drift apart again.
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-            TopPickKind.DAILY, TopPickKind.FRESH, TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY -> {
-                DialCoverArt(pick.kind, Modifier.fillMaxSize())
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-            else -> {
-                DialCollageArt(
-                    pick.images,
-                    Modifier.fillMaxSize(),
-                    question = pick.kind == TopPickKind.RANDOM_DAILY,
-                    cellPx = cardPx / 2,
-                )
-                eyebrowColor = PhotoEyebrow
-                branded = false
-            }
-        }
-        }
-        if (branded) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .height(15.dp)
-                    .aspectRatio(730f / 484f),
-            )
         }
         ArtworkCaptionScrim(
             modifier = Modifier.matchParentSize(),
             hazeState = if (blurCaptions) captionHaze else null,
         )
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
+        CardCaption(text, Modifier.align(Alignment.BottomStart))
     }
 }
 
 @Composable
-private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier) {
+private fun CardCaption(text: CardText, modifier: Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -617,7 +590,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         Text(
             text = text.eyebrow,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
-            color = eyebrowColor,
+            color = PhotoEyebrow,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -646,6 +619,40 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
 private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+
+/**
+ * Which of the ten approved palettes a card draws.
+ *
+ * The stations, the four dailies and the moods the owner named are his, colour
+ * for colour. The rest of the mood catalogue is grouped into the nearest of the
+ * same ten by family rather than given a colour of its own, so the row stays ten
+ * palettes and not thirty. A mood the list does not know draws silver.
+ */
+private fun cardPalette(kind: TopPickKind, mood: TopPickMood?): CardPalette = when (kind) {
+    TopPickKind.PERSONAL_STATION -> CardPalette.Station
+    TopPickKind.DISCOVERY_STATION -> CardPalette.DiscoveryStation
+    TopPickKind.DAILY -> CardPalette.Daily
+    TopPickKind.RANDOM_DAILY -> CardPalette.RandomDaily
+    TopPickKind.FRESH -> CardPalette.Fresh
+    TopPickKind.REPLAY_DAILY -> CardPalette.ReplayDaily
+    TopPickKind.MOOD -> moodPalette(mood)
+    else -> CardPalette.MusicVideos
+}
+
+private fun moodPalette(mood: TopPickMood?): CardPalette = when (mood) {
+    TopPickMood.FOCUS, TopPickMood.WORK, TopPickMood.SLEEP,
+    TopPickMood.FEELING_BLUE, TopPickMood.AFTER_HOURS -> CardPalette.Focus
+    TopPickMood.CHILL, TopPickMood.RELAX, TopPickMood.ALONE_TIME, TopPickMood.EVENING,
+    TopPickMood.HOME, TopPickMood.WELLBEING, TopPickMood.EATING_COOKING,
+    TopPickMood.COMMUTING -> CardPalette.Chill
+    TopPickMood.PARTY, TopPickMood.SOCIAL, TopPickMood.WEEKEND, TopPickMood.ENERGY,
+    TopPickMood.MOTIVATION, TopPickMood.LOVE -> CardPalette.Party
+    TopPickMood.FITNESS, TopPickMood.OUTDOORS, TopPickMood.SPORTS,
+    TopPickMood.GAMING -> CardPalette.Fresh
+    TopPickMood.MORNING, TopPickMood.SUMMERTIME, TopPickMood.HOLIDAY,
+    TopPickMood.FEEL_GOOD, TopPickMood.HEARTBREAK -> CardPalette.Daily
+    null -> CardPalette.MusicVideos
+}
 
 /**
  * A release's card: the cover whole, as a square at the top, and the caption
