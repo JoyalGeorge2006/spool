@@ -152,6 +152,10 @@ class HomeMockupRenderTest {
                             pullState = rememberPullToRefreshState(),
                             contentPadding = PaddingValues(0.dp),
                             title = "Listen",
+                            listenerName = "Joyal",
+                            // Without this the screen skips the row entirely: the
+                            // shelf is only composed when something can be tapped.
+                            onTopPickClick = { _, _ -> },
                             topPicks = topPicks,
                             topPicksLoading = topPicksLoading,
                         )
