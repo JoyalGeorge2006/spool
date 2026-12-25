@@ -1429,4 +1429,6 @@
     <string name="radio">라디오</string>
     <string name="show_best_part">베스트 파트 버튼</string>
     <string name="show_best_part_subtitle">곡에서 가장 많이 다시 듣는 부분으로 이동하는 아트워크 위의 버튼</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

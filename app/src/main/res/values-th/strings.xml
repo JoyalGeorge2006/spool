@@ -1576,4 +1576,6 @@
     <string name="radio">วิทยุ</string>
     <string name="show_best_part">ปุ่มท่อนที่ดีที่สุด</string>
     <string name="show_best_part_subtitle">ปุ่มบนภาพปกที่ข้ามไปยังท่อนของเพลงที่คนเปิดซ้ำมากที่สุด</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

@@ -1633,4 +1633,6 @@
     <string name="radio">Radio</string>
     <string name="show_best_part">Przycisk Najlepszy fragment</string>
     <string name="show_best_part_subtitle">Przycisk na okładce, który przeskakuje do najczęściej odtwarzanego fragmentu utworu</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

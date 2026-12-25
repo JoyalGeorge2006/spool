@@ -1625,4 +1625,6 @@
     <string name="radio">Радио</string>
     <string name="show_best_part">Кнопка «Лучший момент»</string>
     <string name="show_best_part_subtitle">Кнопка на обложке, которая переходит к самому переслушиваемому моменту песни</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

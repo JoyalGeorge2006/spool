@@ -1571,4 +1571,6 @@
     <string name="radio">ラジオ</string>
     <string name="show_best_part">ベストパートボタン</string>
     <string name="show_best_part_subtitle">曲の中で最もリピートされている部分にジャンプするアートワーク上のボタン</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

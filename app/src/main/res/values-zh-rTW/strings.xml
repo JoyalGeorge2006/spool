@@ -1570,4 +1570,6 @@
     <string name="radio">電台</string>
     <string name="show_best_part">精彩片段按鈕</string>
     <string name="show_best_part_subtitle">封面上的按鈕，可跳到歌曲中最常被重播的部分</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

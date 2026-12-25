@@ -1550,4 +1550,6 @@
     <string name="radio">Radyo</string>
     <string name="show_best_part">En İyi Kısım düğmesi</string>
     <string name="show_best_part_subtitle">Kapak üzerinde, şarkının en çok tekrar dinlenen kısmına atlayan bir düğme</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

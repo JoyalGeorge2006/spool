@@ -1598,4 +1598,6 @@
     <string name="radio">רדיו</string>
     <string name="show_best_part">כפתור החלק הטוב ביותר</string>
     <string name="show_best_part_subtitle">כפתור על העטיפה שמדלג לחלק בשיר שמשמיעים שוב הכי הרבה</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

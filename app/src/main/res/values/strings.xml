@@ -1635,4 +1635,6 @@
     <string name="app_icon_in_use">In use</string>
     <string name="app_icon_note_title">How the change lands</string>
     <string name="app_icon_note">Your launcher draws the icon, so it appears when the launcher next refreshes - usually within a moment, sometimes not until it restarts. A shortcut already on your home screen can keep the old icon until you add it again. Nothing inside the app changes.</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>
