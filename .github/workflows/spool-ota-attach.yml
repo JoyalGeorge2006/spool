@@ -40,7 +40,6 @@ jobs:
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v4
-    - uses: android-actions/setup-android@v3
 
     - name: Download the target and its bases
       run: |
@@ -64,6 +63,15 @@ jobs:
         done < /tmp/bases.txt
         ls -l bases/*/*.apk
 
+    - name: Find aapt on the runner's own SDK
+      run: |
+        set -euo pipefail
+        SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+        AAPT="$(ls -d "$SDK"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1)"
+        test -x "$AAPT"
+        echo "AAPT=$AAPT" >> "$GITHUB_ENV"
+        "$AAPT" version
+
     - name: Generate a patch for each base
       run: |
         set -euo pipefail
@@ -71,7 +79,7 @@ jobs:
           --target dist/spool.apk \
           --out ota \
           --tag "$TAG" \
-          --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" \
+          --aapt "$AAPT" \
           $(ls bases/*/*.apk | sed 's/^/--base /' | tr '\n' ' ')
 
     - name: Rebuild every patch through the app's own decoder
