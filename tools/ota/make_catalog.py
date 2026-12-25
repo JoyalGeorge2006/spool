@@ -82,8 +82,15 @@ def generate(args):
     print("target %s code %d, %s, %d bytes, %s"
           % (target["version"], target["code"], target["package"], target["size"], target["sha256"]))
 
-    patches = []
-    seen = set()
+    # Badge every base before writing anything, so the patch names can be made
+    # unique first. A name is a path: two published builds can carry the same
+    # version code (a beta and its artwork test are both 103), and the second
+    # write under a shared name replaces the first patch while the plan still
+    # names it, which is a catalog pointing at a file nobody rebuilt. A code
+    # carried by more than one base is disambiguated with that base's own
+    # digest, for every base on that code rather than only the later one, so the
+    # names do not depend on the order the bases were given in.
+    bases = []
     for base_path in args.base:
         base = badging(args.aapt, base_path)
         if base["package"] != target["package"]:
@@ -91,10 +98,17 @@ def generate(args):
         if not 0 < base["code"] < target["code"]:
             print("skip %s: code %d does not come before %d" % (base_path, base["code"], target["code"]))
             continue
-        if base["sha256"] in seen:
+        if any(base["sha256"] == other["sha256"] for _, other in bases):
             print("skip %s: same bytes as a base already patched" % base_path)
             continue
-        name = "spool-%d-%s-to-%d.spdelta" % (base["code"], ABI.split("-")[0], target["code"])
+        bases.append((base_path, base))
+    shared = {base["code"] for _, base in bases
+              if sum(1 for _, other in bases if other["code"] == base["code"]) > 1}
+
+    patches = []
+    for base_path, base in bases:
+        stem = str(base["code"]) + ("-" + base["sha256"][:8] if base["code"] in shared else "")
+        name = "spool-%s-%s-to-%d.spdelta" % (stem, ABI.split("-")[0], target["code"])
         patch = out / name
         subprocess.run([sys.executable, str(MAKE_DELTA), str(base_path), str(args.target), str(patch)],
                        check=True)
@@ -105,7 +119,6 @@ def generate(args):
             print("skip %s: patch is %d bytes, no smaller than the %d-byte target" % (name, size, target["size"]))
             patch.unlink()
             continue
-        seen.add(base["sha256"])
         patches.append({
             "format": "spdelta-1",
             "layout": "standalone",
@@ -128,6 +141,8 @@ def generate(args):
 
     if not patches:
         refuse("no usable base produced a patch")
+    if len({entry["name"] for entry in patches}) != len(patches):
+        refuse("two patches would be written under one name")
     # Newest base first, so the same inputs always write the same file.
     patches.sort(key=lambda entry: entry["base_code"], reverse=True)
     if len(patches) > MAX_PATCHES:

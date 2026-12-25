@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing release tag to attach the catalog to'
-        required: true
+        description: 'Existing release tag to attach the catalog to (default: the newest non-prerelease release)'
+        required: false
         type: string
       bases:
         description: 'How many previous releases to build patches from'
@@ -19,12 +19,14 @@ on:
         default: '3'
         type: string
   # GitHub only offers workflow_dispatch for a workflow that exists on the
-  # default branch, and main is not this task's to touch. A push to this one file
-  # is the trigger that works from a working branch; the tag below is the release
-  # being catalogued and is read from here, not typed into a run.
+  # default branch, and main is not this task's to touch. A push to this file, or
+  # to the tooling it runs, is the trigger that works from a working branch; the
+  # tag is read from the release the channel points at, not typed into a run.
   push:
     branches: [artwork-speed]
-    paths: [.github/workflows/spool-ota-attach.yml]
+    paths:
+      - '.github/workflows/spool-ota-attach.yml'
+      - 'tools/ota/**'
 permissions:
   contents: write
   actions: read
@@ -34,7 +36,10 @@ concurrency:
 env:
   GH_TOKEN: ${{ github.token }}
   REPO: JoyalGeorge2006/spool
-  TAG: ${{ github.event.inputs.tag || 'v2.1.17-beta7.17-release' }}
+  # Empty means "the release the update channel points at", resolved from the
+  # API in the first step. A tag is never hardcoded here: a catalog written for
+  # a version this file names by hand is a catalog that goes stale silently.
+  TAG: ${{ github.event.inputs.tag || '' }}
   BASES: ${{ github.event.inputs.bases || '3' }}
 jobs:
   catalog:
@@ -42,6 +47,17 @@ jobs:
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v4
+
+    - name: Resolve the release to catalogue
+      run: |
+        set -euo pipefail
+        if [ -z "${TAG:-}" ]; then
+          TAG=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+        fi
+        test -n "$TAG"
+        [ "$(gh api "repos/$REPO/releases/tags/$TAG" --jq '"\(.prerelease) \(.draft)"')" = "false false" ]
+        echo "cataloguing $TAG"
+        echo "TAG=$TAG" >> "$GITHUB_ENV"
 
     - name: Download the target and its bases
       run: |
