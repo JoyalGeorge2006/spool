@@ -13,18 +13,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.music.bitchord.ui.components.FrostMaterial
 import com.music.bitchord.ui.components.MenuFrostDark
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -65,7 +69,7 @@ class PlayerFrostGateTest {
         })
     }
 
-    private fun ComposeUiTest.renderPanel(): ImageBitmap {
+    private fun ComposeUiTest.renderPanel(): BufferedImage {
         setContent {
             val haze = remember { HazeState() }
             Box(Modifier.fillMaxSize()) {
@@ -110,24 +114,20 @@ class PlayerFrostGateTest {
                 )
             }
         }
-        // The frame clock is stopped for the capture. A frost panel is drawn by
-        // an effect that keeps a frame callback alive, so the composition never
-        // reports idle and captureToImage waits until it times out - the same
-        // reason the app module's pixel tests capture on roborazzi's frozen
-        // clock rather than the live one.
-        mainClock.autoAdvance = false
-        waitForIdle()
-        val image = onRoot().captureToImage()
-        mainClock.autoAdvance = true
-        return image
+        // Captured through roborazzi, not captureToImage. A frost panel keeps a
+        // frame callback alive, so the composition never reports idle and
+        // captureToImage waits until it times out; roborazzi draws the view into
+        // a bitmap on its own frozen clock, which is how the app module's pixel
+        // tests have always captured a player drawer.
+        val file = File.createTempFile("frost", ".png")
+        onRoot().captureRoboImage(file.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        return ImageIO.read(file)
     }
 
     /** A row of pixels across the panel's middle. */
-    private fun panelRow(image: ImageBitmap): IntArray {
-        val pixels = IntArray(image.width * image.height)
-        image.readPixels(pixels)
+    private fun panelRow(image: BufferedImage): IntArray {
         val y = image.height - 60
-        return pixels.sliceArray(y * image.width until (y + 1) * image.width)
+        return IntArray(image.width) { x -> image.getRGB(x, y) }
     }
 
     @Test

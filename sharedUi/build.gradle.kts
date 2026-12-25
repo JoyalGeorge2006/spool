@@ -36,6 +36,7 @@ plugins {
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.github.takahirom.roborazzi") version "1.79.0"
 }
 
 kotlin {
@@ -104,6 +105,12 @@ kotlin {
             implementation("junit:junit:4.13.2")
             implementation("org.jetbrains.compose.ui:ui-test-junit4:$cmp")
             implementation("org.robolectric:robolectric:4.18")
+            // The frost gate is a pixel test: it captures the panel and compares
+            // rows. captureToImage never returns there (the effect keeps a frame
+            // callback alive), so it captures the way the app module's drawer
+            // shots do.
+            implementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
+            implementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
         androidMain.dependencies {
