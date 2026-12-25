@@ -124,9 +124,21 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         com.music.bitchord.data.StartupTrace.mark("background.start")
-        val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
+        // Not joined. On a clean install this open creates the keystore's master
+        // key for the first time, and joining made the first frame wait for it:
+        // twelve seconds and an ANR dialog on a new phone. Whatever writes to
+        // these stores waits for them instead, in SourceRegistry.awaitReady();
+        // readers see an empty state that fills, which is what a redraw wants.
+        thread(name = "startup-init") {
+            try {
+                SourceRegistry.init(this)
+                AndroidStreamHooks.initInnerTubeX(this)
+            } catch (t: Throwable) {
+                // One failure here must not take the process down: an uncaught
+                // exception on any thread ends the app. The store stays shut
+                // until the screen that needs it asks again.
+                android.util.Log.w("BitChord", "startup-init failed: " + t.message)
+            }
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
@@ -207,8 +219,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // exception on any thread ends the app, and none of these is worth
         // that. It is logged instead, and the store simply stays shut until
         // the screen that needs it asks again.
-        backgroundInit.join()
-        com.music.bitchord.data.StartupTrace.mark("background.joined")
+        com.music.bitchord.data.StartupTrace.mark("background.not-joined")
         thread(name = "startup-later") {
             // One failure in here must not take the process down, and must not
             // skip the rest either: an uncaught exception on any thread ends the

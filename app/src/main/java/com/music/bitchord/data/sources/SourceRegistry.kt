@@ -126,6 +126,23 @@ object SourceRegistry {
 
     private lateinit var prefs: SharedPreferences
 
+    /**
+     * Open when [init] has finished. The store is opened off the main thread at
+     * startup, so the first frame no longer waits for the keystore to create its
+     * master key on a clean install; anything that writes waits here instead.
+     * Readers of [configs] do not wait - an empty list that fills is what a
+     * redraw wants, and blocking a reader is what the old join did.
+     */
+    private val ready = java.util.concurrent.CountDownLatch(1)
+
+    /** Waits for [init] to finish. Returns at once once it has. */
+    fun awaitReady(timeoutMs: Long = 4_000) {
+        if (ready.count == 0L) return
+        if (!ready.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            TrackLog.w(TAG, "sources store still closed after " + timeoutMs + "ms")
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** Every configured source, enabled or not. */
@@ -141,6 +158,7 @@ object SourceRegistry {
     private var instances: Map<String, MusicSource> = emptyMap()
 
     fun init(context: Context) {
+      try {
         // Same repair and degradation as AuthStore; see EncryptedPrefs.
         prefs = EncryptedPrefs.open(context, "bitchord_sources", "bitchord_sources_plain")
 
@@ -159,6 +177,11 @@ object SourceRegistry {
                 .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
                 .apply()
         }
+      } finally {
+        // However it ended, nothing waits on it any longer: a store that failed
+        // to open must not hang the first write for ever.
+        ready.countDown()
+      }
     }
 
     /**
@@ -285,6 +308,7 @@ object SourceRegistry {
         qualityOptions: List<AddonQualityOption>,
         bitchordAuth: Boolean,
     ) {
+        awaitReady()
         val current = config(configId) ?: return
         if (current.allowDownloads == allowDownloads &&
             current.checkValidLossless == checkValidLossless &&
@@ -321,6 +345,7 @@ object SourceRegistry {
      * it was: there is nothing new to replace it with.
      */
     fun markAddonOutdated(configId: String) {
+        awaitReady()
         val current = config(configId) ?: return
         if (current.bitchordAuth == false) return
         TrackLog.d(TAG, "${current.displayName}: no usable manifest, so it can't declare bitchordAuth")
@@ -386,12 +411,17 @@ object SourceRegistry {
 
     // ── Editing ─────────────────────────────────────────────────────────
 
-    fun add(config: SourceConfig) = publish(configs.value + config.tidied())
+    fun add(config: SourceConfig) {
+        awaitReady()
+        publish(configs.value + config.tidied())
+    }
 
-    fun update(config: SourceConfig) =
+    fun update(config: SourceConfig) {
+        awaitReady()
         config.tidied().let { tidied ->
             publish(configs.value.map { if (it.id == tidied.id) tidied else it })
         }
+    }
 
     /**
      * The config as it should be stored, rather than as it was typed.
@@ -408,6 +438,7 @@ object SourceRegistry {
         if (kind == SourceKind.ADDON) copy(baseUrl = AddonClient.normalizeBase(baseUrl)) else this
 
     fun remove(configId: String) {
+        awaitReady()
         val target = config(configId) ?: return
         if (target.kind in BUILT_IN_KINDS) return
         publish(configs.value.filterNot { it.id == configId })
@@ -425,6 +456,7 @@ object SourceRegistry {
      * see [SourcesScreen][com.music.bitchord.ui.screens.SourcesScreen].
      */
     fun setEnabled(configId: String, enabled: Boolean) {
+        awaitReady()
         if (!enabled && config(configId)?.kind == SourceKind.YOUTUBE) return
         publish(configs.value.map { if (it.id == configId) it.copy(enabled = enabled) else it })
     }
@@ -446,6 +478,7 @@ object SourceRegistry {
      * its rank is decided by its kind and is not the user's to set.
      */
     fun reorderAddons(orderedIds: List<String>) {
+        awaitReady()
         val addons = configs.value.filter { it.kind.isUserAdded }
         if (addons.size < 2) return
         val byId = addons.associateBy { it.id }
