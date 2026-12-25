@@ -495,6 +495,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.DARK -> true
             }
             BitChordTheme(darkTheme = darkTheme, font = appFont, palette = paletteMode, style = themeStyle) {
+                com.music.bitchord.data.LoadMarks.emit("compose.theme", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -613,6 +614,7 @@ private fun BitChordApp(
     appBackdrop: LayerBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
+    com.music.bitchord.data.LoadMarks.emit("compose.screen", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val hazeState = remember { HazeState() }

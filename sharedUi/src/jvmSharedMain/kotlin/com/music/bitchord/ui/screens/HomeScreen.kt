@@ -242,7 +242,14 @@ fun HomeScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                // The feed's first measure: the end of "composition to something
+                // on screen", and the number that says whether those seconds are
+                // spent building the list or drawing it.
+                .onGloballyPositioned {
+                    LoadMarks.emit("home.measured", LoadMarks.since("app.start") ?: 0L)
+                },
             // The heading sits higher than the other tabs' first row: pull the
             // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null && showTitle) {
