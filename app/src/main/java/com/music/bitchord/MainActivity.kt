@@ -434,6 +434,11 @@ internal fun shouldSkipAfterDislike(
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The five to eight seconds between the end of Application.onCreate and
+        // the first frame live somewhere in here. Three marks split it: reaching
+        // onCreate at all, everything this Activity does before it hands over to
+        // Compose, and the moment the composition starts.
+        com.music.bitchord.data.StartupTrace.mark("activity.start")
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Keep Android's static launch surface until the first app frame is ready.
@@ -454,6 +459,10 @@ class MainActivity : AppCompatActivity() {
             override fun onDraw() {
                 val since = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
                 com.music.bitchord.data.LoadMarks.emit("cold.start", since)
+                // The first frame is the end of the measurement, so the trace is
+                // written here - anything after it would never reach the file.
+                com.music.bitchord.data.StartupTrace.mark("first.frame")
+                com.music.bitchord.data.StartupTrace.dump(this@MainActivity)
                 window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })
@@ -466,7 +475,9 @@ class MainActivity : AppCompatActivity() {
         com.music.bitchord.ui.screens.ScrollWatch.onStop = { name ->
             com.music.bitchord.diagnostics.ScrollStats.end(name)
         }
+        com.music.bitchord.data.StartupTrace.mark("activity.pre-compose")
         setContent {
+            com.music.bitchord.data.StartupTrace.mark("compose.start")
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val paletteMode by AppSettings.paletteMode.collectAsStateWithLifecycle()

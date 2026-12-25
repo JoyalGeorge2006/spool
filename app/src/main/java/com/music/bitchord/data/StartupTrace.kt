@@ -23,7 +23,13 @@ object StartupTrace {
     /** Records [label] at the moment it is reached. Cheap: one clock read and an append. */
     fun mark(label: String) {
         val ms = LoadMarks.since("app.start") ?: 0L
-        marks.add(label to ms)
+        // A label is a moment, so it is recorded once. One of these marks sits
+        // inside a composition, which runs again on every recomposition of that
+        // scope, and a startup file repeating the same line answers nothing.
+        synchronized(marks) {
+            if (marks.any { it.first == label }) return
+            marks.add(label to ms)
+        }
     }
 
     /** Writes everything recorded so far, replacing the last launch's file. */
