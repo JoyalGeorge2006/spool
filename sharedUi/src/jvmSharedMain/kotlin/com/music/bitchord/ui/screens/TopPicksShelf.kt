@@ -2314,24 +2314,34 @@ fun MoodGridPage(
     }
 }
 
-/** Country and languages as a full-width card with a Change button. */
+/**
+ * Country and languages as a full-width card with a Change button.
+ *
+ * Every colour here is the theme's, not a fixed one. It was written as a dark
+ * card with white type, which is what it is on a dark page and what it stayed on
+ * a light one: the only surface on Explore that ignored the page it sat on, and
+ * it read as broken rather than deliberate. The tokens are chosen to leave the
+ * dark page looking exactly as it did - `surfaceContainer` is 0xFF262626 there,
+ * the value this card used to hardcode - and to give the light page a light card.
+ */
 @Composable
-private fun MoodRegionCard(label: String, onClick: () -> Unit) {
+fun MoodRegionCard(label: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
+    val scheme = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF262626))
-            .border(1.dp, Color(0xFF363636), shape)
+            .background(scheme.surfaceContainer)
+            .border(1.dp, scheme.outlineVariant, shape)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF333333)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(22.dp)) {
-                val c = Color(0xFFE6E6E6)
+                val c = scheme.onSurfaceVariant
                 val w = 1.6.dp.toPx()
                 drawCircle(c, radius = size.minDimension * 0.46f, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                 drawLine(c, Offset(size.width * 0.04f, size.height / 2), Offset(size.width * 0.96f, size.height / 2), w)
@@ -2341,12 +2351,12 @@ private fun MoodRegionCard(label: String, onClick: () -> Unit) {
             }
         }
         Column(Modifier.weight(1f)) {
-            Text("MUSIC FOR", fontSize = 11.5.sp, letterSpacing = 0.3.sp, color = Color(0xFF9B9B9B))
+            Text("MUSIC FOR", fontSize = 11.5.sp, letterSpacing = 0.3.sp, color = scheme.onSurfaceVariant)
             Text(
                 text = label,
                 fontSize = 16.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                color = Color.White,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -2357,10 +2367,11 @@ private fun MoodRegionCard(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun ChangeButton(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.clip(RoundedCornerShape(17.dp)).background(Color(0xFF343434)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(17.dp)).background(scheme.surfaceContainerHighest).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text("Change  \u203a", fontSize = 13.sp, color = Color(0xFFEEEEEE))
+        Text("Change  \u203a", fontSize = 13.sp, color = scheme.onSurface)
     }
 }
 
