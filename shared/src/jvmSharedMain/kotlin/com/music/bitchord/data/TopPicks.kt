@@ -826,7 +826,7 @@ object TopPicks {
 
     // ---- Cards --------------------------------------------------------------
 
-    internal class ArtistCard(val page: ArtistPage, val browseId: String) {
+    private class ArtistCard(val page: ArtistPage, val browseId: String) {
         val name: String get() = page.name.orEmpty()
 
         /**
@@ -999,11 +999,14 @@ object TopPicks {
      * do. The kind is [TopPickKind.DISCOVERY_STATION] on purpose - that is the
      * queue path that takes a radio and an exclusion list, and this is one.
      */
-    internal fun deepCuts(artists: List<ArtistCard>, history: List<Song>, local: LocalTaste): TopPick? {
-        // The artist he plays most, with the rest of the top few behind it: a
-        // radio needs one seed, and the one he plays most is the honest choice.
-        val seed = artists.firstOrNull() ?: return null
-        val radio = seed.page.radio ?: return null
+    suspend fun deepCuts(local: LocalTaste): TopPick? {
+        val history = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+        // The one artist he plays most, ranked exactly as the row ranks its
+        // faces: no sampling, because this station names the artist it is for.
+        val top = rankArtists(history, local.artists).firstOrNull() ?: return null
+        val browseId = top.browseId ?: return null
+        val page = YtMusicRepository.artistLanding(browseId).getOrNull() ?: return null
+        val radio = page.radio ?: return null
         val heard = (history.map { it.videoId } + local.songs.map { it.videoId })
             .filter { it.isNotBlank() }
             .distinct()
@@ -1011,7 +1014,7 @@ object TopPicks {
             kind = TopPickKind.DISCOVERY_STATION,
             title = "Deep Cuts",
             subtitle = "Artists you play, tracks you have not",
-            artistName = seed.name,
+            artistName = page.name ?: top.name,
             watch = radio,
             exclude = heard,
         )

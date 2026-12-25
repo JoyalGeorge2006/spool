@@ -246,4 +246,6 @@
     <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
     <string name="explore_region_eyebrow">Nhạc cho</string>
     <string name="explore_region_change">Thay đổi</string>
+    <string name="deep_cuts">Deep Cuts</string>
+    <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
 </resources>

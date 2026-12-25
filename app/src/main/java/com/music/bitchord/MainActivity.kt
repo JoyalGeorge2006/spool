@@ -1808,6 +1808,43 @@ private fun BitChordApp(
         }
     }
     /**
+     * Deep Cuts, from the sixth tile on the Radio page: a station on the artist
+     * he plays most, with everything this phone has a record of playing kept out
+     * of the queue it builds.
+     *
+     * Built the way a Top Picks station is, because it is one: fetched on the
+     * tap, nothing touched until the songs are in hand, so a failed request
+     * leaves the current queue playing.
+     */
+    val startDeepCuts: () -> Unit = {
+        if (controller != null && !refusedByHost()) {
+            val request = ++playRequestGeneration
+            scope.launch {
+                val pick = viewModel.deepCutsPick()
+                if (request != playRequestGeneration) return@launch
+                val activeController = controller ?: return@launch
+                val songs = pick?.let { TopPicks.queue(it).getOrNull() }.orEmpty()
+                if (songs.isEmpty()) {
+                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val label = context.getString(R.string.deep_cuts)
+                val station = songs.map {
+                    it.copy(
+                        radioName = label,
+                        playbackSource = label,
+                        playbackSourceType = PlaybackSourceType.HOME,
+                        playbackSourceId = pick?.watch?.playlistId,
+                    )
+                }
+                activeRadioSeed = null
+                activeController.beginRadioQueue()
+                activeController.playSongs(station, 0)
+                activeController.commitRadioQueue()
+            }
+        }
+    }
+    /**
      * A Find Your Mood tile, on Home or on its Show all grid: that mood's
      * station, steered by the same scene words the Mood for You card was
      * built with.
@@ -3735,6 +3772,7 @@ private fun BitChordApp(
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,
+                                onDeepCuts = startDeepCuts,
                                 onRetry = viewModel::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,

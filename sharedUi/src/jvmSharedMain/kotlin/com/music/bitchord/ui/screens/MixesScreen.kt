@@ -85,6 +85,11 @@ fun MixesScreen(
     modifier: Modifier = Modifier,
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    /**
+     * Deep Cuts, drawn as the grid's first tile: a station this phone builds
+     * rather than a mix the account returns, so it has no id to open.
+     */
+    onDeepCuts: (() -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
@@ -130,9 +135,9 @@ fun MixesScreen(
                     if (sections == null || sections.isEmpty) {
                         item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
                     } else {
-                        if (sections.stations.isNotEmpty()) {
+                        if (sections.stations.isNotEmpty() || onDeepCuts != null) {
                             item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress)
+                                StationGrid(sections.stations, onItemClick, onItemLongPress, onDeepCuts)
                             }
                         }
                         if (sections.yours.isNotEmpty()) {
@@ -172,6 +177,7 @@ private fun StationGrid(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    onDeepCuts: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(
         Modifier
@@ -180,13 +186,29 @@ private fun StationGrid(
             .padding(bottom = 26.dp),
     ) {
         val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
+        // Deep Cuts leads the grid. It has no artwork of its own - it is built
+        // from this phone's own listening, not fetched from the account - so it
+        // draws as a tile draws without one: the mark, and its name.
+        val deepCuts = onDeepCuts?.let {
+            ShelfItem(
+                title = stringResource(Res.string.deep_cuts),
+                subtitle = stringResource(Res.string.deep_cuts_subtitle),
+                thumbnailUrl = null,
+                videoId = null,
+                browseId = null,
+            )
+        }
+        val tiles = buildList {
+            if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
+            items.forEach { item -> add(item to { onItemClick(item) }) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-            items.chunked(columns).forEach { row ->
+            tiles.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-                    row.forEach { item ->
+                    row.forEach { (item, click) ->
                         StationTile(
                             item = item,
-                            onClick = { onItemClick(item) },
+                            onClick = click,
                             onLongPress = onItemLongPress?.let { { it(item) } },
                             modifier = Modifier.weight(1f),
                         )

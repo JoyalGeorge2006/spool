@@ -2363,6 +2363,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
+    /**
+     * Deep Cuts, for its tile on the Radio page: a station on the artist he
+     * plays most, with everything this phone has a record of playing kept out.
+     */
+    suspend fun deepCutsPick(): TopPick? = try {
+        TopPicks.deepCuts(localTaste())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("BitChord", "deepCuts failed: " + e.message)
+        null
+    }
+
     private suspend fun localTaste(): TopPicks.LocalTaste {
         // Artists picked in onboarding come after this device's own Replay chart,
         // so real listening takes over as it builds up.
