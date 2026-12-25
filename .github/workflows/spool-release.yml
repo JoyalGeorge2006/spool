@@ -176,12 +176,14 @@ jobs:
             raise SystemExit('no universal APK: nothing for a device whose ABI is not published')
         out = pathlib.Path('dist')
         out.mkdir(exist_ok=True)
-        # spool.apk is what every client has always looked for. It carries arm64,
-        # the architecture the deltas are built for, and it is the same bytes as
-        # the arm64 alias beside it.
+        # Two files and no more. spool.apk is what every client has always looked
+        # for, and it carries arm64, which is the architecture the deltas are
+        # built for and every phone sold for years. The universal is for anything
+        # else and is named so nobody can mistake it for the phone build: the
+        # per-architecture aliases that used to sit here read as interchangeable
+        # on the release page, and one of them was installed on an arm64 phone
+        # and refused by the installer.
         shutil.copy2(by_abi['arm64-v8a'], out / 'spool.apk')
-        for abi, path in sorted(by_abi.items()):
-            shutil.copy2(path, out / ('spool-v%s_%s.apk' % (version, abi)))
         shutil.copy2(universal, out / ('Spool-%s-universal.apk' % version))
         with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
             fh.write('code=%d\nversion=%s\n' % (code, version))
