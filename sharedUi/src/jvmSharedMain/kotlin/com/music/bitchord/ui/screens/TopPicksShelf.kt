@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.BlendMode
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.ArtworkCaptionScrim
+import com.music.bitchord.ui.SpoolPerf
 import com.music.bitchord.ui.components.CardArt
 import com.music.bitchord.ui.components.CardGrain
 import com.music.bitchord.ui.components.CardPalette
@@ -182,6 +183,10 @@ internal fun TopPicksShelf(
     onLongPress: ((TopPick) -> Unit)?,
 ) {
     val rowState = rememberLazyListState()
+    // Two marks for the row's own part of a launch: when it composed, and when
+    // its first frame reached the screen.
+    LaunchedEffect(Unit) { SpoolPerf.mark("row.composed") }
+    LaunchedEffect(Unit) { withFrameNanos { }; SpoolPerf.mark("row.firstFrame") }
     // Which cards turned out to have a clip, by index, and which one plays.
     val hasClip = remember(picks) { mutableStateMapOf<Int, Boolean>() }
     var owner by remember(picks) { mutableIntStateOf(-1) }

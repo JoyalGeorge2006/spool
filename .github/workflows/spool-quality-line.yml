@@ -36,6 +36,10 @@ on:
         description: 'Boot an emulator and record the Baseline Profile (slow, manual)'
         required: false
         default: 'false'
+      perf_probe:
+        description: 'Boot an emulator, install the release APK and record where a launch spends its time'
+        required: false
+        default: 'false'
       live_update_check:
         description: 'Also prove the live update channel: assert the published release is offered to the build before it'
         required: false
@@ -715,6 +719,60 @@ jobs:
   # way a listener does - cold start, Home scroll, open a detail page - and writes
   # down what actually ran. The generated file is uploaded as an artifact so it is
   # read and committed deliberately rather than rewritten by a push.
+  # Where a launch spends its time, on the build people install.
+  #
+  # Not a benchmark and not a microbenchmark: it installs the minified release
+  # APK, starts it cold three times, and records the process's own marks beside
+  # `am start -W`. The numbers it prints are the ones that decide what to fix.
+  perf-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.perf_probe == 'true' && inputs.minify != 'false'
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
+    steps:
+    - uses: actions/checkout@v4
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Fetch the release APKs of this run
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        mkdir -p apk
+        AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ github.run_id }}/artifacts" \
+          --jq '.artifacts[] | select(.name | startswith("spool-quality-line-release-")) | .id' | head -1)
+        test -n "$AID"
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > apk/artifact.zip
+        cd apk && unzip -o -q artifact.zip && ls -l
+    - name: Boot the emulator and measure three cold starts
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ inputs.api_level }}
+        target: default
+        arch: x86_64
+        disable-animations: true
+        emulator-boot-timeout: 2700
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        script: |
+          set -x
+          adb wait-for-device
+          sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; sleep 15; done'
+          sleep 30
+          bash tools/perf-probe.sh
+    - name: Upload the measurements
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: perf-probe-${{ github.run_id }}
+        path: frames/**
+        if-no-files-found: warn
+        retention-days: 30
+
   baseline-profile:
     if: github.event_name == 'workflow_dispatch' && inputs.record_baseline_profile == 'true'
     runs-on: ubuntu-latest
