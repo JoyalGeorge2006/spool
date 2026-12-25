@@ -42,7 +42,10 @@ def main(argv):
         if OUT.exists():
             OUT.unlink()
         print(subprocess.check_output(
-            ["java", "-Xmx512m", "-cp", CLASSES, "DeltaApply", str(base), str(patch), str(OUT)],
+            ["java", "-Xmx512m", "-cp", CLASSES, "DeltaApply",
+             str(base), str(patch), str(OUT),
+             str(entry["base_size"]), str(target["size"]),
+             entry["base_sha256"], target["sha256"]],
             text=True,
         ).strip())
         if not OUT.exists():
