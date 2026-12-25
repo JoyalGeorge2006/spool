@@ -494,6 +494,9 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            // Mode, font, palette and style have all been read out of settings by
+            // here. This mark separates that stretch from the theme's own work.
+            com.music.bitchord.data.LoadMarks.emit("theme.inputs", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
             BitChordTheme(darkTheme = darkTheme, font = appFont, palette = paletteMode, style = themeStyle) {
                 com.music.bitchord.data.LoadMarks.emit("compose.theme", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
                 // The glass surfaces sample this layer, and a layer records only
