@@ -6,10 +6,8 @@ import androidx.compose.runtime.remember
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.request.Priority
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.artworkAt
-import kotlinx.coroutines.launch
 
 /**
  * A head start for one shelf's covers, for a row that now sits below the fold.
@@ -26,8 +24,10 @@ import kotlinx.coroutines.launch
  *
  *  - one shelf, never every row on the page;
  *  - [limit] covers, the ones a phone actually shows before a swipe;
- *  - [Priority.LOW], so a request for a card that is on screen always wins the
- *    loader's queue. Nothing visible gets slower for this.
+ *  - one at a time, awaited in turn, rather than eight launched at once. Coil
+ *    3.0.4 has no per-request priority to give these, so the way to keep what is
+ *    on screen first is to hold one slot of the loader's queue rather than all
+ *    of them. A card that is looked at still has the rest.
  *
  * The size is the same rung the card itself asks for, so the card that composes
  * later is served from the memory cache instead of the wire.
@@ -46,17 +46,14 @@ fun PrefetchShelfCovers(shelf: HomeShelf?, px: Int, limit: Int = 8) {
     LaunchedEffect(urls) {
         if (urls.isEmpty()) return@LaunchedEffect
         val loader = SingletonImageLoader.get(context)
-        urls.forEach { url ->
-            launch {
-                runCatching {
-                    loader.execute(
-                        ImageRequest.Builder(context)
-                            .data(url)
-                            .size(px)
-                            .priority(Priority.LOW)
-                            .build(),
-                    )
-                }
+        for (url in urls) {
+            runCatching {
+                loader.execute(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(px)
+                        .build(),
+                )
             }
         }
     }
