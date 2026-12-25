@@ -30,6 +30,15 @@ tasks.withType<Test>().configureEach {
         "robolectric.dependency.repo.url",
         "https://maven-central.storage-download.googleapis.com/maven2/",
     )
+    // Off unless asked for. AppUpdateLiveChannelTest reaches the real
+    // /releases/latest to prove the published release is one this client would
+    // actually offer; a suite that always does that fails when the network does,
+    // which is not a fact about the app. CI passes -Pspool.liveUpdateCheck=true
+    // when the channel itself is what it is proving.
+    systemProperty(
+        "spool.liveUpdateCheck",
+        project.providers.gradleProperty("spool.liveUpdateCheck").getOrElse("false"),
+    )
     testLogging {
         events("started", "passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

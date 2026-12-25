@@ -32,6 +32,10 @@ on:
         description: 'URL of the APK under test (blank: arm64 release artifact of fixed_run_id)'
         required: false
         default: 'https://github.com/JoyalGeorge2006/spool/releases/download/v2.1.15-test3/Spool-2.1.15-universal.apk'
+      live_update_check:
+        description: 'Also prove the live update channel: assert the published release is offered to the build before it'
+        required: false
+        default: 'false'
       api_level:
         description: 'Emulator API level (34 for Android 14, 36 for Android 16)'
         required: false
@@ -103,6 +107,7 @@ jobs:
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
           :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=2 \
           '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+            -Pspool.liveUpdateCheck=${{ inputs.live_update_check || 'false' }} \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
 
     - name: Stage the APKs

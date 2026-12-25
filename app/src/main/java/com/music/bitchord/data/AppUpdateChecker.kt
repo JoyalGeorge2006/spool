@@ -364,23 +364,41 @@ object AppUpdateChecker {
     }
 
     /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
-    private data class ParsedVersion(val parts: List<Int>, val isPreRelease: Boolean)
+    private data class ParsedVersion(
+        val parts: List<Int>,
+        val isPreRelease: Boolean,
+        /** The numbers after the hyphen, so "beta7.16" is [7, 16]. */
+        val beta: List<Int> = emptyList(),
+    )
 
     private fun parseVersion(raw: String): ParsedVersion {
         val dash = raw.indexOf('-')
         val base = if (dash >= 0) raw.substring(0, dash) else raw
-        return ParsedVersion(base.split(".").map { it.toIntOrNull() ?: 0 }, dash >= 0)
+        val suffix = if (dash >= 0) raw.substring(dash + 1) else ""
+        return ParsedVersion(
+            parts = base.split(".").map { it.toIntOrNull() ?: 0 },
+            isPreRelease = dash >= 0,
+            beta = BETA_NUMBERS.findAll(suffix).map { it.value.toInt() }.toList(),
+        )
     }
 
     /**
-     * Numeric, dot-separated comparison — "1.10" outranks "1.9" — with one
-     * extra rule: a "-betaN" build (see the debug build type's
-     * `versionNameSuffix` in app/build.gradle.kts) is treated as older than a
-     * plain release of the same numbers, since the beta by definition predates
-     * the tag it was testing toward. Without this, a beta and the release it
-     * matches compare equal and testers never get nudged onto the real build.
+     * Which release is newer, by the rule a reader would use.
+     *
+     * The numbers first, dot-separated and numeric — "1.10" outranks "1.9". When
+     * they tie, a clean release beats any beta of the same numbers, since the
+     * beta by definition predates the release it was testing toward. And when
+     * both are betas, the beta number decides: 7.16 outranks 7.15, and 7.10
+     * outranks 7.9, which is where text order goes wrong.
+     *
+     * That last clause is not decoration. Without it every beta of one base
+     * compares equal to every other, so a phone on beta7.15 is told it is up to
+     * date while beta7.16 sits published — the update channel silently stopping
+     * without anything failing.
+     *
+     * Identical names are never newer, so a build never offers itself.
      */
-    private fun isNewer(latest: String, current: String): Boolean {
+    internal fun isNewer(latest: String, current: String): Boolean {
         val l = parseVersion(latest)
         val c = parseVersion(current)
         for (i in 0 until maxOf(l.parts.size, c.parts.size)) {
@@ -388,6 +406,18 @@ object AppUpdateChecker {
             val b = c.parts.getOrElse(i) { 0 }
             if (a != b) return a > b
         }
-        return c.isPreRelease && !l.isPreRelease
+        if (c.isPreRelease != l.isPreRelease) return c.isPreRelease
+        if (!l.isPreRelease) return false
+        for (i in 0 until maxOf(l.beta.size, c.beta.size)) {
+            val a = l.beta.getOrElse(i) { 0 }
+            val b = c.beta.getOrElse(i) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
+
+    private companion object {
+        /** The runs of digits in a version suffix, so "beta7.16" reads as 7 and 16. */
+        private val BETA_NUMBERS = Regex("\\d+")
     }
 }
