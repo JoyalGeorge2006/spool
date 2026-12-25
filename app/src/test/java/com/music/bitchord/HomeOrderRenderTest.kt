@@ -37,6 +37,7 @@ import org.robolectric.annotation.GraphicsMode
  * and New releases, so the picture shows the change as an order rather than
  * describing it: the row that used to lead is now second.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = RobolectricDeviceQualifiers.Pixel7)
