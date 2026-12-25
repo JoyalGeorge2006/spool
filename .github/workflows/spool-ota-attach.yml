@@ -49,7 +49,9 @@ jobs:
         jq -r '.assets[] | select(.name=="spool.apk") | .name' /tmp/release.json > /tmp/target-name.txt
         test -s /tmp/target-name.txt
         gh release download "$TAG" --repo "$REPO" -p "$(cat /tmp/target-name.txt)" -D dist
-        mv "dist/$(cat /tmp/target-name.txt)" dist/spool.apk
+        if [ "$(cat /tmp/target-name.txt)" != "spool.apk" ]; then
+          mv "dist/$(cat /tmp/target-name.txt)" dist/spool.apk
+        fi
         sha256sum dist/spool.apk
         gh api "repos/$REPO/releases?per_page=40" > /tmp/releases.json
         python3 tools/ota/pick_bases.py /tmp/releases.json "$TAG" "$BASES" > /tmp/bases.txt
