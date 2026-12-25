@@ -214,6 +214,9 @@ fun HomeScreen(
         LocalArtworkImages provides true,
         LocalMaterialYouCovers provides materialYouCovers,
     ) {
+    // HomeScreen's own body, entered: the providers above are cheap, so this
+    // and the list's first measure bracket the page's first composition.
+    LoadMarks.emit("home.body", LoadMarks.since("app.start") ?: 0L)
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.
     // The scroll the listener is doing, reported to whatever is measuring
@@ -1060,6 +1063,7 @@ internal fun Shelf(
         ) {
             leadingCard?.let { card -> item(key = "leading", contentType = "leading") { card() } }
             items(shelf.items, contentType = { "shelf-card" }) { item ->
+                LoadMarks.emit("home.shelf", LoadMarks.since("app.start") ?: 0L)
                 if (shelf.layout == ShelfLayout.VIDEO) {
                     VideoShelfCard(
                         item = item,

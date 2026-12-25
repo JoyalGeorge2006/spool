@@ -3032,6 +3032,9 @@ private fun BitChordApp(
                 .hiddenBehindSheet(pageSheetOpen),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                // The nav container's first composition: everything from here to the
+                // page being on screen is the swap animation plus the page itself.
+                com.music.bitchord.data.LoadMarks.emit("screen.nav", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
                     targetState = when {
