@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -70,4 +71,11 @@ kotlin {
 android {
     namespace = "com.music.bitchord.shared"
     compileSdk = 36
+}
+
+// The release check runs the asset selector over the release it just published.
+// It hands the release JSON in here; without the property the test that reads it
+// does nothing, so an ordinary run of these tests stays offline.
+tasks.withType<Test>().configureEach {
+    systemProperty("spool.releaseJson", providers.gradleProperty("spool.releaseJson").getOrElse(""))
 }

@@ -1,0 +1,376 @@
+name: Spool publish a verified build (release, OTA catalog, live check)
+
+# One release, one path.
+#
+# A release is not done when the APKs are uploaded. It is done when the app can
+# find them, when the OTA catalog for those exact bytes is attached to the same
+# release, and when the published result has been checked from outside with the
+# app's own asset selector. Every one of those is a step here, and a failure in
+# any of them leaves the release a draft and the run red.
+#
+# The draft is deliberate: while it is a draft nothing is public, so a release
+# that cannot be found or cannot carry its catalog is never seen at all.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Quality-line run id whose release artifact holds the signed APKs'
+        required: true
+        type: string
+      tag:
+        description: 'Release tag, e.g. v2.1.17-beta7.17 (must name the APK''s own version)'
+        required: true
+        type: string
+      notes:
+        description: 'Release notes, the human part. versionCode and head are appended.'
+        required: true
+        type: string
+      prerelease:
+        description: 'Publish as a prerelease (does not move the update channel)'
+        required: true
+        type: choice
+        default: 'false'
+        options: ['false', 'true']
+      ota:
+        description: 'Generate and attach the OTA catalog'
+        required: true
+        type: choice
+        default: 'true'
+        options: ['true', 'false']
+      bases:
+        description: 'How many previous releases to build patches from'
+        required: false
+        default: '3'
+        type: string
+      dry_run:
+        description: 'Do everything except make it public; the draft is deleted at the end'
+        required: true
+        type: choice
+        default: 'false'
+        options: ['false', 'true']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: spool-release
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: JoyalGeorge2006/spool
+  TAG: ${{ inputs.tag }}
+  VERSION: ${{ inputs.tag }}
+  CERT: a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Prepare the SDK this build was compiled against
+      run: |
+        set -euo pipefail
+        sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0'
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+
+    # The build this release carries must be a green one, on the head it claims,
+    # and that head must still be the tip of its branch.
+    - name: Validate the source run and take its artifact
+      id: src
+      run: |
+        set -euo pipefail
+        run=$(gh api "repos/$REPO/actions/runs/${{ inputs.run_id }}")
+        test "$(jq -r .conclusion <<<"$run")" = 'success'
+        test "$(jq -r .event <<<"$run")" = 'workflow_dispatch'
+        head=$(jq -r .head_sha <<<"$run")
+        branch=$(jq -r .head_branch <<<"$run")
+        attempt=$(jq -r .run_attempt <<<"$run")
+        tip=$(gh api "repos/$REPO/branches/$branch" --jq .commit.sha)
+        if [ "$tip" != "$head" ]; then
+          echo "::error::$branch has moved: the run is on $head, the tip is $tip. A release is cut from the tip or not at all."
+          exit 1
+        fi
+        echo "head=$head" >> "$GITHUB_OUTPUT"
+        echo "artifact=spool-quality-line-release-${{ inputs.run_id }}-$attempt" >> "$GITHUB_OUTPUT"
+        echo "run ${{ inputs.run_id }} is green on $head ($branch), which is still the tip"
+        gh run download "${{ inputs.run_id }}" --repo "$REPO" \
+          -n "spool-quality-line-release-${{ inputs.run_id }}-$attempt" -D release-apk
+        ls -l release-apk
+
+    # Names, versions and the certificate are read out of the APKs themselves.
+    # The tag has to agree with them; a tag typed ahead of the build is how a
+    # release ends up describing something it does not contain.
+    - name: Read the APKs and lay them out under the names the app looks for
+      id: apks
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os, pathlib, re, shutil, subprocess
+        CERT = os.environ['CERT']
+        TAG = os.environ['TAG']
+        tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
+        src = pathlib.Path('release-apk')
+        apks = sorted(src.glob('*.apk'))
+        if not apks:
+            raise SystemExit('no APKs in the artifact')
+        def cmd(*a):
+            return subprocess.check_output([str(x) for x in a], text=True, stderr=subprocess.STDOUT)
+        facts = {}
+        for apk in apks:
+            cert = cmd(tools / 'apksigner', 'verify', '--print-certs', apk)
+            digests = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)$', cert, re.M)
+            if digests != [CERT]:
+                raise SystemExit('%s is signed by %s, not the app key' % (apk.name, digests))
+            badging = cmd(tools / 'aapt', 'dump', 'badging', apk)
+            pkg = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging, re.M)
+            native = re.search(r"^native-code: (.*)$", badging, re.M)
+            abis = re.findall(r"'([^']+)'", native.group(1)) if native else []
+            facts[apk.name] = dict(package=pkg.group(1), code=int(pkg.group(2)),
+                                   version=pkg.group(3), abis=abis, size=apk.stat().st_size)
+            print(apk.name, facts[apk.name])
+        codes = {f['code'] for f in facts.values()}
+        versions = {f['version'] for f in facts.values()}
+        packages = {f['package'] for f in facts.values()}
+        if len(codes) != 1 or len(versions) != 1:
+            raise SystemExit('the APKs disagree on version: %s / %s' % (codes, versions))
+        if packages != {'app.spool.music'}:
+            raise SystemExit('unexpected package(s): %s' % packages)
+        code, version = codes.pop(), versions.pop()
+        if TAG != 'v' + version:
+            raise SystemExit('tag %s names version %s, the APKs say %s' % (TAG, TAG[1:], version))
+        # Split the artifact by what each APK actually contains.
+        by_abi, universal = {}, None
+        for name, f in facts.items():
+            if len(f['abis']) == 1:
+                if f['abis'][0] in by_abi:
+                    raise SystemExit('two APKs for %s' % f['abis'][0])
+                by_abi[f['abis'][0]] = src / name
+            else:
+                if universal is not None:
+                    raise SystemExit('two universal APKs')
+                universal = src / name
+        if 'arm64-v8a' not in by_abi:
+            raise SystemExit('no arm64 split: that is the build phones are offered')
+        if universal is None:
+            raise SystemExit('no universal APK: nothing for a device whose ABI is not published')
+        out = pathlib.Path('dist')
+        out.mkdir(exist_ok=True)
+        # spool.apk is what every client has always looked for. It carries arm64,
+        # the architecture the deltas are built for, and it is the same bytes as
+        # the arm64 alias beside it.
+        shutil.copy2(by_abi['arm64-v8a'], out / 'spool.apk')
+        for abi, path in sorted(by_abi.items()):
+            shutil.copy2(path, out / ('spool-v%s_%s.apk' % (version, abi)))
+        shutil.copy2(universal, out / ('Spool-%s-universal.apk' % version))
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
+            fh.write('code=%d\nversion=%s\n' % (code, version))
+            fh.write('arm64=%s\n' % (out / 'spool.apk'))
+        print('versionCode %d, version %s' % (code, version))
+        PY
+        cd dist && sha256sum *.apk | tee SHA256SUMS.txt
+
+    - name: Refuse a tag that already exists
+      run: |
+        set -euo pipefail
+        for path in "git/ref/tags/$TAG" "releases/tags/$TAG"; do
+          if gh api "repos/$REPO/$path" >/dev/null 2>&1; then
+            echo "::error::$path already exists; reconcile the state instead of publishing over it"
+            exit 1
+          fi
+        done
+
+    - name: Write the release notes
+      env:
+        NOTES: ${{ inputs.notes }}
+        CODE: ${{ steps.apks.outputs.code }}
+      run: |
+        set -euo pipefail
+        {
+          printf '%s\n\n' "$NOTES"
+          printf 'versionCode %s, built from %s.\n' "$CODE" "${{ steps.src.outputs.head }}"
+        } > /tmp/notes.md
+        cat /tmp/notes.md
+
+    # Nothing is public yet. From here until the last step the release is a
+    # draft, so a release that cannot be found or cannot carry its catalog is
+    # never seen at all.
+    - name: Create the release as a draft
+      run: |
+        set -euo pipefail
+        gh release create "$TAG" --repo "$REPO" --draft \
+          --target "${{ steps.src.outputs.head }}" \
+          --title "Spool ${{ steps.apks.outputs.version }}" \
+          --notes-file /tmp/notes.md \
+          --prerelease=${{ inputs.prerelease }} \
+          dist/*.apk dist/SHA256SUMS.txt
+
+    - name: Choose the builds this release replaces
+      if: inputs.ota == 'true'
+      env:
+        BASES: ${{ inputs.bases }}
+      run: |
+        set -euo pipefail
+        gh api "repos/$REPO/releases?per_page=50" > /tmp/releases.json
+        python3 - <<'PY' > /tmp/bases.txt
+        import json, os
+        want = int(os.environ.get('BASES', '3'))
+        target = os.environ['TAG']
+        out = []
+        for r in json.load(open('/tmp/releases.json')):
+            if r.get('draft') or r.get('tag_name') == target:
+                continue
+            apks = [a for a in r['assets'] if a['name'].lower().endswith('.apk')]
+            arm = [a for a in apks if 'arm64' in a['name'].lower()] or [a for a in apks if a['name'] == 'spool.apk']
+            if not arm:
+                continue
+            out.append((r['tag_name'], arm[0]['name']))
+            if len(out) >= want:
+                break
+        for tag, name in out:
+            print('%s\t%s' % (tag, name))
+        PY
+        echo 'bases:'; cat /tmp/bases.txt
+        i=0
+        while IFS=$'\t' read -r tag name; do
+          [ -n "${tag:-}" ] || continue
+          i=$((i+1))
+          gh release download "$tag" --repo "$REPO" -p "$name" -D "bases/$i"
+        done < /tmp/bases.txt
+        ls -l bases/*/*.apk
+
+    - name: Generate a patch for each of them
+      if: inputs.ota == 'true'
+      env:
+        BASES: ${{ inputs.bases }}
+      run: |
+        set -euo pipefail
+        python3 tools/ota/make_catalog.py generate \
+          --target dist/spool.apk \
+          --out ota \
+          --tag "$TAG" \
+          --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" \
+          $(ls bases/*/*.apk | sed 's/^/--base /' | tr '\n' ' ')
+
+    # A patch the generator believes in but the decoder refuses is worse than no
+    # patch: the phone would find out instead of the build. This is the app's own
+    # decoder, compiled from the same source the APK ships.
+    - name: Rebuild every patch through the app's own decoder
+      if: inputs.ota == 'true'
+      run: |
+        set -euo pipefail
+        javac -d /tmp/delta-classes \
+          app/src/main/java/com/music/bitchord/data/SpoolDelta.java tools/ota/DeltaApply.java
+        python3 - <<'PY'
+        import json, pathlib, subprocess
+        plan = json.loads(pathlib.Path('ota/patch-plan.json').read_text())
+        target = plan['target']
+        for entry in plan['patches']:
+            base = pathlib.Path(entry['base_file'])
+            patch = pathlib.Path('ota') / entry['name']
+            out = pathlib.Path('/tmp/rebuilt.apk')
+            if out.exists():
+                out.unlink()
+            got = subprocess.check_output(
+                ['java', '-Xmx512m', '-cp', '/tmp/delta-classes', 'DeltaApply', str(base), str(patch), str(out)],
+                text=True)
+            print(got.strip())
+            if out.stat().st_size != target['size']:
+                raise SystemExit('%s rebuilt %d bytes, target is %d' % (patch.name, out.stat().st_size, target['size']))
+        print('%d patches rebuild the target byte for byte' % len(plan['patches']))
+        PY
+
+    - name: Attach the patches, then the catalog that names them
+      if: inputs.ota == 'true'
+      run: |
+        set -euo pipefail
+        gh release upload "$TAG" --repo "$REPO" ota/*.spdelta
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/draft.json
+        python3 tools/ota/make_catalog.py finalize \
+          --plan ota/patch-plan.json --release /tmp/draft.json --out ota
+        gh release upload "$TAG" --repo "$REPO" ota/spool-ota-v1.json
+
+    - name: Check the draft the way the app checks a release
+      if: inputs.ota == 'true'
+      run: |
+        set -euo pipefail
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/draft.json
+        python3 tools/ota/verify_release_catalog.py \
+          --repo "$REPO" --tag "$TAG" --release /tmp/draft.json \
+          --draft-ok --expect-prerelease ${{ inputs.prerelease }} --full-asset spool.apk
+
+    - name: Publish it
+      if: inputs.dry_run == 'false'
+      run: |
+        set -euo pipefail
+        if [ "${{ inputs.prerelease }}" = 'true' ]; then
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease=true
+        else
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease=false --latest
+        fi
+        gh api "repos/$REPO/releases/tags/$TAG" | jq -r '.html_url, .tag_name, .prerelease'
+
+    - name: Check the live release, catalog and assets
+      if: inputs.dry_run == 'false'
+      run: |
+        set -euo pipefail
+        gh api "repos/$REPO/releases/tags/$TAG" > /tmp/live.json
+        python3 tools/ota/verify_release_catalog.py \
+          --repo "$REPO" --tag "$TAG" --expect-prerelease ${{ inputs.prerelease }} \
+          --full-asset spool.apk
+
+    # The second half of the same check, in the app's own code: the newest
+    # release, fetched from the API, put through the selector the phone runs. If
+    # that returns nothing, no phone can install this release whatever else
+    # passed, and the release is not done.
+    - name: Ask the app's own selector for this release
+      if: inputs.dry_run == 'false'
+      run: |
+        set -euo pipefail
+        if [ "${{ inputs.prerelease }}" = 'true' ]; then
+          gh api "repos/$REPO/releases/tags/$TAG" > /tmp/live.json
+        else
+          gh api "repos/$REPO/releases/latest" > /tmp/live.json
+        fi
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :shared:jvmTest --tests '*PublishedReleaseAssetTest*' \
+          -Pspool.releaseJson=/tmp/live.json \
+          -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process
+
+    - name: Delete the draft a dry run made
+      if: always() && inputs.dry_run == 'true'
+      run: |
+        set -euo pipefail
+        if gh api "repos/$REPO/releases/tags/$TAG" >/dev/null 2>&1; then
+          gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag || true
+          echo "dry run: draft $TAG deleted"
+        fi
+
+    - name: Say plainly whether this release exists
+      if: failure()
+      run: |
+        set -euo pipefail
+        state=$(gh api "repos/$REPO/releases/tags/$TAG" 2>/dev/null | jq -r '.draft' || echo 'absent')
+        echo "::error::release $TAG failed its checks; draft=$state. It is not published."

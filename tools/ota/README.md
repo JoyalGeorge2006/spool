@@ -31,3 +31,19 @@ Host hostile-input supplement (not Android or production security certification)
     java -Xmx64m -cp /tmp/spool-delta-classes DeltaMutationHarness
 
 The deterministic fixture tries 1000 seeded mutations and six cancellations after preparation starts. A successful decode must match the target bytes exactly; rejected and cancelled outputs must not remain. Keep the seed stable for reproducibility and add targeted regression cases for any newly discovered failure.
+
+## The release path
+
+`.github/workflows/spool-release.yml` publishes a build from a green
+quality-line artifact, and it does not publish anything until the pieces below
+exist and agree. `tools/ota/make_catalog.py` builds the patches and the catalog
+from the APKs themselves; `tools/ota/DeltaApply.java` rebuilds every patch
+through the app's own decoder before anything is uploaded; and
+`tools/ota/verify_release_catalog.py` checks the published release the way the
+phone does, including that the catalog's target is the exact asset the app is
+offered. A release that cannot be found, or cannot carry its catalog, stays a
+draft and the run goes red.
+
+APK names are part of that contract. The app looks for `spool.apk` and for
+per-ABI aliases; a release named any other way is invisible to every phone,
+however green the build was.

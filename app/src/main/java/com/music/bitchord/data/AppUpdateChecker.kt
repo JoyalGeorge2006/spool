@@ -219,44 +219,37 @@ object AppUpdateChecker {
     internal fun transferIdle() { transferInfo = null; publishAvailable(null); _download.value = DownloadState.Idle }
 
     /**
-     * One release carries the phone app and the TV app, each as a universal
-     * APK plus per-ABI splits:
+     * Which asset in this release is for this app.
      *
-     *     BitChord-v1.8.apk     BitChord-v1.8_arm64-v8a.apk     ...
-     *     BitChordTV-v1.8.apk   BitChordTV-v1.8_arm64-v8a.apk   ...
+     * One release carries the phone app, the TV app and per-ABI splits, and
+     * three naming shapes have shipped over time:
      *
-     * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — "BitChord-" never matches a TV file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
-     * suffix) is taken first, as it installs anywhere; failing that, the split
-     * for this device's ABI. A release with neither leaves
-     * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
-     * page.
+     *     spool.apk      spool-v1.8.apk      spool-v1.8_arm64-v8a.apk
+     *     Spool-2.1.17-beta7.16-arm64-v8a.apk      Spool-2.1.17-beta7.16-universal.apk
+     *
+     * The choice itself lives in [UpdateAssetSelection], where both this class
+     * and the release check can reach it: the device's own architecture first,
+     * then the plain name, then a universal build. A release that matches none
+     * of them leaves [UpdateInfo.apkUrl] null and the UI falls back to opening
+     * the releases page.
      */
     internal fun apkAssetUrl(
         release: JsonObject,
         preferredName: String = if(BuildConfig.APPLICATION_ID.endsWith(".tv"))"spool-tv.apk" else "spool.apk",
         legacyPrefix: String = BuildConfig.UPDATE_APK_PREFIX,
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
-    ): String? = runCatching {
-        val apks=release["assets"]?.jsonArray?.mapNotNull { it as? JsonObject }?.filter {
-            it["state"]?.jsonPrimitive?.contentOrNull=="uploaded"
-        }.orEmpty()
-        val exact=apks.filter { it["name"]?.jsonPrimitive?.contentOrNull==preferredName }
-        require(exact.size<=1) { "Ambiguous preferred APK assets" }
-        if(exact.isNotEmpty())return@runCatching exact.single()["browser_download_url"]?.jsonPrimitive?.contentOrNull
-        // A versioned legacy prefix must never also match a TV or Wear filename.
-        val pattern=Regex(Regex.escape(legacyPrefix)+"v[0-9][A-Za-z0-9.\\-]*(?:_([A-Za-z0-9_\\-]+))?\\.apk",RegexOption.IGNORE_CASE)
-        val legacy=apks.mapNotNull { asset ->
-            val match=pattern.matchEntire(asset["name"]?.jsonPrimitive?.contentOrNull ?: "") ?: return@mapNotNull null
-            val url=asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            match.groupValues[1] to url
-        }
-        val universal=legacy.filter { it.first.isEmpty() };require(universal.size<=1)
-        universal.singleOrNull()?.second ?: abis.firstNotNullOfOrNull { abi ->
-            val matches=legacy.filter { it.first==abi };require(matches.size<=1);matches.singleOrNull()?.second
-        }
-    }.getOrNull()
+    ): String? = UpdateAssetSelection.select(
+        release["assets"]?.jsonArray?.mapNotNull { it as? JsonObject }?.map { asset ->
+            UpdateAssetSelection.Asset(
+                name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                state = asset["state"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }.orEmpty(),
+        preferredName,
+        legacyPrefix,
+        abis,
+    )
 
     /** Fail closed before handing any archive to Android, and recheck at Install. */
     internal fun verifyDownloadedApk(context: Context, file: File, info: UpdateInfo, expectedCode: Long? = null, expectedMinSdk: Int? = null, expectedAbi: String? = null) {
