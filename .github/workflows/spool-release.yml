@@ -71,6 +71,22 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Prove the tag is a version the app can parse
+      run: |
+        set -euo pipefail
+        # The app takes the offered version from the release tag (minus the "v")
+        # and refuses a tag its pattern does not accept, so a tag like
+        # v2.1.17-beta7.17-release can never reach a phone, catalog or not. It is
+        # worth knowing that before an artifact is downloaded or anything is
+        # uploaded, not at the last check.
+        python3 - "${TAG#v}" <<'PY'
+        import re, sys
+        version = sys.argv[1]
+        if not re.fullmatch(r"[0-9]+(\.[0-9]+){1,3}(-[A-Za-z0-9.]+)?", version):
+            sys.exit("refused: the app cannot parse %r as a version, so this release cannot be the update channel" % version)
+        print("tag names version " + version)
+        PY
+
     - uses: actions/setup-java@v4
       with:
         distribution: temurin
