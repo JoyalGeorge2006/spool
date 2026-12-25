@@ -416,8 +416,6 @@ object AppUpdateChecker {
         return false
     }
 
-    private companion object {
-        /** The runs of digits in a version suffix, so "beta7.16" reads as 7 and 16. */
-        private val BETA_NUMBERS = Regex("\\d+")
-    }
+    /** The runs of digits in a version suffix, so "beta7.16" reads as 7 and 16. */
+    private val BETA_NUMBERS = Regex("\\d+")
 }
