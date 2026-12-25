@@ -686,6 +686,9 @@ private fun ReleaseArt(url: String?, modifier: Modifier, px: Int = HEADER_ART_PX
         AsyncImage(
             model = url.croppedAt(px).whenArtworkReady(),
             contentDescription = null,
+            // The first card cover on screen: the end of "row to covers drawn",
+            // and the only honest way to know the art is actually there.
+            onSuccess = { LoadMarks.emit("topPicks.cover", LoadMarks.since("app.start") ?: 0L) },
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()

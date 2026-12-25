@@ -37,6 +37,12 @@ object StartupTrace {
                 buildString {
                     append("process=").append(android.os.Process.myPid()).append('\n')
                     for ((label, ms) in lines) append(label).append('=').append(ms).append("ms\n")
+                    // The load measurements, on the same clock and in the same
+                    // file: first frame, what the cache painted, how long the
+                    // fetch took, when the row composed, when a cover landed.
+                    for ((label, ms) in com.music.bitchord.data.LoadMarks.snapshot()) {
+                        append("load.").append(label).append('=').append(ms).append("ms\n")
+                    }
                 },
             )
         }.onFailure { Log.w("SpoolStartup", "dump failed: ${it.message}") }

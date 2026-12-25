@@ -23,6 +23,17 @@ object LoadMarks {
     private val marks = mutableMapOf<String, TimeSource.Monotonic.ValueTimeMark>()
     private val done = mutableSetOf<String>()
 
+    /**
+     * Everything emitted this process, in order. The startup file writes these
+     * beside its own marks, so a probe that reads one file gets the whole
+     * timeline: first frame, cache painted, fetch, row composed, covers.
+     */
+    private val emitted = mutableListOf<Pair<String, Long>>()
+
+    /** What has been emitted so far, oldest first. */
+    @Synchronized
+    fun snapshot(): List<Pair<String, Long>> = emitted.toList()
+
     /** Starts a measurement under [key]. Cheap: one monotonic read. */
     @Synchronized
     fun begin(key: String) {
@@ -48,6 +59,7 @@ object LoadMarks {
             val first = synchronized(done) { done.add(label) }
             if (!first) return
         }
+        synchronized(emitted) { emitted.add(label to ms) }
         TrackLog.i(TAG, "$label=${ms}ms")
     }
 
@@ -60,6 +72,7 @@ object LoadMarks {
             val first = synchronized(done) { done.add(label) }
             if (!first) return
         }
+        synchronized(emitted) { emitted.add(label to value.toLong()) }
         TrackLog.i(TAG, "$label=$value")
     }
 
