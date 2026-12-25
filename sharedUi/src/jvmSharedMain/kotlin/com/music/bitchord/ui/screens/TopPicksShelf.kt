@@ -2441,11 +2441,45 @@ internal fun ArtistCollageArt(
     images: List<String>,
     modifier: Modifier,
 ) {
+    // The artist's own picture fills the card behind the circles. It is loaded
+    // at a thumbnail's size and stretched to the card, so the blur lives in the
+    // bitmap the loader hands back rather than in a live backdrop effect: Haze
+    // inside a lazy list is what crashed this card, and a stretched 64-pixel
+    // copy is both cheaper and incapable of throwing.
+    val backdrop = images.firstOrNull() ?: images.getOrNull(1)
     BoxWithConstraints(
         modifier.background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         val w = maxWidth
         val h = maxHeight
+        if (backdrop != null) {
+            AsyncImage(
+                model = backdrop.croppedAt(ART_BLUR_PX).whenArtworkReady(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = ART_BLUR_OVERSCAN
+                        scaleY = ART_BLUR_OVERSCAN
+                    },
+            )
+            // Darkened towards the foot, where the eyebrow and the title sit,
+            // and just enough at the top that a pale photograph still holds the
+            // circles. The type is white on every card in the row, so the card
+            // has to earn that.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.22f),
+                            0.55f to Color.Black.copy(alpha = 0.34f),
+                            1f to Color.Black.copy(alpha = 0.74f),
+                        ),
+                    ),
+            )
+        }
         // Centre x, centre y (as shares of the card) and diameter (of its width).
         val slots = when (images.size) {
             0 -> emptyList()
@@ -2469,6 +2503,12 @@ internal fun ArtistCollageArt(
         }
     }
 }
+
+/** The size the backdrop is asked for before it is stretched: a blur, in pixels. */
+private const val ART_BLUR_PX = 64
+
+/** How far past the card the stretched backdrop is drawn, so its rim is clipped. */
+private const val ART_BLUR_OVERSCAN = 1.12f
 
 private val GOOGLE_SIZE_SUFFIX = Regex("""=w\d+-h\d+[^/?]*$""")
 
