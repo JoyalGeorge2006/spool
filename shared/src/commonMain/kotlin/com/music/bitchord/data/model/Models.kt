@@ -582,6 +582,31 @@ fun List<HomeShelf>.withRecentsKeptFrom(existing: List<HomeShelf>, recentsTitle:
     return if (kept.isEmpty() || incomingHasRecents) this else kept + this
 }
 
+/**
+ * Recents, sitting below the row that leads the feed instead of leading it.
+ *
+ * Joyal asked for this on 2026-12-25, for one reason: a row's covers start
+ * loading when the row itself is composed, and nothing below the fold is
+ * composed. Leading Home, "Jump back in" is the first thing on screen and has
+ * no time to load before it is being looked at; below the lead it gets the whole
+ * time the listener spends on the row above it, without being shown while it
+ * loads.
+ *
+ * Positional on purpose. The row it sits under is whatever the feed leads with —
+ * "Song mixes" on his account — and that title is the account's, not the app's,
+ * so matching it by name would work for one listener and quietly stop working
+ * for the next.
+ */
+fun List<HomeShelf>.jumpBackInBelowTheLead(recentsTitle: String): List<HomeShelf> {
+    if (size < 2) return this
+    val at = indexOfFirst { it.title.equals(recentsTitle, ignoreCase = true) }
+    // Absent, or already sitting where it belongs.
+    if (at < 0 || at == 1) return this
+    val recents = this[at]
+    val rest = filterIndexed { index, _ -> index != at }
+    return listOf(rest.first(), recents) + rest.drop(1)
+}
+
 /** Share of the smaller shelf's items both must hold for one to count as a repeat of the other. */
 private const val REPEAT_SHELF_SHARE = 0.6
 

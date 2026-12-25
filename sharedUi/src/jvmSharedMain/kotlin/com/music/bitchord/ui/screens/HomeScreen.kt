@@ -95,6 +95,7 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.ShelfLayout
+import com.music.bitchord.data.model.jumpBackInBelowTheLead
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -222,6 +223,17 @@ fun HomeScreen(
     }
     PausedWhileScrolling(listState) {
 
+    // Recents sits below the row that leads the feed, so that row gets the time
+    // the listener spends on Jump back in to finish its covers. Leading, it had
+    // none: it composes, it is looked at, and it is still filling in.
+    val feed = (state as? UiState.Success)?.data?.jumpBackInBelowTheLead(RECENTS_TITLE)
+    // And because that row is below the fold, it is composed late — so its
+    // covers are asked for now rather than when it scrolls into view. One shelf,
+    // at low priority, at the size its cards draw.
+    com.music.bitchord.ui.components.PrefetchShelfCovers(
+        shelf = feed?.firstOrNull(),
+        px = CARD_ART_PX,
+    )
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -303,9 +315,13 @@ fun HomeScreen(
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
-                    if (recentlyPlayedLoading) recentsPlaceholder(onHistoryClick)
+                    val shelves = feed ?: state.data
+                    // The placeholder is drawn where the shelf will land - below
+                    // the lead - so the page does not jump when Recents arrives.
+                    val lead = if (recentlyPlayedLoading) shelves.take(1) else shelves
+                    val tail = if (recentlyPlayedLoading) shelves.drop(1) else emptyList()
                     itemsIndexedShelves(
-                        shelves = state.data,
+                        shelves = lead,
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
@@ -313,6 +329,18 @@ fun HomeScreen(
                         onHistoryClick = onHistoryClick,
                         exportedMp3Ids = exportedMp3Ids,
                     )
+                    if (recentlyPlayedLoading) recentsPlaceholder(onHistoryClick)
+                    if (tail.isNotEmpty()) {
+                        itemsIndexedShelves(
+                            shelves = tail,
+                            onItemClick = onItemClick,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onHistoryClick = onHistoryClick,
+                            exportedMp3Ids = exportedMp3Ids,
+                        )
+                    }
                     if (loadingMore) feedMoreSkeleton()
                 }
             }

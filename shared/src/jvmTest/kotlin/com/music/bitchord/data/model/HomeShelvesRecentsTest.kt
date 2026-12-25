@@ -55,4 +55,49 @@ class HomeShelvesRecentsTest {
 
         assertEquals(listOf("recents", "Listen again"), merged.map { it.title })
     }
+
+    /**
+     * Joyal, 2026-12-25: Jump back in goes below the row that leads the feed.
+     *
+     * The reason is load time, not taste. A row's covers are requested by the
+     * cards that draw them, and those exist only once the row is composed — so
+     * leading Home means being looked at while still filling in, and sitting
+     * below the lead means loading while the listener reads the row above.
+     */
+    @Test
+    fun recentsLeadsNoLongerItSitsBelowTheLead() {
+        val feed = listOf(shelf("Recents", "v1"), shelf("Song mixes"), shelf("Listen again"))
+
+        val ordered = feed.jumpBackInBelowTheLead("Recents")
+
+        assertEquals(listOf("Song mixes", "Recents", "Listen again"), ordered.map { it.title })
+        assertEquals("v1", ordered[1].items.single().videoId)
+    }
+
+    @Test
+    fun recentsAlreadyBelowTheLeadIsLeftAlone() {
+        val feed = listOf(shelf("Song mixes"), shelf("Recents"), shelf("Listen again"))
+        assertEquals(feed, feed.jumpBackInBelowTheLead("Recents"))
+    }
+
+    @Test
+    fun aFeedWithoutRecentsIsLeftAlone() {
+        val feed = listOf(shelf("Song mixes"), shelf("Listen again"))
+        assertEquals(feed, feed.jumpBackInBelowTheLead("Recents"))
+    }
+
+    @Test
+    fun aFeedWithOneShelfIsLeftAlone() {
+        val feed = listOf(shelf("Recents"))
+        assertEquals(feed, feed.jumpBackInBelowTheLead("Recents"))
+    }
+
+    @Test
+    fun recentsFromAnywhereElseMovesToJustBelowTheLead() {
+        val feed = listOf(shelf("Song mixes"), shelf("Listen again"), shelf("Recents", "v1"))
+
+        val ordered = feed.jumpBackInBelowTheLead("Recents")
+
+        assertEquals(listOf("Song mixes", "Recents", "Listen again"), ordered.map { it.title })
+    }
 }
