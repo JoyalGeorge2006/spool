@@ -77,10 +77,16 @@ jobs:
     - name: Generate a patch for each base
       run: |
         set -euo pipefail
+        # The release tag may carry a suffix this version already used elsewhere
+        # (a prerelease of the same build); the catalog names the version the APK
+        # itself reports, so the tag check is given that and not the release tag.
+        VERSION=$("$AAPT" dump badging dist/spool.apk | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
+        test -n "$VERSION"
+        echo "cataloguing $TAG, APK version $VERSION"
         python3 tools/ota/make_catalog.py generate \
           --target dist/spool.apk \
           --out ota \
-          --tag "$TAG" \
+          --tag "v$VERSION" \
           --aapt "$AAPT" \
           $(ls bases/*/*.apk | sed 's/^/--base /' | tr '\n' ' ')
 
