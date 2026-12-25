@@ -216,12 +216,12 @@ class InlineQueueInteractionTest {
         mountQueue(songs(6), locked = true, removed = mutableListOf())
         onNodeWithText("Locked by the host").assertIsDisplayed()
         assertTrue(
-            "every removable row must carry the padlock",
             onAllNodesWithContentDescription("Locked by the host").fetchSemanticsNodes().isNotEmpty(),
+            "every removable row must carry the padlock",
         )
         assertTrue(
-            "a locked queue must not offer the cross at all",
             onAllNodesWithContentDescription("Remove from queue").fetchSemanticsNodes().isEmpty(),
+            "a locked queue must not offer the cross at all",
         )
     }
 
@@ -229,12 +229,12 @@ class InlineQueueInteractionTest {
     fun `an unlocked queue keeps the cross and says nothing about a host`() = runComposeUiTest {
         mountQueue(songs(6), locked = false, removed = mutableListOf())
         assertTrue(
-            "nothing should mention a host when the queue is the listener's",
             onAllNodesWithText("Locked by the host").fetchSemanticsNodes().isEmpty(),
+            "nothing should mention a host when the queue is the listener's",
         )
         assertTrue(
-            "an unlocked queue must keep its cross",
             onAllNodesWithContentDescription("Remove from queue").fetchSemanticsNodes().isNotEmpty(),
+            "an unlocked queue must keep its cross",
         )
     }
 
