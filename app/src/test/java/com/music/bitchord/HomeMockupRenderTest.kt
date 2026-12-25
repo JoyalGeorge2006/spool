@@ -1,6 +1,7 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package com.music.bitchord
 
+import coil3.request.crossfade
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -138,8 +139,17 @@ class HomeMockupRenderTest {
         fontScale: Float = 1f,
     ) {
         V6ScreenshotTest().installUiHost()
+        // A still loader: the production components, with the crossfade off, so a
+        // cover is drawn in the frame that asks for it rather than a fade later.
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val original = coil3.SingletonImageLoader.get(context)
+        coil3.SingletonImageLoader.setUnsafe(original.newBuilder().crossfade(false).build())
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+            // The device's own density, so the frame is the width a phone really
+                // has: forcing 1f made a 718-pixel screen 718dp wide and put four
+                // cards where a phone shows one and a half.
+                val device = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(device.density, fontScale)) {
                 BitChordTheme(darkTheme = true) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         HomeScreen(

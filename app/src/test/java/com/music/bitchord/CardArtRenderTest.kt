@@ -63,7 +63,11 @@ class CardArtRenderTest {
     private fun render(name: String, widthDp: Int, heightDp: Int, fontScale: Float) {
         V6ScreenshotTest().installUiHost()
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+            // The device's own density, so the frame is the width a phone really
+                // has: forcing 1f made a 718-pixel screen 718dp wide and put four
+                // cards where a phone shows one and a half.
+                val device = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(device.density, fontScale)) {
                 BitChordTheme(darkTheme = true) {
                     Box(
                         Modifier.width(widthDp.dp).height(heightDp.dp)
