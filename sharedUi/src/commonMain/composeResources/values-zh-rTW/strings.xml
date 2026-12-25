@@ -244,4 +244,6 @@
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
     <string name="best_part">ബെസ്റ്റ് പാർട്ട്</string>
     <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
+    <string name="explore_region_eyebrow">音樂</string>
+    <string name="explore_region_change">變更</string>
 </resources>

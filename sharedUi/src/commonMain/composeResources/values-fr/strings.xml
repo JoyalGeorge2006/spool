@@ -245,4 +245,6 @@
     <string name="mixes_none">Pas encore de mix. Continuez à écouter et YouTube Music en créera pour vous.</string>
     <string name="best_part">ബെസ്റ്റ് പാർട്ട്</string>
     <string name="best_part_description">ഏറ്റവും നന്നായ ഭാഗത്തേക്ക് പോകുക</string>
+    <string name="explore_region_eyebrow">Musique pour</string>
+    <string name="explore_region_change">Changer</string>
 </resources>

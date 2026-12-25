@@ -97,12 +97,20 @@ class MoodRegionThemeRenderTest {
         return sum / n
     }
 
+    // One theme per test: a Compose test rule takes a single setContent, so
+    // drawing both pages in one test fails before either frame exists.
+
     @Test
-    fun theRegionCardFollowsThePage() {
-        val light = cardFill(render(dark = false))
-        val dark = cardFill(render(dark = true))
-        println("region card fill luminance: light=$light dark=$dark")
-        assertTrue("on a light page the card must be a light surface, was $light", light > 0.85)
-        assertTrue("on a dark page the card must be a dark surface, was $dark", dark < 0.25)
+    fun onALightPageTheCardIsALightSurface() {
+        val fill = cardFill(render(dark = false))
+        println("region card fill, light page: $fill")
+        assertTrue("on a light page the card must be a light surface, was $fill", fill > 0.85)
+    }
+
+    @Test
+    fun onADarkPageTheCardIsADarkSurface() {
+        val fill = cardFill(render(dark = true))
+        println("region card fill, dark page: $fill")
+        assertTrue("on a dark page the card must be a dark surface, was $fill", fill < 0.25)
     }
 }
