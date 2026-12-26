@@ -2132,6 +2132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
             launch {
                 try {
+                    val began = System.currentTimeMillis()
                     com.music.bitchord.data.LoadMarks.begin("home.feed")
                     YtMusicRepository.home()
                         .onSuccess { feed ->
