@@ -152,6 +152,22 @@ fun HomeScreen(
     /** The page's heading, or null for none — the desktop's pages carry no heading. */
     title: String?,
     showTitle: Boolean = true,
+    /**
+     * Whether the window has drawn its first frame yet.
+     *
+     * Home's plain first screen is the whole point of the first draw, and a
+     * signed-in launch is the case that used to lose it: `loadHome()` starts in
+     * the view model's constructor, the stored feed is decoded on the IO
+     * dispatcher, and it lands hundreds of milliseconds in — long before the
+     * first frame on any phone. So by the time this page drew, the state was
+     * already Success and the first frame built the LazyColumn and its cards
+     * anyway, which is the cost the plain stack exists to keep off that frame.
+     *
+     * Holding the list back until the window has drawn once makes the first
+     * frame the plain stack for a signed-in launch too. The list replaces it on
+     * the next frame, so nothing is hidden for longer than that one frame.
+     */
+    firstFrameDrawn: Boolean = true,
     /** Phone floating controls own the trailing edge; desktop keeps its existing title actions. */
     floatingTitle: Boolean = false,
     /** Casts the wordmark above the heading in glowing gold, for a festival. */
@@ -212,7 +228,9 @@ fun HomeScreen(
     // the list's machinery and another four to seven for the skeletons - and
     // none of it is needed to put something on screen. The real feed replaces
     // this the moment there is one.
-    if (state is UiState.Loading) {
+    // Plain until there is a feed *and* the window has drawn once — see
+    // [firstFrameDrawn] for why the second half is needed on a signed-in start.
+    if (state is UiState.Loading || !firstFrameDrawn) {
         LoadMarks.emit("home.firstdraw", LoadMarks.since("app.start") ?: 0L)
         HomeFirstDraw(
             title = title,

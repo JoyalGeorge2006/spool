@@ -433,6 +433,18 @@ internal fun shouldSkipAfterDislike(
 
 
 class MainActivity : AppCompatActivity() {
+    /**
+     * True once the window has drawn its first frame.
+     *
+     * Read by Home, which keeps its plain first screen up until then even when a
+     * stored feed is already in hand: a signed-in cold start has the cache back
+     * long before the first frame, and without this the frame would build the
+     * LazyColumn and its cards anyway - the cost the plain stack was added to
+     * keep off it. Written from the draw listener below, so the flip happens
+     * after the first frame and the list arrives on the next one.
+     */
+    private val firstFrameDrawn = androidx.compose.runtime.mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The five to eight seconds between the end of Application.onCreate and
         // the first frame live somewhere in here. Three marks split it: reaching
@@ -455,6 +467,24 @@ class MainActivity : AppCompatActivity() {
         com.music.bitchord.data.UpdateNavigation.consume(intent)
         // Measurement 1: process start to the first frame of this activity.
         // One draw, then the listener takes itself off; nothing is drawn for it.
+        //
+        // The pre-draw listener above it splits what is left after Home's own
+        // first draw into the composition and measure that come before a frame
+        // and the frame's own draw: home.firstdraw -> home.predraw is the rest
+        // of the tree composing and laying out, home.predraw -> cold.start is
+        // the draw itself.
+        window.decorView.viewTreeObserver.addOnPreDrawListener(
+            object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    com.music.bitchord.data.LoadMarks.emit(
+                        "home.predraw",
+                        com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+                    )
+                    window.decorView.post { window.decorView.viewTreeObserver.removeOnPreDrawListener(this) }
+                    return true
+                }
+            },
+        )
         window.decorView.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
             override fun onDraw() {
                 val since = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
@@ -466,6 +496,11 @@ class MainActivity : AppCompatActivity() {
                 // The welcome page is on screen now, so Home may compose behind
                 // it - see [com.music.bitchord.data.FirstFrame].
                 com.music.bitchord.data.FirstFrame.mark()
+                // The window has drawn, so Home may stop drawing its plain first
+                // screen and build the real list. Set here rather than in a
+                // composition effect: an effect runs before the frame that is
+                // still being drawn, which is the frame this is protecting.
+                firstFrameDrawn.value = true
                 window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })
@@ -547,6 +582,7 @@ class MainActivity : AppCompatActivity() {
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
+                        firstFrameDrawn = firstFrameDrawn,
                     )
                 }
                 }
@@ -618,6 +654,12 @@ private fun BitChordApp(
      */
     windowHeight: Dp,
     appBackdrop: LayerBackdrop,
+    /**
+     * The activity's first-frame flag, read where Home is drawn rather than
+     * here: a Boolean parameter would recompose this whole screen when it
+     * flips, and the only thing that needs to hear it is Home's own branch.
+     */
+    firstFrameDrawn: androidx.compose.runtime.State<Boolean>,
     viewModel: MainViewModel = viewModel(),
 ) {
     com.music.bitchord.data.LoadMarks.emit("compose.screen", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
@@ -3715,6 +3757,7 @@ private fun BitChordApp(
                             } else HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
+                                firstFrameDrawn = firstFrameDrawn.value,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
