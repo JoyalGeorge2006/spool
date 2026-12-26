@@ -114,7 +114,7 @@ jobs:
         set -o pipefail
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
           :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=2 \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
 
     - name: Stage the APKs
@@ -178,7 +178,7 @@ jobs:
           bash gradlew --init-script /tmp/platform.gradle --continue :shared:jvmTest :sharedUi:testDebugUnitTest :app:testDevDebugUnitTest \
             -Pspool.liveUpdateCheck=${{ inputs.live_update_check || 'false' }} \
             --no-daemon --console=plain --max-workers=1 -Pbitchord.bundleWear=false \
-            '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+            '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
             -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/tests.log
         }
         if ! run_tests; then
@@ -255,7 +255,7 @@ jobs:
         set -o pipefail
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
           :app:assembleProdRelease -Pbitchord.bundleWear=false --max-workers=2 \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
     - name: Verify the certificate and the version before anything is uploaded
       run: |
@@ -359,7 +359,7 @@ jobs:
         set -o pipefail
         bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
           :app:assembleProdRelease -Pbitchord.bundleWear=false -Pbitchord.noMinify=true --max-workers=2 \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
     - name: Verify the certificate and the version before anything is uploaded
       run: |
@@ -646,7 +646,7 @@ jobs:
           --tests 'com.music.bitchord.PlayerCaptionScrimFramesTest' \
           --tests 'com.music.bitchord.V6ScreenshotTest' \
           -Proborazzi.test.record=true --max-workers=1 \
-          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
           -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/proof.log
     - name: Upload the screenshots
       if: always()
@@ -822,7 +822,7 @@ jobs:
         emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
         script: |
           set -o pipefail
-          COMMON="--no-daemon --console=plain --init-script /tmp/platform.gradle -Pbitchord.bundleWear=false --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Pkotlin.compiler.execution.strategy=in-process"
+          COMMON="--no-daemon --console=plain --init-script /tmp/platform.gradle -Pbitchord.bundleWear=false --max-workers=2 -Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -Pkotlin.compiler.execution.strategy=in-process"
           # The task name is the plugin's to choose (it follows the variant the
           # consumer configures), so ask it rather than assuming one. If the
           # listing itself fails, /tmp/tasks.log says why and the next step shows it.
