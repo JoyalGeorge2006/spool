@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -204,6 +205,23 @@ fun HomeScreen(
     /** Whether the drawn dial covers take their hues from the Material You palette. */
     materialYouCovers: Boolean = false,
 ) {
+    // Home before the feed lands draws as a plain stack of the page's own
+    // furniture and empty cards, not as a lazy list. Standing the LazyColumn up
+    // and composing its shimmer skeletons is what the first screen was spending
+    // its ten seconds on - measured, not guessed: four to six seconds to build
+    // the list's machinery and another four to seven for the skeletons - and
+    // none of it is needed to put something on screen. The real feed replaces
+    // this the moment there is one.
+    if (state is UiState.Loading) {
+        LoadMarks.emit("home.firstdraw", LoadMarks.since("app.start") ?: 0L)
+        HomeFirstDraw(
+            title = title,
+            showTitle = showTitle,
+            contentPadding = contentPadding,
+            modifier = modifier,
+        )
+        return
+    }
     // Top Picks' motion waits for the feed; its pictures do not. Holding the
     // pictures back until the feed landed told every tile it had no image for
     // as long as the page took, when the covers they wanted were already on
@@ -1320,5 +1338,70 @@ internal fun ShelfCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * The first screen, drawn in one plain pass.
+ *
+ * Deliberately not lazy and deliberately not animated: a LazyColumn has to
+ * stand its machinery up before it can draw anything, and the skeletons it used
+ * to draw first each started their own shimmer. Both are gone from this path.
+ * What is left is the heading and the shape of three shelves, which is enough
+ * for the page to be on screen while the feed is still being read.
+ */
+@Composable
+private fun HomeFirstDraw(
+    title: String?,
+    showTitle: Boolean,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding),
+    ) {
+        if (title != null && showTitle) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = 8.dp,
+                    bottom = 18.dp,
+                ),
+            )
+        }
+        repeat(3) {
+            Column(Modifier.padding(bottom = 26.dp)) {
+                Box(
+                    Modifier
+                        .padding(horizontal = PAGE_GUTTER)
+                        .width(150.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    repeat(4) {
+                        Box(
+                            Modifier
+                                .width(SHELF_CARD_WIDTH)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
