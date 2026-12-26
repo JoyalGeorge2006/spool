@@ -122,7 +122,7 @@ jobs:
         arch: x86_64
         disable-animations: true
         emulator-boot-timeout: 900
-        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2
         script: |
           set -x
           adb wait-for-device
