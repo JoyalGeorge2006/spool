@@ -109,6 +109,18 @@ wait_for_text() {
   return 1
 }
 
+# The bar's middle tab: five across, at the foot of the window.
+fallback_tap() {
+  local size w h
+  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | awk -F'[: ]+' '{print $NF}')
+  w=${size%x*}
+  h=${size#*x}
+  case "$w$h" in
+    ''|*[!0-9]*) w=320; h=640 ;;
+  esac
+  echo "$((w / 2)) $((h * 95 / 100))"
+}
+
 echo "installing $APK (clean)"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r -g "$APK" || { echo "install failed"; exit 1; }
@@ -119,11 +131,13 @@ echo "=== what an account would have left behind ==="
 python3 - <<'PY'
 import json, re, time
 
-raw = open('web/fixtures/innertube/browse-home.json', encoding='utf-8').read()
+import glob
 urls = []
-for u in re.findall(r'https://lh3\.googleusercontent\.com/[^"\\]+', raw):
-    if u not in urls:
-        urls.append(u)
+for path in sorted(glob.glob('web/fixtures/innertube/*.json')):
+    raw = open(path, encoding='utf-8').read()
+    for u in re.findall(r'https://(?:lh3|yt3)[^"\\ ]+', raw):
+        if u not in urls and ('googleusercontent.com' in u or 'ytimg.com' in u):
+            urls.append(u)
 mixes = []
 for i, u in enumerate(urls[:60]):
     mixes.append({
@@ -186,9 +200,13 @@ visit() {
     sleep 12
   fi
   if ! tap_text "Radio"; then
-    echo "no Radio label to tap"
-    adb exec-out screencap -p > "$OUT/$phase-nolabel.png" || true
-    return
+    # The bar is drawn, not composed of text nodes, so the label is often not
+    # in the dump at all: tap the middle tab of five, just above the bottom.
+    local pos
+    pos=$(fallback_tap)
+    echo "no Radio label in the dump; tapping the middle tab at $pos"
+    # shellcheck disable=SC2086
+    adb shell input tap $pos || true
   fi
   echo "tapped Radio"
   adb exec-out screencap -p > "$OUT/$phase-tapped.png" || true
