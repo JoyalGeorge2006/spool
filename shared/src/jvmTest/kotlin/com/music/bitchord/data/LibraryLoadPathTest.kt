@@ -144,8 +144,8 @@ class LibraryLoadPathTest {
         val continuation = if (index >= PAGES) {
             ""
         } else {
-            ",\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":" +
-                "{\"token\":\"t$chain-$index\"}}}"
+            ",{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":" +
+                "{\"token\":\"t$chain-$index\"}}}}"
         }
         return "{\"contents\":[$cards,$songs$continuation]}"
     }

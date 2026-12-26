@@ -1573,7 +1573,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
-        loadPlaylists()
+        // The picker's list, not the tab's: the tab reads [_library] alone. It
+        // is fetched when the picker opens and kept in step by every edit, so
+        // asking for it again on each visit spent a request per page of it —
+        // up to [YtMusicRepository.MAX_PAGES] — beside the tab's own load.
+        // Once per session is enough to have it warm.
+        if (_playlists.value.isEmpty()) loadPlaylists()
         if (!libraryStale) return
         libraryStale = false
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
@@ -2553,6 +2558,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // scope, so it is cancelled with the screen and a liked track past the
         // first page still reads as liked.
         page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+        // Stored here as well as after the rest: a visit that ends before the
+        // later pages land still leaves the tab something to paint next launch,
+        // and the fuller write in [fillLibrary] replaces it.
+        withContext(Dispatchers.IO) {
+            HomeFeedCache.write(File(getApplication<Application>().filesDir, LIBRARY_FEED_FILE), identity, page.shelves)
+        }
         fillLibrary(identity, generation, page)
     }
 
@@ -4458,6 +4469,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Ratings and playlists belong to the account that just left; keeping
         // them would show the next signed-in user someone else's hearts.
         likedSyncJob?.cancel()
+        libraryRestJob?.cancel()
         LikeState.clear()
         TopPicks.updateTaste(null)
         _playlists.value = emptyList()
