@@ -940,6 +940,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
     private var likedSyncJob: Job? = null
 
+    /** In-flight fill of the library's later pages — see [fillLibrary]. */
+    private var libraryRestJob: Job? = null
+
     /**
      * Loads the account state behind an opening track menu — the library
      * tokens, and any rating the response happens to state.
@@ -2496,31 +2499,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_signedIn.value) return
         val identity = listenerKey()
         val generation = Innertube.listenerGeneration
-        _library.value = UiState.Loading
+        com.music.bitchord.data.LoadMarks.begin("library.load")
         viewModelScope.launch(Innertube.listenerContext(generation)) {
-            if (generation == Innertube.listenerGeneration) fetchLibrary(identity, generation)
+            if (generation != Innertube.listenerGeneration) return@launch
+            // The collections change when the listener edits them, not between
+            // two launches, so the last page is worth painting before the
+            // network answers — the same bargain Home makes. Only when there is
+            // nothing better on screen: a reload of a page already drawn keeps
+            // what it is showing rather than falling back to the skeleton.
+            if (_library.value !is UiState.Success) {
+                val cached = withContext(Dispatchers.IO) {
+                    HomeFeedCache.read(File(getApplication<Application>().filesDir, LIBRARY_FEED_FILE), identity)
+                }
+                if (cached != null && generation == Innertube.listenerGeneration && _library.value !is UiState.Success) {
+                    _library.value = UiState.Success(
+                        LibraryPage(likedSongs = emptyList(), librarySongs = emptyList(), shelves = cached),
+                    )
+                    com.music.bitchord.data.LoadMarks.emit(
+                        "library.cache",
+                        com.music.bitchord.data.LoadMarks.since("library.load") ?: 0L,
+                    )
+                } else if (_library.value !is UiState.Success) {
+                    _library.value = UiState.Loading
+                }
+            }
+            fetchLibrary(identity, generation)
         }
     }
 
     private suspend fun fetchLibrary(identity: String?, generation: Long) {
+        if (com.music.bitchord.data.LoadMarks.since("library.load") == null) {
+            com.music.bitchord.data.LoadMarks.begin("library.load")
+        }
         val result = YtMusicRepository.library()
         // A stale response must not cancel the new listener's liked-music sync.
         if (identity != listenerKey() || generation != Innertube.listenerGeneration) return
-        val next = result.fold(
-            onSuccess = { page ->
-                // Liked Music is published with just its first page on the tab;
-                // the rest of the collection is synced into LikeState here, in
-                // this ViewModel's scope, so it is cancelled with the screen and
-                // a liked track past the first page still reads as liked.
-                page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
-                // An empty page is an answer, not a failure. Reporting it as an
-                // error is what put a Retry button under "Nothing in your
-                // library yet"; the page itself now draws the empty state.
-                UiState.Success(page.copy(likedContinuation = null))
-            },
-            onFailure = { UiState.Error(it.friendly()) },
+        val page = result.getOrElse { failure ->
+            // A failed fetch with a library already on screen is a refresh that
+            // did not land, not a page that cannot load.
+            if (_library.value !is UiState.Success) _library.value = UiState.Error(failure.friendly())
+            return
+        }
+        // An empty page is an answer, not a failure. Reporting it as an error is
+        // what put a Retry button under "Nothing in your library yet"; the page
+        // itself now draws the empty state.
+        _library.value = UiState.Success(page.copy(likedContinuation = null, shelfContinuations = emptyMap()))
+        com.music.bitchord.data.LoadMarks.emit(
+            "library.content",
+            com.music.bitchord.data.LoadMarks.since("library.load") ?: 0L,
         )
-        if (identity == listenerKey() && generation == Innertube.listenerGeneration) _library.value = next
+        // Liked Music is published with just its first page on the tab; the rest
+        // of the collection is synced into LikeState here, in this ViewModel's
+        // scope, so it is cancelled with the screen and a liked track past the
+        // first page still reads as liked.
+        page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+        fillLibrary(identity, generation, page)
+    }
+
+    /**
+     * The rest of the library — every collection feed's later pages, and the
+     * tracks added to the library — read after the page above is on screen.
+     *
+     * Beside the page rather than in front of it: a shelf's preview row is drawn
+     * from one page per feed, and waiting for the last page of the longest feed
+     * is what made this tab open slowly. A failure keeps what is already drawn.
+     */
+    private fun fillLibrary(identity: String?, generation: Long, first: LibraryPage) {
+        libraryRestJob?.cancel()
+        libraryRestJob = viewModelScope.launch(Innertube.listenerContext(generation)) {
+            YtMusicRepository.libraryRest(first).onSuccess { full ->
+                if (identity != listenerKey() || generation != Innertube.listenerGeneration) return@onSuccess
+                _library.value = UiState.Success(full.copy(likedContinuation = null, shelfContinuations = emptyMap()))
+                com.music.bitchord.data.LoadMarks.emit(
+                    "library.full",
+                    com.music.bitchord.data.LoadMarks.since("library.load") ?: 0L,
+                )
+                withContext(Dispatchers.IO) {
+                    HomeFeedCache.write(
+                        File(getApplication<Application>().filesDir, LIBRARY_FEED_FILE),
+                        identity,
+                        full.shelves,
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -2541,6 +2603,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val generation = Innertube.listenerGeneration
         likedSyncJob?.cancel()
         likedSyncJob = viewModelScope.launch(Innertube.listenerContext(generation)) {
+            // The covers on the tab are what the listener is looking at. The
+            // liked collection's later pages are a background sync, so they
+            // start behind those rather than beside them: the sync is a request
+            // per hundred tracks, and on a large library it would otherwise be
+            // the busiest thing on the connection while the page is still
+            // painting.
+            delay(LIKED_SYNC_GRACE_MS)
             YtMusicRepository.syncLikedMusic(token) { next ->
                 if (identity != listenerKey() || generation != Innertube.listenerGeneration) null
                 else YtMusicRepository.moreSongs(next).getOrNull()
@@ -3176,6 +3245,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The last feed this listener was shown — see [HomeFeedCache]. */
         private const val HOME_FEED_FILE = "home_feed_v1.json"
+
+        /** The library's shelves as they were last drawn — see [loadLibrary]. */
+        private const val LIBRARY_FEED_FILE = "library_feed_v1.json"
+
+        /** How long the liked-collection sync waits for the tab's own covers — see [syncLikedMusic]. */
+        private const val LIKED_SYNC_GRACE_MS = 1_500L
 
         /** How many plays "Jump back in" shows, the same count the history shelf uses. */
         private const val RECENTS_LIMIT = 20

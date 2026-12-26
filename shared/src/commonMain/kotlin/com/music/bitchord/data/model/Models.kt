@@ -651,6 +651,16 @@ data class LibraryPage(
      * [com.music.bitchord.data.LikeState]; never stored as page state.
      */
     val likedContinuation: String? = null,
+    /**
+     * The token behind each shelf's first page, keyed by the shelf's title.
+     *
+     * The tab is drawn from one page per collection feed, so the rest of a
+     * feed is read later, by [com.music.bitchord.data.YtMusicRepository.libraryRest],
+     * which continues from these instead of asking for a page it already has.
+     * Never page state: whoever owns the library's lifecycle consumes them and
+     * publishes the page with them cleared.
+     */
+    val shelfContinuations: Map<String, String> = emptyMap(),
 ) {
     val isEmpty: Boolean
         get() = likedSongs.isEmpty() && librarySongs.isEmpty() && shelves.isEmpty()

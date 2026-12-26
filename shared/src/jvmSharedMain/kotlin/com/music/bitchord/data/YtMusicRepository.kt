@@ -538,13 +538,20 @@ object YtMusicRepository {
         }
 
     /**
-     * The whole library in one shot — requires a signed-in session.
+     * The library as the tab draws it — requires a signed-in session.
      *
      * YouTube Music has no single "my library" feed: Liked Music is the `LM`
      * auto-playlist, the songs added to the library are a separate feed, and
-     * every saved collection has its own browse id. They're fetched in
-     * parallel and a feed that fails or is simply empty (a fresh account has
-     * no saved albums) is dropped rather than failing the whole page.
+     * every saved collection has its own browse id.
+     *
+     * This is the first frame's worth and nothing more: one request per
+     * collection feed and one for the first page of Liked Music, all at once,
+     * so the page can be drawn after a single round trip instead of after the
+     * longest feed has been paged to its end. A feed that fails or is simply
+     * empty (a fresh account has no saved albums) is dropped rather than
+     * failing the whole page. What those feeds hold past their first page, and
+     * the tracks added to the library — which this tab no longer draws — are
+     * [libraryRest]'s work, off this path.
      */
     suspend fun library(): Result<LibraryPage> {
         val generation = Innertube.listenerGeneration
@@ -557,31 +564,72 @@ object YtMusicRepository {
                 // liked without holding this page open behind the whole list —
                 // see [syncLikedMusic] and MainViewModel's fetchLibrary.
                 val liked = async { browseSongs(LIKED_MUSIC).getOrNull() }
-                val added = async { runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList()) }
-                val shelves = LIBRARY_FEEDS
+                val pages = LIBRARY_FEEDS
                     .map { (title, browseId) ->
-                        async {
-                            HomeShelf(title, runCatching { libraryItemsPaged(browseId) }.getOrDefault(emptyList()))
-                        }
+                        async { title to runCatching { libraryItemPage(browseId) }.getOrNull() }
                     }
                     .awaitAll()
-                    .filter { it.items.isNotEmpty() }
 
                 val likedPage = liked.await()
                 val likedSongs = likedPage?.songs.orEmpty()
                 val likedIds = likedSongs.mapTo(HashSet()) { it.videoId }
-                val addedSongs = added.await()
                 check(Innertube.ifCurrentListener(generation) { LikeState.seedLiked(likedIds) }) {
                     "Listener changed while loading library"
                 }
                 LibraryPage(
                     likedSongs = likedSongs,
+                    // Filled by [libraryRest]: the tab draws collections, not tracks.
+                    librarySongs = emptyList(),
+                    shelves = pages.mapNotNull { (title, page) ->
+                        page?.items?.takeIf { it.isNotEmpty() }?.let { HomeShelf(title, it) }
+                    },
+                    likedContinuation = likedPage?.continuation,
+                    // Where [libraryRest] picks each feed up again, so the page
+                    // it continues from is never asked for twice.
+                    shelfContinuations = pages.mapNotNull { (title, page) ->
+                        page?.continuation?.let { title to it }
+                    }.toMap(),
+                )
+            }
+        }
+    }
+
+    /**
+     * The rest of the library, once the tab is on screen.
+     *
+     * Every collection feed's later pages, continued from the tokens [first]
+     * carries, and the tracks added to the library. None of it decides what the
+     * first frame shows — a shelf's preview row stops at five cards — so it is
+     * read beside the page rather than in front of it: the caller publishes
+     * [first], then replaces it with this when it lands, and a feed that fails
+     * keeps the cards already on screen instead of emptying a shelf.
+     */
+    suspend fun libraryRest(first: LibraryPage): Result<LibraryPage> {
+        return call("library:rest") {
+            coroutineScope {
+                val added = async { runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList()) }
+                val shelves = LIBRARY_FEEDS
+                    .map { (title, _) ->
+                        async {
+                            val seeded = first.shelves.firstOrNull { it.title == title }?.items.orEmpty()
+                            val items = runCatching {
+                                itemsAfter(first.shelfContinuations[title], seeded)
+                            }.getOrDefault(seeded)
+                            HomeShelf(title, items)
+                        }
+                    }
+                    .awaitAll()
+                    .filter { it.items.isNotEmpty() }
+
+                val likedIds = first.likedSongs.mapTo(HashSet()) { it.videoId }
+                val addedSongs = added.await()
+                first.copy(
                     // Thumbs-up'd tracks are also in the library feed; only what
                     // the "Liked Music" list doesn't already cover is worth a
                     // second section.
                     librarySongs = addedSongs.filterNot { it.videoId in likedIds },
                     shelves = shelves,
-                    likedContinuation = likedPage?.continuation,
+                    shelfContinuations = emptyMap(),
                 )
             }
         }
@@ -954,6 +1002,34 @@ object YtMusicRepository {
     }
 
     private suspend fun libraryItemsPaged(browseId: String): List<ShelfItem> = itemsPaged(browseId, null)
+
+    /** The first page of a saved-collection feed, with the token for the page after it. */
+    private suspend fun libraryItemPage(browseId: String): InnertubeParser.LibraryItemPage =
+        InnertubeParser.parseLibraryItemPage(Innertube.browse(browseId, null))
+
+    /**
+     * [itemsPaged]'s continuation half: the pages after [seed], read from
+     * [token] on, with the cards the caller already holds put in first so the
+     * page it continues from is never asked for twice.
+     */
+    private suspend fun itemsAfter(token: String?, seed: List<ShelfItem>): List<ShelfItem> {
+        val out = LinkedHashMap<String, ShelfItem>()
+        seed.forEach { item ->
+            out.putIfAbsent(item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}", item)
+        }
+        var next = token
+        var page = 1
+        while (next != null && page++ < MAX_PAGES) {
+            val response = runCatching { Innertube.browseContinuation(next) }.getOrNull() ?: break
+            val parsed = InnertubeParser.parseLibraryItemPage(response)
+            parsed.items.forEach { item ->
+                out.putIfAbsent(item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}", item)
+            }
+            next = parsed.continuation
+        }
+        return out.values.toList()
+    }
+
 
     const val MAX_PAGES = 10
 
