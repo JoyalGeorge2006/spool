@@ -245,7 +245,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             lane("the bounded context store") { BoundedContextPersistence.init(this) }
             lane("the party queue stash") { com.music.bitchord.playback.PartyPersonalQueueStash.init(this) }
             lane("playlist sync") { PlaylistSync.init(this) }
-            lane("listening stats") { ListeningStats.init(this) }
+            // Marked before it opens: Home's "Jump back in" used to be built
+            // from this record, so this moment is when the shelf could first be
+            // drawn. Beside the shelf's own mark in the same file, it says how
+            // much of the shelf's wait was this queue and nothing else.
+            lane("listening stats") {
+                com.music.bitchord.data.StartupTrace.mark("later.listening-stats")
+                ListeningStats.init(this)
+            }
             lane("artist facts") { ArtistFacts.init(this) }
             lane("the Spotify token") { SpotifyToken.init(this) }
             lane("Last.fm") { initLastfm() }

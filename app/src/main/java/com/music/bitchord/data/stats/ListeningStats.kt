@@ -122,8 +122,21 @@ object ListeningStats {
         val summary: ReplaySummary,
     )
 
+    /**
+     * Opens the store, once, whichever thread gets here first.
+     *
+     * The startup thread opens it as the seventh of ten stores on one lane, and
+     * Home's "Jump back in" is built from this record: until that lane reached
+     * it, [recent] answered nothing at all, so the one shelf on Home that needs
+     * no request had to wait for the history request instead. Home now opens it
+     * on its own lane, and this stays cheap for the call that comes second.
+     */
+    @Synchronized
     fun init(context: Context) {
-        directory = File(context.filesDir, DIRECTORY)
+        if (this::directory.isInitialized) return
+        // Written under the lock [recent] answers readiness under, so a reader
+        // on another thread cannot see the folder as missing after it was set.
+        synchronized(lock) { directory = File(context.filesDir, DIRECTORY) }
         // Opening a month means reading and parsing it, and the first thing to
         // ask for one is the playback sampler — on the main thread, a few
         // seconds into the first track. Done here instead, it has happened long
@@ -400,30 +413,42 @@ object ListeningStats {
     /**
      * The newest [limit] tracks this device has played, newest first.
      *
-     * Built from this phone's own listening record — the month being written to
-     * and the two before it — so it answers without a request and without
-     * waiting on anything. That is what lets Home's "Jump back in" shelf be on
-     * screen with the rest of the page instead of arriving after a history
-     * fetch and a parse of the history page.
+     * Built from this phone's own listening record — the month being written to,
+     * and the two before it only when it cannot fill the shelf — so it answers
+     * without a request and without waiting on anything. That is what lets
+     * Home's "Jump back in" shelf be on screen with the rest of the page instead
+     * of arriving after a history fetch and a parse of the history page.
      *
      * What it is not: the account's YouTube Music history. A track played in
      * another client is not in it until the background top-up reads the
      * account's history and the shelf is replaced with that answer.
      */
     suspend fun recent(limit: Int): List<Song> = withContext(Dispatchers.IO) {
-        if (!ready || limit <= 0) return@withContext emptyList()
+        if (limit <= 0) return@withContext emptyList()
         val thisMonth = YearMonth.now()
-        val entries = synchronized(lock) {
-            // The month being written to is opened here if it is not already;
-            // the two before it are read as files and never roll the open one.
-            val current = bucketFor(thisMonth).tracks.values.toList()
-            val earlier = (1L..2L).flatMap { back ->
-                read(thisMonth.minusMonths(back).toString())?.tracks.orEmpty()
-            }
-            current + earlier
+        fun drawable(entry: TrackEntry) =
+            entry.last > 0L && entry.id.isNotBlank() && entry.title.isNotBlank()
+        val current = synchronized(lock) {
+            // Readiness is answered under the lock [init] writes the folder
+            // under: Home opens the store on its own lane now, so this field is
+            // written by a thread that is not this one, and reading it as
+            // missing would send the shelf back to waiting for the network.
+            if (!ready) return@withContext emptyList()
+            // The month being written to is opened here if it is not already.
+            bucketFor(thisMonth).tracks.values.filter { drawable(it) }
+        }
+        // Only a month that cannot fill the shelf is worth reading the months
+        // before it. A listener with twenty plays this month has all twenty
+        // rows in one file, and Home asks for this on every cold start: two
+        // files parsed for rows nobody is going to see is the whole cost of
+        // asking.
+        val entries = if (current.size >= limit) current else {
+            current + (1L..2L).flatMap { back ->
+                val month = thisMonth.minusMonths(back).toString()
+                synchronized(lock) { read(month) }?.tracks.orEmpty()
+            }.filter { drawable(it) }
         }
         entries.asSequence()
-            .filter { it.last > 0L && it.id.isNotBlank() && it.title.isNotBlank() }
             .sortedByDescending { it.last }
             .take(limit)
             .map { entry ->

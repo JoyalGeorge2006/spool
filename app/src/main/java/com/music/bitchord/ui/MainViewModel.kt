@@ -14,6 +14,7 @@ import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.HomeFeedCache
+import com.music.bitchord.data.LoadMarks
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
@@ -1669,7 +1670,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The load whose account Recents answer is on screen, or -1 when none is.
-     * The local paint stands down for that load — see [paintLocalRecents].
+     * The local paint stands down for that load — see [publishLocalRecents].
      */
     private var accountRecentsGeneration: Long = -1
 
@@ -1700,40 +1701,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } == true
 
     /**
-     * Puts "Jump back in" on screen from this device's own listening record,
-     * with no request behind it, and says whether a shelf is there now.
+     * "Jump back in" as this phone alone can draw it: its newest plays, mapped
+     * to rows, read off the record it keeps for itself.
+     *
+     * No request and no feed is involved, so nothing here may wait on either.
+     * The store is opened here rather than waited for: its lane on the startup
+     * thread runs behind six other stores opening, and until it ran [recent]
+     * answered nothing — which sent the one shelf that needs no network back to
+     * waiting for the history request.
+     */
+    private suspend fun readLocalRecents(): List<ShelfItem> = withContext(Dispatchers.IO) {
+        runCatching { ListeningStats.init(getApplication<Application>()) }
+        LoadMarks.begin("home.recents.read")
+        val songs = runCatching { ListeningStats.recent(RECENTS_LIMIT) }.getOrDefault(emptyList())
+        LoadMarks.end("home.recents.read")
+        songs.map { song ->
+            ShelfItem(
+                title = song.title,
+                subtitle = song.artist,
+                thumbnailUrl = song.thumbnailUrl,
+                videoId = song.videoId,
+                browseId = null,
+            )
+        }
+    }
+
+    /**
+     * Puts the rows [readLocalRecents] returned on screen, and says whether a
+     * shelf is there now.
      *
      * Every other shelf on Home arrives inside the feed. This one is a second
      * request to the history page behind a parse of that page, so it is always
      * the last thing to arrive; the plays this phone has recorded are enough to
      * draw it while that request is out.
      */
-    private suspend fun paintLocalRecents(): Boolean {
+    private fun publishLocalRecents(items: List<ShelfItem>): Boolean {
         if (!_signedIn.value) return false
         if (homeHasRecents()) return true
         // The account answered for this load already: its history is newer than
         // anything this device recorded, so the local rows must not replace it.
         if (accountRecentsGeneration == homeLoadGeneration.get()) return true
-        val songs = runCatching { ListeningStats.recent(RECENTS_LIMIT) }.getOrDefault(emptyList())
-        if (songs.isEmpty()) return false
-        if (homeHasRecents()) return true
+        if (items.isEmpty()) return false
         publishHomeShelves(
-            listOf(
-                HomeShelf(
-                    title = YtMusicRepository.RECENT_TITLE,
-                    items = songs.map { song ->
-                        ShelfItem(
-                            title = song.title,
-                            subtitle = song.artist,
-                            thumbnailUrl = song.thumbnailUrl,
-                            videoId = song.videoId,
-                            browseId = null,
-                        )
-                    },
-                ),
-            ),
+            listOf(HomeShelf(title = YtMusicRepository.RECENT_TITLE, items = items)),
             prepend = true,
         )
+        // Read from the build's own diagnostics file: this is the shelf's paint
+        // time, and beside ["later.listening-stats"] it says whether the shelf
+        // still waited for the startup thread's queue.
+        LoadMarks.emit("home.recents.local", LoadMarks.since("app.start") ?: 0L)
         return true
     }
 
@@ -1768,6 +1784,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun publishAccountRecents(shelf: HomeShelf) {
         accountRecentsGeneration = homeLoadGeneration.get()
         publishHomeShelves(listOf(shelf), prepend = true)
+        // The network's answer, on the same clock as the local paint beside it:
+        // the gap between the two is what the shelf no longer waits for.
+        LoadMarks.emit("home.recents.account", LoadMarks.since("app.start") ?: 0L)
     }
 
     private fun refreshHomeRecents() {
@@ -1786,7 +1805,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // A return to Home with no shelf on screen (a fresh install, or
                 // a feed that arrived without one) builds it from the local
                 // record first, then the account's history replaces it.
-                if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
+                if (publishLocalRecents(readLocalRecents())) _homeRecentlyPlayedLoading.value = false
                 // A full load that started meanwhile fetches Recents itself.
                 val shelf = accountRecents()
                 if (!isCurrentHomeLoad(identity, generation)) return@launch
@@ -2188,6 +2207,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // slowly enough that last session's are a better first frame than
             // no frame at all.
             val cacheFile = File(getApplication<Application>().filesDir, HOME_FEED_FILE)
+            // This phone's own listening is read beside the cache, not after it.
+            // It needs neither the feed nor the network, and the two are two
+            // different files: one behind the other was the shelf waiting for a
+            // decode it has no use for. A guest has no shelf to draw, so the
+            // record is not read at all.
+            val localRecents = if (_signedIn.value) async(Dispatchers.IO) { readLocalRecents() } else null
             val cached = withContext(Dispatchers.IO) { HomeFeedCache.read(cacheFile, identity) }
             val paintedFromCache = cached != null && isCurrentHomeLoad(identity, generation)
             com.music.bitchord.data.LoadMarks.emit(
@@ -2204,7 +2229,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Jump back in is this phone's own listening, so it does not wait
             // for a request. It used to be painted only once the feed came
             // back, which made a local shelf arrive last, behind the network.
-            if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
+            val localItems = localRecents?.await().orEmpty()
+            if (publishLocalRecents(localItems)) _homeRecentlyPlayedLoading.value = false
             launch {
                 try {
                     val began = System.currentTimeMillis()
@@ -2234,7 +2260,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             // plays this phone has recorded are enough to draw
                             // it here, with no request behind it; the account's
                             // history replaces it when it answers.
-                            if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
+                            if (publishLocalRecents(localItems)) _homeRecentlyPlayedLoading.value = false
                             withContext(Dispatchers.IO) { HomeFeedCache.write(cacheFile, identity, feed.shelves) }
                         }
                         .onFailure { failure ->
