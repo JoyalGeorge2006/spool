@@ -94,8 +94,10 @@ fun MixesScreen(
     onDeepCuts: (() -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
-    // Timed from the Radio tab's tap, begun in the activity: the moment the
-    // page has content to draw at all, and the tile and cover that follow it.
+    // The tab's first frame, then its content: timed from the tap, begun in the
+    // activity. The skeleton landing is one number; a station tile on screen is
+    // the one a listener is waiting for.
+    LoadMarks.emit("radio.frame1", LoadMarks.since("radio.tap") ?: 0L)
     if (state is UiState.Success) {
         LoadMarks.emit("radio.firstdraw", LoadMarks.since("radio.tap") ?: 0L)
     }

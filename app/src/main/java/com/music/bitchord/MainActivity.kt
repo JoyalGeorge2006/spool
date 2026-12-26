@@ -642,11 +642,13 @@ private fun BitChordApp(
         // The Radio page is one request of its own, and only for a signed-in
         // listener: signed out it shows the way in instead.
         if (selectedTab == TAB_RADIO) {
-            // Timed from the tap: how long until the first station tile, and
-            // until its cover, is what "the Radio tab is slow" means. Reset
-            // first, so a second visit in the same process is timed again.
-            com.music.bitchord.data.LoadMarks.reset("radio.tap")
-            com.music.bitchord.data.LoadMarks.begin("radio.tap")
+            // Timed from the tap (begun where the bar is tapped): how long until
+            // the first station tile, and until its cover, is what "the Radio
+            // tab is slow" means. A page reached any other way — a restored
+            // tab, a deep link — starts its own clock here.
+            if (com.music.bitchord.data.LoadMarks.since("radio.tap") == null) {
+                com.music.bitchord.data.LoadMarks.begin("radio.tap")
+            }
             viewModel.onMixesShown()
             // The page's own marks land after this frame, and the diagnostics
             // file is written at the first one. Written again a few seconds
@@ -4475,6 +4477,10 @@ private fun BitChordApp(
                 val onTabSelected: (Int) -> Unit = { index ->
                     navigator.clear()
                     viewModel.closeMoodGenre()
+                    // The Radio tab's clock starts at the tap itself, not at the
+                    // frame after it: the page composes in that same frame, so a
+                    // mark begun later would measure nothing.
+                    if (index == TAB_RADIO) com.music.bitchord.data.LoadMarks.begin("radio.tap")
                     selectedTab = index
 
                     // Returning to Search keeps the query and results. Clearing is
