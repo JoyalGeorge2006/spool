@@ -985,9 +985,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _playlistsLoading.value = true
         val generation = Innertube.listenerGeneration
+        // Signed-in only, and the picker's list is paged to MAX_PAGES, so this
+        // is the second half of what a signed-in Library tab costs: a mark here
+        // and in the library's own load says whether the same feed is still
+        // being read twice at launch, which is a question about the timeline
+        // that reading the code cannot settle.
+        com.music.bitchord.data.LoadMarks.begin("playlists.load")
         viewModelScope.launch(Innertube.listenerContext(generation)) {
             if (generation != Innertube.listenerGeneration) return@launch
-            YtMusicRepository.userPlaylists().onSuccess { if (identity == listenerKey() && generation == Innertube.listenerGeneration) _playlists.value = it }
+            YtMusicRepository.userPlaylists().onSuccess {
+                if (identity == listenerKey() && generation == Innertube.listenerGeneration) {
+                    _playlists.value = it
+                    com.music.bitchord.data.LoadMarks.emit(
+                        "playlists.content",
+                        com.music.bitchord.data.LoadMarks.since("playlists.load") ?: 0L,
+                    )
+                    com.music.bitchord.data.LoadMarks.count("playlists.count", it.size)
+                }
+            }
             if (identity == listenerKey() && generation == Innertube.listenerGeneration) _playlistsLoading.value = false
         }
     }
@@ -2704,6 +2719,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _history.value = UiState.Loading
         val generation = Innertube.listenerGeneration
+        // The history is one request and is refetched on every visit, so its
+        // number is the round trip itself: on a phone that separates "this page
+        // is slow because of the feed" from "this page is slow because of the
+        // connection", which the two look identical from the outside.
+        com.music.bitchord.data.LoadMarks.begin("history.load")
         viewModelScope.launch(Innertube.listenerContext(generation)) {
             if (generation != Innertube.listenerGeneration) return@launch
             val next = YtMusicRepository.history().fold(
@@ -2713,7 +2733,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
-            if (identity == listenerKey() && generation == Innertube.listenerGeneration) _history.value = next
+            if (identity == listenerKey() && generation == Innertube.listenerGeneration) {
+                _history.value = next
+                com.music.bitchord.data.LoadMarks.emit(
+                    "history.content",
+                    com.music.bitchord.data.LoadMarks.since("history.load") ?: 0L,
+                )
+                if (next is UiState.Success) {
+                    com.music.bitchord.data.LoadMarks.count("history.rows", next.data.size)
+                }
+            }
         }
     }
 
@@ -3491,6 +3520,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(identity?.let(Innertube::listenerContext) ?: kotlin.coroutines.EmptyCoroutineContext) {
             fun current() = identity == null || identity == Innertube.listenerGeneration
             if (!current()) return@launch
+            // From the tap to the listing: this page's own request, and nothing
+            // of the library behind it. Emitted as detail.content below.
+            com.music.bitchord.data.LoadMarks.begin("detail.open")
             var sections = emptyList<HomeShelf>()
             // Callers that open an artist from a track — the player, the
             // long-press menu — only have that track's cover art and its full
@@ -3616,6 +3648,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (!current()) return@launch
+            // What a playlist, album or artist page costs before it can draw:
+            // one browse, plus whatever the caller already had on the device.
+            // The split that matters is this number against the whole tap, so
+            // it says whether the page's time is the request or the work after
+            // it.
+            com.music.bitchord.data.LoadMarks.emit(
+                "detail.content",
+                com.music.bitchord.data.LoadMarks.since("detail.open") ?: 0L,
+            )
+            if (state is UiState.Success) {
+                com.music.bitchord.data.LoadMarks.count("detail.rows", state.data.size)
+            }
             // Update by id — the user may have pushed another page meanwhile.
             // A page showing its downloaded copy takes only a real listing: a
             // failed or empty fetch leaves the downloaded tracks up.

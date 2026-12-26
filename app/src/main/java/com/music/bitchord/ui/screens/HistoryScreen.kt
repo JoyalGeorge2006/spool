@@ -63,6 +63,10 @@ fun HistoryScreen(
             }
 
             is UiState.Success -> {
+                com.music.bitchord.data.LoadMarks.emit(
+                    "history.firstdraw",
+                    com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+                )
                 val songs = state.data
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
                 // The videoId alone is not a key here: the feed is deduplicated

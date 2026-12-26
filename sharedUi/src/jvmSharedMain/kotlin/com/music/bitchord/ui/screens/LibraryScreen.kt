@@ -229,6 +229,14 @@ fun LibraryScreen(
                     )
                 }
                 is UiState.Success -> {
+                    // The signed-in tab's own first frame: the network marks say
+                    // when the shelves arrived, this says when the page was
+                    // actually drawn from them, and the gap between the two is
+                    // the part a request count cannot explain.
+                    com.music.bitchord.data.LoadMarks.emit(
+                        "library.firstdraw",
+                        com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+                    )
                     // A fresh account has no Playlists shelf at all, and that
                     // is exactly the account most in need of the button that
                     // makes one — so the row is drawn either way, empty but
