@@ -390,8 +390,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     onHistoryClick: (() -> Unit)? = null,
     exportedMp3Ids: Set<String> = emptySet(),
 ) {
+    // The shelves are in hand and the list is declaring its items.
+    LoadMarks.emit("home.shelves", LoadMarks.since("app.start") ?: 0L)
     shelves.forEachIndexed { index, shelf ->
         item(key = shelf.title + index, contentType = "shelf") {
+            LoadMarks.emit("home.row1", LoadMarks.since("app.start") ?: 0L)
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             val isRecents = shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
             val isNewReleases = NEW_RELEASES_TITLES.any { shelf.title.equals(it, ignoreCase = true) }
