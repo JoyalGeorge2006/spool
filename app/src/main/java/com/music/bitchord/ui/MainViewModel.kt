@@ -49,6 +49,7 @@ import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.navigation.AppNavigator
 import com.music.bitchord.data.innertube.Innertube
+import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.auth.CapturedSession
@@ -982,6 +983,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Re-fetched rather than cached for the session: playlists are edited here. */
     fun loadPlaylists() {
         if (!_signedIn.value || _playlistsLoading.value) return
+        // The library page carries this same feed and publishes it (see
+        // [fetchLibrary]), so asking for it again while that load is in flight
+        // would page the same list twice at the same moment.
+        if (libraryFetching) return
         val identity = listenerKey()
         _playlistsLoading.value = true
         val generation = Innertube.listenerGeneration
@@ -2667,6 +2672,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
                 page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+                // The picker's list is this same feed, paged. Publishing it
+                // from here is what keeps the Library tab's open from paging
+                // it a second time; see [loadPlaylists], which stands down
+                // while this load is in flight.
+                page.shelves.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+                    ?.let { shelf ->
+                        _playlists.value = InnertubeParser.parseUserPlaylists(shelf.items)
+                    }
                 // An empty page is an answer, not a failure. Reporting it as an
                 // error is what put a Retry button under "Nothing in your
                 // library yet"; the page itself now draws the empty state.
