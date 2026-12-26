@@ -463,6 +463,9 @@ class MainActivity : AppCompatActivity() {
                 // written here - anything after it would never reach the file.
                 com.music.bitchord.data.StartupTrace.mark("first.frame")
                 com.music.bitchord.data.StartupTrace.dump(this@MainActivity)
+                // The welcome page is on screen now, so Home may compose behind
+                // it - see [com.music.bitchord.data.FirstFrame].
+                com.music.bitchord.data.FirstFrame.mark()
                 window.decorView.post { window.decorView.viewTreeObserver.removeOnDrawListener(this) }
             }
         })
@@ -919,6 +922,15 @@ private fun BitChordApp(
     val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
     onboardingShown.targetState = !onboardingComplete
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
+    // A first launch's first frame is the welcome page and nothing else. Home
+    // is held out of that frame and composed as soon as the frame is on screen
+    // (see [com.music.bitchord.data.FirstFrame]), which is while the listener is
+    // still reading the welcome - so the slide away lands on a drawn app, and a
+    // brand-new install no longer pays for the feed page before it sees a page
+    // that needs nothing. On every later launch there is no welcome, so this is
+    // false from the first frame and nothing changes.
+    val firstFrameDrawn by com.music.bitchord.data.FirstFrame.drawn.collectAsStateWithLifecycle()
+    val holdHomeForFirstFrame = onboardingVisible && !firstFrameDrawn
 
     // ---- Diwali (greeting once after the welcome, golden home wordmark) ----
     // Indian users only, by the device timezone alone, and only on Diwali
@@ -3675,7 +3687,12 @@ private fun BitChordApp(
                                 },
                             )
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                            TAB_HOME -> HomeScreen(
+                            // Held for one frame on a first launch - see
+                            // [holdHomeForFirstFrame]. An empty page area for
+                            // that frame, then the page itself.
+                            TAB_HOME -> if (holdHomeForFirstFrame) {
+                                Box(Modifier.fillMaxSize())
+                            } else HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
