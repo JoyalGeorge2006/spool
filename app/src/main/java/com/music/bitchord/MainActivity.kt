@@ -641,7 +641,21 @@ private fun BitChordApp(
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
         // The Radio page is one request of its own, and only for a signed-in
         // listener: signed out it shows the way in instead.
-        if (selectedTab == TAB_RADIO) viewModel.onMixesShown()
+        if (selectedTab == TAB_RADIO) {
+            // Timed from the tap: how long until the first station tile, and
+            // until its cover, is what "the Radio tab is slow" means. Reset
+            // first, so a second visit in the same process is timed again.
+            com.music.bitchord.data.LoadMarks.reset("radio.tap")
+            com.music.bitchord.data.LoadMarks.begin("radio.tap")
+            viewModel.onMixesShown()
+            // The page's own marks land after this frame, and the diagnostics
+            // file is written at the first one. Written again a few seconds
+            // later, so a probe reading the file gets the whole visit.
+            launch {
+                kotlinx.coroutines.delay(9_000)
+                com.music.bitchord.data.StartupTrace.dump(context)
+            }
+        }
     }
     // AppCompat recreates this activity when the per-app language changes,
     // while the ViewModel survives with errors resolved in the old language.
@@ -1028,6 +1042,16 @@ private fun BitChordApp(
             ?: AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    // The Radio page is fetched once in the background, after Home's own feed
+    // has landed: the first tap on the tab then finds the page already there
+    // instead of waiting for a browse. Delayed, and only for a signed-in
+    // listener — the tab is account-only, and nothing may compete with the
+    // first screen for the connection.
+    LaunchedEffect(homeState, signedIn) {
+        if (!signedIn || homeState !is UiState.Success) return@LaunchedEffect
+        kotlinx.coroutines.delay(3_000)
+        viewModel.prefetchMixes()
+    }
     val homeSignInBannerDismissed by AppSettings.homeSignInBannerDismissed.collectAsStateWithLifecycle()
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
