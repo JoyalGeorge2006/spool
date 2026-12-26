@@ -363,6 +363,15 @@ object YtMusicRepository {
     )
 
     /**
+     * One answer to the search field's suggestion request: the completions to
+     * offer, and the few entity rows that came with them.
+     */
+    data class SearchSuggestionPage(
+        val queries: List<String>,
+        val rows: List<SearchResult>,
+    )
+
+    /**
      * Fetches only the first search page. Publishing it immediately keeps the
      * search responsive; the UI asks [searchContinuation] for later pages as
      * the listener reaches the end of the list.
@@ -406,8 +415,16 @@ object YtMusicRepository {
      * which tab it is then run against is the user's to pick afterwards.
      */
     suspend fun searchSuggestions(input: String): Result<List<String>> =
+        searchSuggestionPage(input).map { it.queries }
+
+    /**
+     * The suggestion request's whole answer — completions and the entity rows
+     * that arrive with them. See [SearchSuggestionPage].
+     */
+    suspend fun searchSuggestionPage(input: String): Result<SearchSuggestionPage> =
         call("suggest") {
-            InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
+            val page = InnertubeParser.parseSearchSuggestionPage(Innertube.searchSuggestions(input))
+            SearchSuggestionPage(page.queries, page.rows)
         }
 
     /**

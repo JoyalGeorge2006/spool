@@ -50,6 +50,12 @@ object InnertubeParser {
     data class SearchPage(val rows: List<SearchResult>, val continuation: String?)
 
     /**
+     * One answer to the search field's suggestion request: the completions to
+     * offer, and the few entity rows that came with them.
+     */
+    data class SearchSuggestionPage(val queries: List<String>, val rows: List<SearchResult>)
+
+    /**
      * Search results are heterogeneous: songs carry a videoId, while albums,
      * artists and playlists carry a browseId plus a page type. Both arrive as
      * `musicResponsiveListItemRenderer`, so each row is classified on the way out.
@@ -124,10 +130,9 @@ object InnertubeParser {
      * Two sections come back. The first is what this reads: query strings, as
      * `searchSuggestionRenderer`. The second — present signed in, and for
      * some terms signed out — is entity rows for songs and artists, as the
-     * same `musicResponsiveListItemRenderer` a search result uses. Those are
-     * deliberately ignored: what the field is being filled in with is a
-     * query, and a row that navigates straight to a track instead is a
-     * different feature with a different tap target.
+     * same `musicResponsiveListItemRenderer` a search result uses. This
+     * function is only the queries; [parseSearchSuggestionPage] reads both,
+     * which is what the dropdown uses.
      *
      * `searchEndpoint.query` is preferred over the display text because the
      * display text arrives split into runs purely so the typed prefix can be
@@ -141,6 +146,39 @@ object InnertubeParser {
                 query.takeIf { it.isNotBlank() }
             }
             .distinct()
+
+    /**
+     * Everything a `music/get_search_suggestions` response holds: the query
+     * completions, and the entity rows the same response carries.
+     *
+     * The rows are parsed with the same code a search page's rows go through,
+     * so a card reached from the dropdown is the same row it would have been
+     * as a result. There are only a handful of them — three or so, where a
+     * search page carries thirty — but they arrive with the completions, in a
+     * response a fraction of the size of a search: showing them at once is
+     * what the typeahead dropdown can do while the heavier search it also
+     * starts is still in flight.
+     */
+    fun parseSearchSuggestionPage(response: JsonObject): SearchSuggestionPage {
+        val rows = collectRenderers(response, "musicResponsiveListItemRenderer")
+            .mapNotNull { renderer ->
+                parseBrowseItem(renderer)?.let(SearchResult::Browse)
+                    // The All tab stays music-only, exactly as it does for a
+                    // search page: a music-video upload belongs to the Videos
+                    // tab, and the dropdown has no tab of its own.
+                    ?: parseResponsiveListItem(renderer)?.takeIf { !it.isVideo }?.let(SearchResult::Track)
+            }
+            // Two rows can name the same track — the dropdown keys its list by
+            // video id, so a repeat here would be a repeated key there.
+            .distinctBy { row ->
+                when (row) {
+                    is SearchResult.Browse -> "b:${row.item.browseId}"
+                    is SearchResult.Track -> "v:${row.song.videoId}"
+                    is SearchResult.TopTrack -> "v:${row.song.videoId}"
+                }
+            }
+        return SearchSuggestionPage(parseSearchSuggestions(response), rows)
+    }
 
     /** Depth-first collection of a named renderer, preserving document order. */
     private fun collectRenderers(root: JsonElement, name: String): List<JsonObject> {

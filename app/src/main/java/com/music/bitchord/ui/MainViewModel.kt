@@ -102,6 +102,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -224,6 +225,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var searchSubmitted = false
 
     /**
+     * The text [_typeaheadResults] belongs to.
+     *
+     * Two answers publish there: the suggestion response's own few entity rows,
+     * and the typeahead search's longer list. This is what keeps the longer one
+     * from being overwritten by the shorter one arriving after it.
+     */
+    private var typeaheadFor: String? = null
+
+    /**
      * What the search page offers while a query is being typed, led by the
      * query itself.
      *
@@ -313,6 +323,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a time.
      */
     private val suggestRequests = MutableSharedFlow<String>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /**
+     * Completions asked for at once, with no debounce behind them.
+     *
+     * The timer on [suggestRequests] is there to collapse a burst of
+     * keystrokes into one request. The first character typed into an empty
+     * field has no burst behind it to collapse — nothing was typed before it —
+     * so making it wait [SUGGEST_DEBOUNCE_MS] only delays the list that opening
+     * the field was for. Later characters in the same word still go through
+     * [suggestRequests] and its timer.
+     */
+    private val instantSuggestRequests = MutableSharedFlow<String>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
@@ -2874,6 +2899,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchSubmitted = true
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
+        typeaheadFor = null
         // Picking a suggestion or history item is deliberate, but it must NOT
         // pollute the user's YTMusic server-side search history — only an
         // explicit keyboard submission should do that.  Use the anonymous
@@ -2886,11 +2912,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() = SearchHistory.clear()
 
     fun onQueryChange(newValue: String) {
+        val previous = _query.value
         _query.value = newValue
         if (newValue.isBlank()) {
             searchSubmitted = false
             _suggestions.value = emptyList()
             _typeaheadResults.value = emptyList()
+            typeaheadFor = null
             _results.value = null
             addonSearchJob?.cancel()
             _addonResults.value = null
@@ -2908,7 +2936,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_searchSource.value != SearchSource.YOUTUBE) return
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
-        suggestRequests.tryEmit(newValue)
+        // The first character of a fresh field skips the debounce: see
+        // [instantSuggestRequests].
+        if (previous.isBlank()) instantSuggestRequests.tryEmit(newValue)
+        else suggestRequests.tryEmit(newValue)
     }
 
     /**
@@ -2921,6 +2952,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchSubmitted = true
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
+        typeaheadFor = null
         if (_searchSource.value == SearchSource.ADDONS) {
             runAddonSearch(q)
             return
@@ -2976,6 +3008,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _searchSource.value = source
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
+        typeaheadFor = null
         _searchScrollReset.value += 1
         when (source) {
             SearchSource.LIBRARY -> loadLibrarySongs()
@@ -3176,17 +3209,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // the results the user is by then reading.
         fun stillWanted(input: String) = _query.value == input && !searchSubmitted
 
-        suggestRequests
-            .debounce(SUGGEST_DEBOUNCE_MS)
+        // Two doors into one collector: the timed one for a burst of
+        // keystrokes, and the immediate one for the first character of a fresh
+        // field. [collectLatest] makes the newest request the only one that
+        // can land, whichever door it came through.
+        merge(
+            suggestRequests.debounce(SUGGEST_DEBOUNCE_MS),
+            instantSuggestRequests,
+        )
             .collectLatest { input ->
                 if (!stillWanted(input)) return@collectLatest
                 val generation = Innertube.listenerGeneration
-                val fetched = YtMusicRepository.searchSuggestions(input).getOrNull()
+                val page = YtMusicRepository.searchSuggestionPage(input).getOrNull()
                     ?: return@collectLatest
                 // Asked again on the way back; the field is live throughout.
                 if (!stillWanted(input) || generation != Innertube.listenerGeneration) return@collectLatest
                 _suggestions.value = listOf(input) +
-                    fetched.filterNot { it.equals(input, ignoreCase = true) }
+                    page.queries.filterNot { it.equals(input, ignoreCase = true) }
+                // The same answer carries a few entity rows. They are in hand
+                // now, while the typeahead search the other pipeline started
+                // is still a round trip away, so the dropdown gets something
+                // playable immediately and the longer list replaces it later.
+                if (typeaheadFor != input && page.rows.isNotEmpty()) {
+                    _typeaheadResults.value = page.rows.take(TYPEAHEAD_MAX_RESULTS)
+                }
             }
     }
 
@@ -3197,11 +3243,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     @OptIn(FlowPreview::class)
     private fun startTypeaheadMediaPipeline() = viewModelScope.launch {
-        suggestRequests
+        // Both doors again, for the same reason as [startSuggestPipeline]: the
+        // first character of a fresh field goes through the immediate one, and
+        // a one-character query still deserves its media rows. The debounce is
+        // unchanged, so this pipeline fires exactly when it did before.
+        merge(suggestRequests, instantSuggestRequests)
             .debounce(TYPEAHEAD_MEDIA_DEBOUNCE_MS)
             .collectLatest { input ->
                 if (input.isBlank()) {
                     _typeaheadResults.value = emptyList()
+                    typeaheadFor = null
                     return@collectLatest
                 }
                 // Only show media results while the user is still typing — not
@@ -3211,6 +3262,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // typeahead dropdown under an already-committed search.
                 if (searchSubmitted) {
                     _typeaheadResults.value = emptyList()
+                    typeaheadFor = null
                     return@collectLatest
                 }
                 val generation = Innertube.listenerGeneration
@@ -3222,9 +3274,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // If the field moved on, drop the result silently.
                 if (_query.value != input) {
                     _typeaheadResults.value = emptyList()
+                    typeaheadFor = null
                     return@collectLatest
                 }
+                // This answer is a full search page for the exact text in the
+                // field, on the All tab — the same request a commit of that
+                // text would make. Hand it to the cache so pressing Enter (or
+                // picking the text off the list) paints these rows in the same
+                // frame instead of holding a spinner through another round
+                // trip. The rows kept are all of them, not the [TYPEAHEAD_MAX_RESULTS]
+                // the dropdown shows: the committed page is the full first page.
+                result?.takeIf { it.rows.isNotEmpty() }?.let { page ->
+                    searchCache.put(
+                        cacheKey(input, SearchFilter.ALL),
+                        SearchCacheEntry(page.rows, page.continuation),
+                    )
+                }
                 // Cap results so the dropdown doesn't grow unbounded.
+                typeaheadFor = input
                 _typeaheadResults.value = result?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
             }
     }
@@ -3383,8 +3450,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          * wants to be as short as it can be while still collapsing a burst:
          * long enough that "cold" isn't four lookups, short enough that the
          * list is up by the time the thumb has left the key.
+         *
+         * 120 ms: still longer than the gap between two keys of someone typing
+         * at 90 ms a key, so a burst still collapses to one request (measured
+         * on the flow arrangement itself), and 60 ms less waiting on every
+         * query than the 180 ms it was.
          */
-        const val SUGGEST_DEBOUNCE_MS = 180L
+        const val SUGGEST_DEBOUNCE_MS = 120L
 
         /**
          * Debounce for the parallel media-search pipeline. Slightly longer than
