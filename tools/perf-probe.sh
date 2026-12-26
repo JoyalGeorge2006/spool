@@ -56,9 +56,24 @@ adb shell am force-stop "$PKG"
 sleep 2
 adb shell am start -W -n "$PKG/com.music.bitchord.MainActivity" > "$OUT/fresh-start.txt" 2>&1
 cat "$OUT/fresh-start.txt"
+# The app's own clock, measured on the state that is actually different.
+# am's WaitTime above is where the tool stops waiting for the activity to
+# report itself drawn - on a loaded emulator that is a give-up time, not a
+# first frame, and the two were being read as the same number. The app
+# writes the first frame itself, at the draw, into the same file phase 2
+# reads. Wait for the file rather than sampling at a fixed moment: an empty
+# read would look like "no marks" when the truth is "not yet".
+for wait in $(seq 1 20); do
+  adb shell test -s "/sdcard/Android/data/$PKG/files/diag/startup.txt" >/dev/null 2>&1 && break
+  sleep 1
+done
+marks > "$OUT/fresh-marks.txt" 2>&1 || true
 # Long enough for an ANR to be raised and written down, if one is coming.
 sleep 20
 adb exec-out screencap -p > "$OUT/fresh-screen.png" || true
+# The app writes the file a second time twelve seconds after the first
+# frame, which is when the load marks (cache, feed, covers) are in it.
+marks > "$OUT/fresh-marks-late.txt" 2>&1 || true
 adb logcat -d > "$OUT/fresh-logcat.txt" 2>/dev/null || true
 grep -n -A40 "ANR in" "$OUT/fresh-logcat.txt" | head -80 || true
 # Android's own record of what the main thread was doing when it stopped
@@ -143,4 +158,25 @@ if fresh.exists():
     wait = re.search(r'WaitTime:\s*(\d+)', text)
     print(f'fresh install: {status.group(1) if status else "?"}'
           f', WaitTime {wait.group(1) if wait else "?"} ms')
+
+# The clean install's own numbers. Until this existed, the only clean-install
+# figure was am's WaitTime, which is a give-up time on a loaded host and was
+# being compared against the used install's first frame as if it were the same
+# measurement. This prints the app's own first frame beside the splits, so the
+# two states can be read against each other.
+fresh_marks = out / 'fresh-marks-late.txt'
+if not fresh_marks.exists() or fresh_marks.stat().st_size == 0:
+    fresh_marks = out / 'fresh-marks.txt'
+if fresh_marks.exists():
+    lines = fresh_marks.read_text(errors='replace').splitlines()
+    wanted = ('first.frame', 'oncreate.end', 'compose.start', 'activity.start',
+              'authstore', 'settings', 'load.cold.start')
+    found = [line.strip() for line in lines
+             if any(line.strip().startswith(w + '=') for w in wanted)]
+    if found:
+        print('fresh install, the app\'s own marks:')
+        for line in found:
+            print('   ' + line)
+    else:
+        print('fresh install: no marks in the trace file (the app did not reach a first frame)')
 PY
