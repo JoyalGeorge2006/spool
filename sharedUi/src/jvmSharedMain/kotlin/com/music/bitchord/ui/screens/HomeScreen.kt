@@ -265,6 +265,9 @@ fun HomeScreen(
                 contentPadding
             },
         ) {
+            // The list is declaring its items. Nothing below this line has run
+            // yet, so the gap to home.measured is the list's own first pass.
+            LoadMarks.emit("home.listcontent", LoadMarks.since("app.start") ?: 0L)
             if (title != null && (showTitle || festiveLogo)) {
                 item {
                     HomeTitle(
@@ -319,6 +322,7 @@ fun HomeScreen(
             when (state) {
                 is UiState.Loading -> {
                     if (recentlyPlayedLoading) recentsPlaceholder(onHistoryClick)
+                    LoadMarks.emit("home.skeleton", LoadMarks.since("app.start") ?: 0L)
                     feedSkeleton()
                 }
                 is UiState.Error -> item {
