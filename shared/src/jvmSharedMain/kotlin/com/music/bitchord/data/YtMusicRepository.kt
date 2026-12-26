@@ -414,16 +414,16 @@ object YtMusicRepository {
      * field's typeahead. Unfiltered on purpose: a suggestion is a query, and
      * which tab it is then run against is the user's to pick afterwards.
      */
-    suspend fun searchSuggestions(input: String): Result<List<String>> =
-        searchSuggestionPage(input).map { it.queries }
+    suspend fun searchSuggestions(input: String, anonymous: Boolean = true): Result<List<String>> =
+        searchSuggestionPage(input, anonymous).map { it.queries }
 
     /**
      * The suggestion request's whole answer — completions and the entity rows
      * that arrive with them. See [SearchSuggestionPage].
      */
-    suspend fun searchSuggestionPage(input: String): Result<SearchSuggestionPage> =
+    suspend fun searchSuggestionPage(input: String, anonymous: Boolean = true): Result<SearchSuggestionPage> =
         call("suggest") {
-            val page = InnertubeParser.parseSearchSuggestionPage(Innertube.searchSuggestions(input))
+            val page = InnertubeParser.parseSearchSuggestionPage(Innertube.searchSuggestions(input, anonymous))
             SearchSuggestionPage(page.queries, page.rows)
         }
 

@@ -3892,6 +3892,8 @@ private fun BitChordApp(
                                 floatingTitle = true,
                                 listState = exploreListState,
                                 onCategoryClick = viewModel::openMoodGenre,
+                                // Covers are asked for as rows reach the screen, not all at once.
+                                onRowsShown = { row -> viewModel.ensureMoodArtwork(row) },
                                 onRetry = viewModel::loadExplore,
                                 refreshing = MainViewModel.Feed.EXPLORE in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },

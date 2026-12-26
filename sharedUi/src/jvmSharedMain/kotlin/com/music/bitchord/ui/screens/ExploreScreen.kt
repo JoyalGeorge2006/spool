@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,16 @@ fun ExploreScreen(
     state: UiState<List<MoodGenreSection>>,
     listState: LazyListState,
     onCategoryClick: (MoodGenre) -> Unit,
+    /**
+     * The cards a row is showing, reported as each row is first composed.
+     *
+     * Explore asks for a category's cover by reading the first playlist behind
+     * it, which is a full browse page - 1.0 to 3.0 MB measured for one category.
+     * A phone draws six cards, so asking for the whole grid at once was
+     * thirty-nine of those, roughly 90 MB, on every cold start. This is what
+     * lets the screen ask only for what it shows.
+     */
+    onRowsShown: (List<MoodGenre>) -> Unit = {},
     onRetry: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
@@ -139,7 +150,7 @@ fun ExploreScreen(
                                 .distinctBy { it.browseId to it.params }
                                 .chunked(columns)
                             items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }, contentType = { "explore-row" }) { row ->
-                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick, onRowsShown = onRowsShown)
                             }
                         }
                     }
@@ -173,7 +184,11 @@ private fun MoodGenreRow(
     row: List<MoodGenre>,
     columns: Int,
     onCategoryClick: (MoodGenre) -> Unit,
+    onRowsShown: (List<MoodGenre>) -> Unit = {},
 ) {
+    // Once per row that reaches the screen: the grid asks for a cover when its
+    // row is actually shown, not when the page loads.
+    LaunchedEffect(Unit) { onRowsShown(row) }
     Row(
         horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
         modifier = Modifier
@@ -209,7 +224,7 @@ private fun MoodGenreCard(
  * The artwork-led category card: the category's real cover fills it edge to
  * edge, the name sits bottom-left in white over a soft left-to-right shade.
  * No duotone and no colour stripe - the artwork leads. Until the cover
- * resolves (MainViewModel.loadMoodGenreArtwork) the card draws the
+ * resolves (MainViewModel.ensureMoodArtwork) the card draws the
  * category's service colour, dimmed toward black so the label still reads;
  * that tint is a loading state, never the intended final look.
  *

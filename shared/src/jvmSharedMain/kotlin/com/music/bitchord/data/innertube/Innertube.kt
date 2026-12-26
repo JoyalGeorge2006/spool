@@ -925,9 +925,25 @@ object Innertube {
      * no shelves, thumbnails or playback endpoints in it, which is what makes
      * it affordable per keystroke where a search is not.
      */
-    suspend fun searchSuggestions(input: String): JsonObject =
-        postMusic("music/get_search_suggestions", region = searchRegion) {
-            put("input", input)
+    /**
+     * Anonymous by default, like [searchTypeahead]: a completion is a property
+     * of the query, not of the listener, so it does not need the session.
+     *
+     * The signed-in path is the slower one twice over. Every request through
+     * [postMusic] waits for the session scope - a full music.youtube.com shell,
+     * measured at 383 KB - which is the last thing a keystroke should queue
+     * behind, and it makes typing a signed-in action on the account's side of
+     * the connection pool while Home and the library are loading.
+     */
+    suspend fun searchSuggestions(input: String, anonymous: Boolean = true): JsonObject =
+        if (anonymous) {
+            postMusicAnonymous("music/get_search_suggestions", region = searchRegion) {
+                put("input", input)
+            }
+        } else {
+            postMusic("music/get_search_suggestions", region = searchRegion) {
+                put("input", input)
+            }
         }
 
     /**

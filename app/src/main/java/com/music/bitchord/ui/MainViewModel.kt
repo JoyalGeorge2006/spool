@@ -15,6 +15,8 @@ import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.HomeFeedCache
 import com.music.bitchord.data.LoadMarks
+import com.music.bitchord.data.ExploreArtworkCache
+import com.music.bitchord.data.MusicRegion
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
@@ -2158,38 +2160,104 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (generation != Innertube.listenerGeneration || requestId != exploreRequestId) return
         _explore.value = state
-        (state as? UiState.Success)?.data?.let { loadMoodGenreArtwork(it, generation, requestId) }
+        (state as? UiState.Success)?.data?.let { sections ->
+            paintKnownMoodArtwork(generation)
+            // The cards the first screen shows, and no more. The rest are asked
+            // for as their rows scroll in - see [ensureMoodArtwork].
+            ensureMoodArtwork(
+                sections.flatMap(MoodGenreSection::items).take(EXPLORE_ARTWORK_FIRST_SCREEN),
+                generation,
+            )
+        }
+    }
+
+    /** Covers already resolved, by [ExploreArtworkCache] key. */
+    private val moodArtwork = mutableMapOf<String, String>()
+
+    /** Covers asked for and not yet answered, so a row that scrolls back does not ask twice. */
+    private val moodArtworkInFlight = mutableSetOf<String>()
+
+    private var moodArtworkCacheRead = false
+
+    private fun moodArtworkKey(item: MoodGenre): String =
+        ExploreArtworkCache.key(MusicRegion.country, item.browseId, item.params)
+
+    private fun moodArtworkFile(): File = File(getApplication<Application>().filesDir, EXPLORE_ARTWORK_FILE)
+
+    /** Paints every cover the disk already knows, before any request is made. */
+    private suspend fun paintKnownMoodArtwork(generation: Long) {
+        if (!moodArtworkCacheRead) {
+            val stored = withContext(Dispatchers.IO) { ExploreArtworkCache.read(moodArtworkFile()) }
+            moodArtworkCacheRead = true
+            stored.forEach { (key, url) -> moodArtwork.putIfAbsent(key, url) }
+        }
+        if (moodArtwork.isNotEmpty()) applyMoodArtwork(generation)
     }
 
     /**
-     * Category buttons do not carry thumbnails themselves. Resolve a small
-     * number at a time from the shelves they open, so the grid gains real art
-     * without saturating the browse client or delaying the category list.
+     * Resolves covers for the categories the grid is showing, and only those.
+     *
+     * A category's cover is borrowed from the first playlist behind it, which
+     * costs a full browse page - measured at 1.0 to 3.0 MB for one category,
+     * about 2.4 MB typical. Asking for every category on the page was
+     * thirty-nine of those, roughly 90 MB, on a phone that draws six cards, and
+     * again after every restart because the shelf cache is in memory only. The
+     * grid now asks as rows scroll in, remembers each answer on disk, and never
+     * asks for the same category twice.
      */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>, generation: Long, requestId: Long) {
+    fun ensureMoodArtwork(items: List<MoodGenre>, generation: Long = Innertube.listenerGeneration) {
+        if (items.isEmpty()) return
+        val wanted = buildList {
+            items.forEach { item ->
+                val key = moodArtworkKey(item)
+                if (moodArtwork[key] == null && moodArtworkInFlight.add(key)) add(item)
+            }
+        }
+        if (wanted.isEmpty()) return
         viewModelScope.launch(Innertube.listenerContext(generation)) {
-            val limiter = Semaphore(4)
+            // Two at a time rather than four: these are the largest responses
+            // the app asks for, and the connection pool is the same one Home
+            // and Search are using.
+            val limiter = Semaphore(EXPLORE_ARTWORK_PARALLELISM)
             coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
+                wanted.forEach { item ->
                     launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        if (generation != Innertube.listenerGeneration || requestId != exploreRequestId) return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
-                        })
+                        val key = moodArtworkKey(item)
+                        val artwork = runCatching {
+                            limiter.withPermit {
+                                YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
+                            }
+                        }.getOrNull()
+                        moodArtworkInFlight.remove(key)
+                        if (artwork == null || generation != Innertube.listenerGeneration) return@launch
+                        moodArtwork[key] = artwork
+                        applyMoodArtwork(generation)
+                        withContext(Dispatchers.IO) { ExploreArtworkCache.write(moodArtworkFile(), moodArtwork) }
                     }
                 }
             }
         }
+    }
+
+    /** Fills in every card whose cover is now known, leaving the rest as they are. */
+    private fun applyMoodArtwork(generation: Long) {
+        if (generation != Innertube.listenerGeneration) return
+        val current = (_explore.value as? UiState.Success)?.data ?: return
+        val hasNew = current.any { section ->
+            section.items.any { it.thumbnailUrl == null && moodArtwork[moodArtworkKey(it)] != null }
+        }
+        if (!hasNew) return
+        _explore.value = UiState.Success(
+            current.map { section ->
+                section.copy(
+                    items = section.items.map { item ->
+                        item.thumbnailUrl?.let { item }
+                            ?: moodArtwork[moodArtworkKey(item)]?.let { item.copy(thumbnailUrl = it) }
+                            ?: item
+                    },
+                )
+            },
+        )
     }
 
     fun openMoodGenre(item: MoodGenre) {
@@ -3427,6 +3495,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The last Radio page this listener was shown — see [MixesCache]. */
         private const val MIXES_FILE = "mixes_v1.json"
+
+        /** The covers Explore's category cards resolved to — see [ExploreArtworkCache]. */
+        private const val EXPLORE_ARTWORK_FILE = "explore_artwork_v1.json"
+
+        /**
+         * How many category covers the first screen asks for. A phone shows six
+         * cards; the rest are asked for as their rows scroll in.
+         */
+        private const val EXPLORE_ARTWORK_FIRST_SCREEN = 8
+
+        /** How many category pages are read at once for their covers. */
+        private const val EXPLORE_ARTWORK_PARALLELISM = 2
 
         /** How many plays "Jump back in" shows, the same count the history shelf uses. */
         private const val RECENTS_LIMIT = 20
