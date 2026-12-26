@@ -1955,33 +1955,108 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var mixesRequested = false
     private var mixesRequestId = 0L
     private var mixesRequestedFor: String? = null
+    private var mixesPrefetchedFor: String? = null
 
     fun loadMixes() {
         mixesRequested = true
         mixesRequestedFor = listenerKey()
-        _mixes.value = UiState.Loading
+        // A page already on screen keeps it. Blanking to Loading is what turned
+        // a failed refresh into an empty Radio tab, and it is also what made
+        // every cold visit start at a skeleton when a stored page existed.
+        if (_mixes.value !is UiState.Success) _mixes.value = UiState.Loading
+        val identity = listenerKey()
         val generation = Innertube.listenerGeneration
         viewModelScope.launch(Innertube.listenerContext(generation)) {
-            if (generation == Innertube.listenerGeneration) fetchMixes(generation)
+            if (generation != Innertube.listenerGeneration) return@launch
+            // The stored page first, then the live one. The Radio tab was the
+            // only feed with no stored copy, so a cold visit drew a skeleton and
+            // waited for one browse (two when the app's language is not
+            // English) before a single station tile existed.
+            val cacheFile = File(getApplication<Application>().filesDir, MIXES_FILE)
+            val cached = withContext(Dispatchers.IO) {
+                com.music.bitchord.data.MixesCache.read(cacheFile, identity)
+            }
+            if (cached != null &&
+                generation == Innertube.listenerGeneration &&
+                identity == listenerKey() &&
+                _mixes.value !is UiState.Success
+            ) {
+                _mixes.value = UiState.Success(cached)
+                com.music.bitchord.data.LoadMarks.emit(
+                    "radio.cache-painted",
+                    com.music.bitchord.data.LoadMarks.since("radio.tap") ?: 0L,
+                )
+            }
+            fetchMixes(generation)
+        }
+    }
+
+    /**
+     * Fetches the Radio page's mixes once, in the background, so the first tap
+     * on the tab finds the page already there.
+     *
+     * Called after Home's own feed has landed: it must not compete with the
+     * first screen for the connection, and the tap path is unchanged if it
+     * never runs. A listener whose page has already been asked for is left
+     * alone, and a different listener asks again.
+     */
+    fun prefetchMixes() {
+        if (!_signedIn.value) return
+        val identity = listenerKey()
+        if (mixesRequested && mixesRequestedFor == identity) return
+        if (mixesPrefetchedFor == identity) return
+        mixesPrefetchedFor = identity
+        mixesRequested = true
+        mixesRequestedFor = identity
+        val generation = Innertube.listenerGeneration
+        viewModelScope.launch(Innertube.listenerContext(generation)) {
+            if (generation != Innertube.listenerGeneration) return@launch
+            fetchMixes(generation)
         }
     }
 
     /**
      * Call when the Radio tab becomes visible, and again whenever the account
      * may have changed; loads only the first time, or for a different listener.
+     * A visit whose earlier load failed asks again, as Explore does.
      */
     fun onMixesShown() {
         if (!_signedIn.value) return
-        if (!mixesRequested || mixesRequestedFor != listenerKey()) loadMixes()
+        if (!mixesRequested || mixesRequestedFor != listenerKey() || _mixes.value is UiState.Error) {
+            loadMixes()
+        }
     }
 
     private suspend fun fetchMixes(generation: Long) {
         val requestId = ++mixesRequestId
+        val identity = listenerKey()
+        com.music.bitchord.data.LoadMarks.begin("radio.feed")
         val state = YtMusicRepository.mixedForYouKeyed().fold(
-            onSuccess = { UiState.Success(it) },
-            onFailure = { UiState.Error(it.friendly()) },
+            onSuccess = { mixes ->
+                com.music.bitchord.data.LoadMarks.end("radio.feed", "radio.feed")
+                // Stored for the next cold visit, keyed by the listener it was
+                // fetched for.
+                withContext(Dispatchers.IO) {
+                    com.music.bitchord.data.MixesCache.write(
+                        File(getApplication<Application>().filesDir, MIXES_FILE),
+                        identity,
+                        mixes,
+                    )
+                }
+                UiState.Success(mixes)
+            },
+            onFailure = { failure ->
+                com.music.bitchord.data.LoadMarks.emit(
+                    "radio.feed-failed",
+                    com.music.bitchord.data.LoadMarks.since("radio.feed") ?: 0L,
+                )
+                UiState.Error(failure.friendly())
+            },
         )
         if (generation != Innertube.listenerGeneration || requestId != mixesRequestId) return
+        // A failure with a page already on screen is a refresh that did not
+        // land, not a page that cannot load.
+        if (state is UiState.Error && _mixes.value is UiState.Success) return
         _mixes.value = state
     }
 
@@ -3213,6 +3288,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The last feed this listener was shown — see [HomeFeedCache]. */
         private const val HOME_FEED_FILE = "home_feed_v1.json"
+
+        /** The last Radio page this listener was shown — see [MixesCache]. */
+        private const val MIXES_FILE = "mixes_v1.json"
 
         /** How many plays "Jump back in" shows, the same count the history shelf uses. */
         private const val RECENTS_LIMIT = 20

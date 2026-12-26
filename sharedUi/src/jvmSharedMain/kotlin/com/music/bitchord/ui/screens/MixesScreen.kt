@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.LoadMarks
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.KeyedMix
@@ -93,6 +94,13 @@ fun MixesScreen(
     onDeepCuts: (() -> Unit)? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
+    // The tab's first frame, then its content: timed from the tap, begun in the
+    // activity. The skeleton landing is one number; a station tile on screen is
+    // the one a listener is waiting for.
+    LoadMarks.emit("radio.frame1", LoadMarks.since("radio.tap") ?: 0L)
+    if (state is UiState.Success) {
+        LoadMarks.emit("radio.firstdraw", LoadMarks.since("radio.tap") ?: 0L)
+    }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -206,14 +214,18 @@ private fun StationGrid(
             if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
         }
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-            tiles.chunked(columns).forEach { row ->
+            tiles.chunked(columns).forEachIndexed { rowIndex, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
-                    row.forEach { (item, click) ->
+                    row.forEachIndexed { columnIndex, (item, click) ->
                         StationTile(
                             item = item,
                             onClick = click,
                             onLongPress = onItemLongPress?.let { { it(item) } },
                             modifier = Modifier.weight(1f),
+                            // The grid's top-left tile: the first station a
+                            // listener sees, and what "time to the first tile"
+                            // is measured to.
+                            isFirst = rowIndex == 0 && columnIndex == 0,
                         )
                     }
                     // Keeps a short last row's tiles the same size as the rest.
@@ -241,7 +253,10 @@ private fun StationTile(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** The grid's first tile, whose placement and cover are timed. */
+    isFirst: Boolean = false,
 ) {
+    if (isFirst) LoadMarks.emit("radio.tile1", LoadMarks.since("radio.tap") ?: 0L)
     val shape = RoundedCornerShape(TILE_CORNER)
     Box(
         modifier = modifier
@@ -267,6 +282,9 @@ private fun StationTile(
                 model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = {
+                    if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
