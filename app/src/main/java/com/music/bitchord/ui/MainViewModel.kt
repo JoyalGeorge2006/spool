@@ -2106,6 +2106,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // is on its way.
                 if (homeHasRecents()) _homeRecentlyPlayedLoading.value = false
             }
+            // Jump back in is this phone's own listening, so it does not wait
+            // for a request. It used to be painted only once the feed came
+            // back, which made a local shelf arrive last, behind the network.
+            if (paintLocalRecents()) _homeRecentlyPlayedLoading.value = false
             launch {
                 try {
                     com.music.bitchord.data.LoadMarks.begin("home.feed")
