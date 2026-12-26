@@ -242,6 +242,7 @@ import com.music.bitchord.playback.loadAutoplayTracks
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.BoundedQueuePlanner
 import com.music.bitchord.playback.playBoundedContext
+import com.music.bitchord.perf.PerfTrace
 import com.music.bitchord.playback.contextEntryKey
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
@@ -365,6 +366,7 @@ import com.music.bitchord.ui.components.WindowStatusFrost
 import androidx.compose.ui.layout.onSizeChanged
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.PlayerArtWarmup
 import com.music.bitchord.ui.screens.DetailScreen
 import com.music.bitchord.ui.screens.sortedForDetail
 import com.music.bitchord.ui.screens.ExploreScreen
@@ -1327,6 +1329,20 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+
+    // The player's sleeve asks for a different copy of the cover than the mini
+    // bar does (the size is part of the URL), so it used to be a cold network
+    // fetch every time the player opened. Fetch it while the track is still
+    // only playing in the mini player: see [PlayerArtWarmup].
+    val artWarmContext = LocalContext.current.applicationContext
+    LaunchedEffect(player.song?.videoId) {
+        PlayerArtWarmup.warm(artWarmContext, player.song?.thumbnailUrl)
+    }
+    // Tap to sound, end to end: [play-tap] is dropped in playFrom, and this is
+    // the first state in which audio is running.
+    LaunchedEffect(player.isPlaying) {
+        if (player.isPlaying) PerfTrace.once("audio-playing", "play-tap", "audio playing")
+    }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so
     // the transport spends that round trip drawn as though the tap never landed.
@@ -1672,6 +1688,8 @@ private fun BitChordApp(
         boundedContext: Boolean = false,
         continuationToken: String? = null,
     ) {
+        PerfTrace.mark("play-tap")
+        PerfTrace.reset("audio-playing", "player-first-frame")
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
         if (allSongs.getOrNull(allIndex)?.isUnresolvedSpotify == true) return
@@ -1725,6 +1743,7 @@ private fun BitChordApp(
                     c.playSongs(result.timeline, result.startIndex)
                 }
             }
+            PerfTrace.span("play-tap", "player command sent")
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
     }
@@ -4601,9 +4620,9 @@ private fun BitChordApp(
                             onPrevious = { controller?.seekToPrevious() },
                             previousEnabled = player.hasPrevious,
                             onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
+                                { PerfTrace.mark("player-open-tap"); PerfTrace.reset("player-first-frame"); showNowPlaying = true }
                             } else {
-                                playerSheetMotion::open
+                                { PerfTrace.mark("player-open-tap"); PerfTrace.reset("player-first-frame"); playerSheetMotion.open() }
                             },
                             controlsLocked = controlsLocked,
                             onBlockedControl = showHostOnlyNotice,
@@ -5068,7 +5087,12 @@ private fun BitChordApp(
                     val playerMenuHaze = remember { HazeState() }
                     val playerMenuFrost = com.music.bitchord.ui.components.rememberFrostEnabled()
                     Box(
-                        Modifier.then(if (playerMenuFrost) Modifier.hazeSource(playerMenuHaze, zIndex = -1f) else Modifier),
+                        Modifier.then(if (playerMenuFrost) Modifier.hazeSource(playerMenuHaze, zIndex = -1f) else Modifier)
+                            .drawWithContent {
+                                // The first frame the open player actually paints.
+                                PerfTrace.once("player-first-frame", "player-open-tap", "player first frame")
+                                drawContent()
+                            },
                     ) {
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
                             nowPlaying(playerSong)
