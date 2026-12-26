@@ -9,17 +9,20 @@
 # refused by YouTube — which is the case worth measuring, because a page
 # already on screen must survive a request that does not land.
 #
-# Two phases, because the two ways into the tab are different:
+# Everything here waits for the app rather than sleeping a fixed time: the
+# emulator this runs on is software-rendered and takes the best part of a
+# minute to put a debug build's first screen up, and a probe that assumes
+# otherwise measures the emulator, not the app.
 #
-#   A  a cold start, nine seconds of it, then the tap. The prefetch has had its
-#      chance: this is the tab as it behaves once the page is already in hand.
-#   B  the tap two seconds after a cold start, before the prefetch can have
-#      finished: this is the stored copy being painted from disk.
+#   A  the bar is up, then a pause long enough for the prefetch to have landed,
+#      then the tap: the tab as it behaves once the page is already in hand.
+#   B  the tap as soon as the bar is up: the stored copy being painted.
 #
 # Run it with the dev debug APK in apk/.
 set -uo pipefail
 PKG=app.spool.music.dev
 OUT=frames
+UI=/tmp/ui.xml
 mkdir -p "$OUT"
 
 APK=$(ls apk/*x86_64*.apk 2>/dev/null | head -1)
@@ -34,6 +37,76 @@ fi
 # shell user can read: no root, and the same path on any device.
 marks() {
   adb shell cat "/sdcard/Android/data/$PKG/files/diag/startup.txt" 2>/dev/null | tr -d '\r'
+}
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "$UI" >/dev/null 2>&1
+  [ -s "$UI" ]
+}
+
+ui_texts() {
+  dump_ui || return 1
+  python3 - "$UI" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+for t in re.findall(r'text="([^"]*)"', xml):
+    if t.strip():
+        print(t)
+PY
+}
+
+# The centre of the node whose text is exactly $1, if the window has one.
+tap_text() {
+  dump_ui || return 1
+  local pos
+  pos=$(python3 - "$UI" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+want = sys.argv[2]
+for node in re.findall(r'<node[^>]*>', xml):
+    m = re.search(r'text="([^"]*)"', node)
+    if not m or m.group(1) != want:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+        break
+PY
+)
+  [ -n "${pos:-}" ] || return 1
+  # shellcheck disable=SC2086
+  adb shell input tap $pos
+}
+
+# A starved emulator raises "… isn't responding" over the app. Wait it out.
+dismiss_anr() {
+  if ui_texts 2>/dev/null | grep -q "isn't responding"; then
+    echo "dismissing an ANR dialog"
+    tap_text "Wait" || true
+    sleep 3
+  fi
+}
+
+# Waits until one of the given texts is on screen. 3 s per try.
+wait_for_text() {
+  local timeout=$1
+  shift
+  local i
+  for i in $(seq 1 $((timeout / 3))); do
+    dismiss_anr
+    local texts
+    texts=$(ui_texts 2>/dev/null || true)
+    local want
+    for want in "$@"; do
+      if printf '%s\n' "$texts" | grep -qxF "$want"; then
+        return 0
+      fi
+    done
+    sleep 3
+  done
+  return 1
 }
 
 echo "installing $APK (clean)"
@@ -82,82 +155,63 @@ adb shell "run-as $PKG sh -c 'cat > files/mixes_v1.json'" < /tmp/mixes_v1.json
 echo "seeded: $(adb shell run-as "$PKG" ls -l files/mixes_v1.json 2>&1 | tr -d '\r')"
 
 echo "=== onboarding, driven once ==="
-adb shell am start -W -n "$PKG/com.music.bitchord.MainActivity" > "$OUT/first-start.txt" 2>&1
-sleep 12
-for tap in 1 2 3; do
-  adb shell input tap 160 590 || true
-  sleep 5
-done
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-sleep 3
+adb shell am start -n "$PKG/com.music.bitchord.MainActivity" >/dev/null 2>&1
+if wait_for_text 240 "Next" "Skip" "Home"; then
+  for step in 1 2 3 4; do
+    if ui_texts 2>/dev/null | grep -qxF "Home"; then break; fi
+    tap_text "Next" || tap_text "Skip" || true
+    sleep 6
+  done
+  # The last screen offers only Skip once the account step is reached.
+  tap_text "Skip" || true
+  sleep 6
+fi
 adb exec-out screencap -p > "$OUT/after-onboarding.png" || true
-
-# Where the Radio tab is, read off the live window rather than guessed: the
-# bar's five labels are the only text on it.
-radio_tap() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
-  python3 - "$OUT/ui.xml" <<'PY'
-import re, sys
-try:
-    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
-except OSError:
-    sys.exit(0)
-for node in re.findall(r'<node[^>]*>', xml):
-    if 'text="Radio"' not in node and 'content-desc="Radio"' not in node:
-        continue
-    m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if m:
-        x1, y1, x2, y2 = map(int, m.groups())
-        print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-        break
-PY
-}
-
-# The bar's middle tab, for a dump that did not come back with the labels.
-fallback_tap() {
-  local size w h
-  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | awk -F'[: ]+' '{print $NF}')
-  w=${size%x*}
-  h=${size#*x}
-  case "$w$h" in
-    ''|*[!0-9]*) w=320; h=640 ;;
-  esac
-  echo "$((w / 2)) $((h * 96 / 100))"
-}
+echo "after onboarding: $(ui_texts 2>/dev/null | head -8 | tr '\n' '|')"
 
 visit() {
-  local phase="$1" wait_s="$2"
-  echo "=== phase $phase: cold start, tap the Radio tab after ${wait_s}s ==="
+  local phase="$1" settle="$2"
+  echo "=== phase $phase: cold start, then the Radio tab ($settle) ==="
   adb shell am force-stop "$PKG"
   adb logcat -c || true
-  adb shell am start -W -n "$PKG/com.music.bitchord.MainActivity" > "$OUT/$phase-start.txt" 2>&1
-  cat "$OUT/$phase-start.txt"
-  sleep "$wait_s"
-  local pos
-  pos=$(radio_tap)
-  if [ -z "${pos:-}" ]; then
-    pos=$(fallback_tap)
-    echo "no Radio label in the dump; tapping the bar's middle tab at $pos"
-  else
-    echo "Radio label at $pos"
+  adb shell am start -n "$PKG/com.music.bitchord.MainActivity" > "$OUT/$phase-start.txt" 2>&1
+  if ! wait_for_text 240 "Home" "Radio"; then
+    echo "the bar never came up"
+    adb exec-out screencap -p > "$OUT/$phase-nobar.png" || true
+    return
   fi
-  # shellcheck disable=SC2086
-  adb shell input tap $pos || true
+  echo "bar up"
+  if [ "$settle" = "prefetch" ]; then
+    # Long enough for the prefetch to have finished on this emulator.
+    sleep 12
+  fi
+  if ! tap_text "Radio"; then
+    echo "no Radio label to tap"
+    adb exec-out screencap -p > "$OUT/$phase-nolabel.png" || true
+    return
+  fi
+  echo "tapped Radio"
   adb exec-out screencap -p > "$OUT/$phase-tapped.png" || true
-  # The page's own marks are written nine seconds after the tap.
-  sleep 14
+  local i
+  for i in $(seq 1 12); do
+    if marks | grep -q "load.radio.tile1"; then break; fi
+    sleep 3
+  done
+  # The page's marks are written to the file nine seconds after the tap.
+  sleep 12
   marks > "$OUT/$phase-marks.txt" 2>&1
   adb exec-out screencap -p > "$OUT/$phase-radio.png" || true
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "$OUT/$phase-ui.xml" >/dev/null 2>&1
   adb logcat -d 2>/dev/null | grep -iE "SpoolLoad|radio|mixedForYou" > "$OUT/$phase-logcat.txt" || true
+  echo "phase $phase: $(grep -cE 'load.radio' "$OUT/$phase-marks.txt" 2>/dev/null) radio marks"
 }
 
-visit A 9
-visit B 2
+visit A prefetch
+visit B straight
 
 echo "=== summary ==="
 for phase in A B; do
   echo "--- phase $phase"
-  grep -E "^(load\.)?(radio|first\.frame|home\.firstdraw)" "$OUT/$phase-marks.txt" 2>/dev/null || echo "no radio marks in $OUT/$phase-marks.txt"
-  head -20 "$OUT/$phase-marks.txt" 2>/dev/null
+  grep -E "^load\." "$OUT/$phase-marks.txt" 2>/dev/null || echo "no load marks in $OUT/$phase-marks.txt"
 done

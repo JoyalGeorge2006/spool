@@ -90,7 +90,7 @@ jobs:
   probe:
     needs: [build]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
@@ -122,7 +122,7 @@ jobs:
         arch: x86_64
         disable-animations: true
         emulator-boot-timeout: 900
-        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+        emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4
         script: |
           set -x
           adb wait-for-device

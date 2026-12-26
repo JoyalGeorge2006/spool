@@ -4,7 +4,6 @@ import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.ShelfItem
 import java.nio.file.Files
 import kotlin.test.Test
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -51,8 +50,7 @@ class MixesCacheCostTest {
                 val r0 = System.nanoTime()
                 val read = MixesCache.read(file, "listener")
                 readMs = minOf(readMs, (System.nanoTime() - r0) / 1_000_000)
-                assertNotNull(read)
-                assertTrue(read.size == 60)
+                assertTrue(checkNotNull(read).size == 60)
             }
 
             println("mixes-cache: write=${writeMs}ms read=${readMs}ms file=${file.length()}B mixes=60")
