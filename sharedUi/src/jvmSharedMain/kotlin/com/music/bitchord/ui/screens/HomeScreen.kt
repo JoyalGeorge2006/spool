@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.CoverImage
 import com.music.bitchord.ui.components.RowArtwork
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
@@ -1315,9 +1316,11 @@ internal fun ShelfCard(
                         .thumbnailBorder(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
-                    AsyncImage(
-                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-                        contentDescription = null,
+                    // The card's own copy, with the row-size copy of the same
+                    // cover standing in if it is slow — see CoverImage.
+                    CoverImage(
+                        full = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        small = item.thumbnailUrl.artworkAt(ROW_ART_PX),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )

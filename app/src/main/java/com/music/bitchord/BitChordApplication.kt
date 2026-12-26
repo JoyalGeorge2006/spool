@@ -363,6 +363,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
             .crossfade(200)
+            // Debug builds only: one log line per image request — URL, size,
+            // bytes, how long it took, and whether it came from the cache —
+            // which is how the number of cover requests is counted on a device.
+            // Release builds keep the silent loader (the logger's own note: it
+            // costs time and prints URLs). See docs/perf/home-covers-audit.md.
+            .apply { if (BuildConfig.DEBUG) logger(coil3.util.DebugLogger()) }
             .allowHardware(!emulatedGpu)
             .build()
 

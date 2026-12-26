@@ -76,6 +76,7 @@ import com.music.bitchord.data.LoadMarks
 import com.music.bitchord.ui.components.CardArt
 import com.music.bitchord.ui.components.CardGrain
 import com.music.bitchord.ui.components.CardPalette
+import com.music.bitchord.ui.components.CoverImage
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -113,6 +114,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -560,9 +562,11 @@ private fun TopPickCard(
                     CardGrain(Modifier.fillMaxSize())
                 }
                 TopPickKind.FEATURED_ARTIST -> {
-                    AsyncImage(
-                        model = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
-                        contentDescription = null,
+                    // The portrait at the size the card draws, with the row-size
+                    // copy of it standing in if it is slow — see CoverImage.
+                    CoverImage(
+                        full = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
+                        small = pick.images.firstOrNull().croppedAt(ROW_ART_PX).whenArtworkReady(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -683,12 +687,12 @@ private fun ReleaseArt(url: String?, modifier: Modifier, px: Int = HEADER_ART_PX
                     ),
                 ),
         )
-        AsyncImage(
-            model = url.croppedAt(px).whenArtworkReady(),
-            contentDescription = null,
+        CoverImage(
+            full = url.croppedAt(px).whenArtworkReady(),
+            small = url.croppedAt(ROW_ART_PX).whenArtworkReady(),
             // The first card cover on screen: the end of "row to covers drawn",
             // and the only honest way to know the art is actually there.
-            onSuccess = { LoadMarks.emit("topPicks.cover", LoadMarks.since("app.start") ?: 0L) },
+            onFullLoaded = { LoadMarks.emit("topPicks.cover", LoadMarks.since("app.start") ?: 0L) },
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
