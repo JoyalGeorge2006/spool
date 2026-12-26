@@ -21,6 +21,8 @@ import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
+import com.music.bitchord.data.MoodGenresStore
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.Taste
 import com.music.bitchord.data.AppleArtistPhotos
@@ -2129,10 +2131,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadExplore() {
         exploreRequested = true
-        _explore.value = UiState.Loading
         val generation = Innertube.listenerGeneration
         viewModelScope.launch(Innertube.listenerContext(generation)) {
-            if (generation == Innertube.listenerGeneration) fetchExplore(generation)
+            // The category list is one small browse that changes every few
+            // weeks. Painting the last one first is the difference between a
+            // grid and a skeleton for the length of a round trip, and the
+            // request that refreshes it runs behind the paint.
+            val stored = withContext(Dispatchers.IO) {
+                runCatching { exploreCacheFile().takeIf { it.isFile }?.readText() }.getOrNull()
+            }?.let { MoodGenresStore.decode(it, Innertube.currentLocaleTag) }
+            if (generation != Innertube.listenerGeneration) return@launch
+            if (stored != null && _explore.value !is UiState.Success) {
+                _explore.value = UiState.Success(stored)
+            } else if (stored == null && _explore.value !is UiState.Success) {
+                _explore.value = UiState.Loading
+            }
+            fetchExplore(generation)
         }
     }
 
@@ -2140,14 +2154,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var exploreRequestId = 0L
     private var moodGenreRequestId = 0L
 
+    /**
+     * Set when a fetch failed while a grid was already on screen. The grid
+     * stays up, so it cannot be the reason the next visit asks again.
+     */
+    private var exploreStale = false
+
+    /** Where the list Explore paints before its request lives. */
+    private fun exploreCacheFile(): File = File(getApplication<Application>().filesDir, EXPLORE_FILE)
+
     /** Call when the Explore tab becomes visible; loads it the first time, and
      * retries a visit whose earlier load failed (e.g. a prefetch while offline). */
     fun onExploreShown() {
-        if (!exploreRequested || _explore.value is UiState.Error) loadExplore()
+        if (!exploreRequested || _explore.value is UiState.Error || exploreStale) loadExplore()
     }
 
     private suspend fun fetchExplore(generation: Long) {
         val requestId = ++exploreRequestId
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
@@ -2159,8 +2183,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onFailure = { UiState.Error(it.friendly()) },
         )
         if (generation != Innertube.listenerGeneration || requestId != exploreRequestId) return
+        // A refresh that fails must not take away a grid that is already on
+        // screen - the stored list it was painted from is still the best answer
+        // the app has, and an error page in its place is a worse one.
+        if (state is UiState.Error && _explore.value is UiState.Success) {
+            exploreStale = true
+            return
+        }
+        exploreStale = false
         _explore.value = state
         (state as? UiState.Success)?.data?.let { sections ->
+            DebugLog.i(
+                "BitChord",
+                "explore.list=${android.os.SystemClock.elapsedRealtime() - startedAt}ms " +
+                    "sections=${sections.size} buttons=${sections.sumOf { it.items.size }}",
+            )
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    exploreCacheFile().writeText(MoodGenresStore.encode(sections, Innertube.currentLocaleTag))
+                }
+            }
             paintKnownMoodArtwork(generation)
             // The cards the first screen shows, and no more. The rest are asked
             // for as their rows scroll in - see [ensureMoodArtwork].
@@ -3495,6 +3537,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The last Radio page this listener was shown — see [MixesCache]. */
         private const val MIXES_FILE = "mixes_v1.json"
+
+        /** Explore's category list, kept so the tab paints its grid before any request. */
+        private const val EXPLORE_FILE = "explore_moods.json"
 
         /** The covers Explore's category cards resolved to — see [ExploreArtworkCache]. */
         private const val EXPLORE_ARTWORK_FILE = "explore_artwork_v1.json"
