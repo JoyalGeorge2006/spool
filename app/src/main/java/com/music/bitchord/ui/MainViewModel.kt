@@ -1571,6 +1571,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
         loadPlaylists()
+        // A launch that deferred the library to Home's first page (see the
+        // constructor) is still behind it when the tab is opened first; this
+        // makes the tab's own visit the thing that loads it rather than the
+        // wait.
+        if (_library.value is UiState.Loading) loadLibrary()
         if (!libraryStale) return
         libraryStale = false
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
@@ -1584,10 +1589,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
+        //
+        // The signed-in listener's Library waits for Home's first page for the
+        // same reason, and a heavier one: that feed is five browsed shelves
+        // plus the liked collection, each up to [YtMusicRepository.MAX_PAGES]
+        // pages, and the liked-music chain that follows it to exhaustion — all
+        // of it beside Home's three requests on one connection. Signed out,
+        // launch is those three and nothing else; this is what the account
+        // added to it. Every one of them fills a tab nobody has opened yet.
         if (_signedIn.value) {
-            loadLibrary()
-            loadAccount()
-            loadPlaylists()
+            viewModelScope.launch {
+                _home.first { it !is UiState.Loading }
+                if (!_signedIn.value) return@launch
+                loadLibrary()
+                loadAccount()
+                loadPlaylists()
+            }
         }
         viewModelScope.launch {
             // drop(1): the current value is just the count so far, not a play.
@@ -1823,6 +1840,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return@launch
             val account = result.getOrNull()
+        // What the signed-in comparison is measured from: this line's "home feed
+        // in Nms" against the same line signed out.
+        val began = System.currentTimeMillis()
             // A failed fetch keeps the saved one rather than blanking the face.
             if (account != null) _account.value = account
             TrackLog.d(
@@ -2117,6 +2137,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .onSuccess { feed ->
                             com.music.bitchord.data.LoadMarks.end("home.feed", "home.feed")
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
+                            Log.d(
+                                "BitChord",
+                                "home feed in ${System.currentTimeMillis() - began}ms, " +
+                                    "${feed.shelves.size} shelves, signedIn=${_signedIn.value}",
+                            )
                             homeContinuation = feed.continuation
                             if (paintedFromCache) {
                                 // Replace, never append: the shelves on screen are
@@ -2494,13 +2519,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadLibrary() {
         if (!_signedIn.value) return
+        // One fetch at a time: a tab opened while the deferred launch fetch is
+        // still in flight joins it instead of sending the same ten browses
+        // again.
+        if (libraryFetching) return
+        libraryFetching = true
         val identity = listenerKey()
         val generation = Innertube.listenerGeneration
         _library.value = UiState.Loading
         viewModelScope.launch(Innertube.listenerContext(generation)) {
-            if (generation == Innertube.listenerGeneration) fetchLibrary(identity, generation)
+            try {
+                if (generation == Innertube.listenerGeneration) fetchLibrary(identity, generation)
+            } finally {
+                libraryFetching = false
+            }
         }
     }
+
+    private var libraryFetching = false
 
     private suspend fun fetchLibrary(identity: String?, generation: Long) {
         val result = YtMusicRepository.library()

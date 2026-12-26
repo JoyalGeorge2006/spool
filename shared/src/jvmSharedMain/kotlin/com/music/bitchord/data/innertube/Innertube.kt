@@ -24,7 +24,11 @@ import com.music.bitchord.data.model.PlaylistMove
 import com.music.bitchord.data.model.PlaylistPrivacy
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -43,6 +47,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
@@ -268,6 +273,76 @@ object Innertube {
 
     private val scopeLock = Mutex()
 
+    /**
+     * Where the resolved [SessionScope] is kept between launches.
+     *
+     * Reading the scope costs a fetch of music.youtube.com's whole shell, and
+     * every signed-in request waits on it — Home's first page included, which
+     * is what made the first signed-in launch the slow one. The answer only
+     * changes when the cookie does, so the last one is written beside the cache
+     * and used until the background read replaces it.
+     *
+     * Null (the default, and the shared module's only option) simply keeps the
+     * scope in memory, as it always was. Set once at startup — see
+     * BitChordApplication.
+     */
+    var scopeStoreDir: File? = null
+
+    /** Off the request path: re-reads a scope that came from disk. */
+    private val scopeRefresh = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /**
+     * The kept scope for [session], or null when there is none for this cookie.
+     *
+     * Keyed by the cookie itself, so a different account (or a re-login) never
+     * inherits the identity of the one before it — the same rule the in-memory
+     * scope follows when the cookie changes.
+     */
+    private fun loadScope(session: String): SessionScope? {
+        val file = scopeFile(session) ?: return null
+        val text = runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull() ?: return null
+        return runCatching {
+            val kept = json.parseToJsonElement(text).jsonObject
+            kept["visitorData"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
+                ?.let {
+                    visitorData = it
+                    visitorDataIsSessionBound = true
+                }
+            SessionScope(
+                dataSyncId = kept["dataSyncId"]?.jsonPrimitive?.contentOrNull,
+                pageId = kept["pageId"]?.jsonPrimitive?.contentOrNull,
+                authUser = kept["authUser"]?.jsonPrimitive?.contentOrNull ?: "0",
+                clientVersion = kept["clientVersion"]?.jsonPrimitive?.contentOrNull,
+            )
+        }.getOrNull()
+    }
+
+    /** Keeps [fresh] for the next launch under the cookie it was read with. */
+    private fun saveScope(session: String, fresh: SessionScope) {
+        val file = scopeFile(session) ?: return
+        runCatching {
+            file.writeText(
+                buildJsonObject {
+                    put("dataSyncId", fresh.dataSyncId)
+                    put("pageId", fresh.pageId)
+                    put("authUser", fresh.authUser)
+                    put("clientVersion", fresh.clientVersion)
+                    visitorData?.let { put("visitorData", it) }
+                }.toString(),
+            )
+        }.onFailure { Log.w(TAG, "could not keep the session scope: ${it.message}") }
+    }
+
+    private fun scopeFile(session: String): File? {
+        val dir = scopeStoreDir ?: return null
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest(session.toByteArray())
+            .take(12)
+            .joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xFF) }
+        return File(dir, "innertube-scope-$key.json")
+    }
+
     /** A channel the listener picked, standing in for the shell's default. */
     data class ChannelSelection(
         val pageId: String?,
@@ -360,6 +435,9 @@ object Innertube {
             visitorDataIsSessionBound = true
         }
         Log.d(TAG, "adopted page scope: pageId=${pageId ?: "none"} authUser=${authUser ?: "0"}")
+        // The listener has just answered this by hand; keep it for the next
+        // launch so Home does not pay for the shell to ask the same question.
+        cookie?.let { saveScope(it, scope ?: return@let) }
     }
 
     /** The brand channel to send, chosen one first. */
@@ -405,6 +483,30 @@ object Innertube {
         if (scope != null) return
         scopeLock.withLock {
             if (scope != null || cookie != session) return
+            // The scope only changes when the cookie does, so the copy kept
+            // from last time is this cookie's answer until the network says
+            // otherwise. Installing it here is what takes the shell fetch off
+            // the first request's path: the page it is on is fetched behind
+            // whoever was waiting, not in front of them.
+            //
+            // Only a scope that names an account is worth using this way. One
+            // read off a shell that said it was signed out carries no identity,
+            // and acting on it would be the same guess [fetchSessionScope]
+            // refuses to make — that case goes to the network as before.
+            loadScope(session)?.takeIf { it.dataSyncId != null }?.let { kept ->
+                if (cookie != session) return
+                scope = kept
+                Log.d(
+                    TAG,
+                    "session scope from disk: authUser=${kept.authUser} " +
+                        "pageId=${kept.pageId ?: "none"} " +
+                        "dataSyncId=${if (kept.dataSyncId != null) "present" else "none"} " +
+                        "cver=${kept.clientVersion ?: WEB_REMIX_VERSION}",
+                )
+                refreshScopeBehind(kept)
+                return
+            }
+            val began = System.currentTimeMillis()
             runCatching { fetchSessionScope(session) }
                 .onFailure { Log.w(TAG, "could not read the session scope: ${it.message}") }
                 .getOrNull()
@@ -418,6 +520,7 @@ object Innertube {
                         return@let
                     }
                     scope = fresh
+                    saveScope(session, fresh)
                     channelOverride?.let { selected ->
                         if (selected.pageId != fresh.pageId || selected.dataSyncId != fresh.dataSyncId) {
                             Log.w(TAG, "server shell identity differs from selected profile; retaining override")
@@ -425,7 +528,7 @@ object Innertube {
                     }
                     Log.d(
                         TAG,
-                        "session scope: authUser=${fresh.authUser} " +
+                        "session scope in ${System.currentTimeMillis() - began}ms: authUser=${fresh.authUser} " +
                             "pageId=${fresh.pageId ?: "none"} " +
                             "dataSyncId=${if (fresh.dataSyncId != null) "present" else "none"} " +
                             "cver=${fresh.clientVersion ?: WEB_REMIX_VERSION}",
@@ -434,10 +537,47 @@ object Innertube {
         }
     }
 
+    /**
+     * Re-reads the scope off the network without holding any request up.
+     *
+     * Used after a kept scope has been installed: the identity is already
+     * right, and what the shell still contributes is a current client version
+     * and a session-bound visitor id — both worth having, neither worth a
+     * first frame.
+     */
+    private fun refreshScopeBehind(kept: SessionScope) {
+        val session = cookie ?: return
+        scopeRefresh.launch {
+            val began = System.currentTimeMillis()
+            runCatching { fetchSessionScope(session) }
+                .onFailure { Log.w(TAG, "could not refresh the session scope: ${it.message}") }
+                .getOrNull()
+                ?.let { fresh ->
+                    if (cookie != session) return@let
+                    scopeLock.withLock {
+                        if (cookie != session) return@withLock
+                        // A selected channel still outranks the shell, exactly
+                        // as it does for the blocking read.
+                        scope = fresh
+                        saveScope(session, fresh)
+                    }
+                    Log.d(
+                        TAG,
+                        "session scope refreshed in ${System.currentTimeMillis() - began}ms " +
+                            "(kept cver=${kept.clientVersion ?: WEB_REMIX_VERSION}, " +
+                            "now cver=${fresh.clientVersion ?: WEB_REMIX_VERSION})",
+                    )
+                }
+        }
+    }
+
     /** Re-read request context once after an authenticated rejection. */
     suspend fun refreshSessionScope() {
-        if (cookie == null) return
+        val session = cookie ?: return
         scopeLock.withLock { scope = null }
+        // A rejected request is the one case where the kept answer is known to
+        // be wrong, so it must not be the next thing read.
+        scopeFile(session)?.delete()
         ensureSessionScope()
     }
 

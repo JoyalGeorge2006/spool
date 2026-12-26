@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import java.io.File
 import android.app.Application
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
@@ -112,6 +113,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
+        // Where the signed-in request scope is kept between launches, so the
+        // first Home page does not wait for the music.youtube.com shell to be
+        // fetched again — see Innertube.scopeStoreDir.
+        // filesDir, not cacheDir: the scope names the account the session
+        // belongs to, and the system may clear cacheDir at any moment without
+        // the app knowing. Losing it costs a full HTML shell fetch; keeping it
+        // somewhere the app controls is the point of storing it at all.
+        Innertube.scopeStoreDir = File(filesDir, "session-scope").apply { mkdirs() }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
