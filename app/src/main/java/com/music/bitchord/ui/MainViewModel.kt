@@ -4439,7 +4439,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // identity that was active before validation succeeded.
             StreamResolver.onSessionChanged()
             if (wasSignedIn) clearListenerState()
-            reloadForAccount()
+            reloadForAccount(accountInHand = true)
             loadChannels(force = true)
             onComplete(true)
         }
@@ -4705,12 +4705,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * the listener the wrong account's music and then silently disagrees with
      * itself.
      */
-    private fun reloadForAccount() {
+    private fun reloadForAccount(accountInHand: Boolean = false) {
         viewModelScope.launch {
             Innertube.ensureSessionScope()
             loadHome()
             loadLibrary()
-            loadAccount()
+            // A sign-in has just been handed the account menu by its own
+            // validation fetch; asking again here is one round trip spent
+            // inside the wait before the first screen appears. Every other
+            // caller still needs it, and every caller still needs the write-back
+            // it does — see [loadAccount].
+            if (!accountInHand) loadAccount()
             loadPlaylists()
         }
     }

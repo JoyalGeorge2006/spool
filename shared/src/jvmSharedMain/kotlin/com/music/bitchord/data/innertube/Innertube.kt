@@ -261,7 +261,7 @@ object Innertube {
      * @param authUser which entry in the cookie jar, as `X-Goog-AuthUser`.
      *   Hardcoded `0` before this, which is the same guess by another name.
      */
-    private class SessionScope(
+    private data class SessionScope(
         val dataSyncId: String?,
         val pageId: String?,
         val authUser: String,
@@ -290,6 +290,37 @@ object Innertube {
 
     /** Off the request path: re-reads a scope that came from disk. */
     private val scopeRefresh = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /**
+     * When the shell last refused to answer, so one failing fetch is not
+     * repeated by every request in line behind it.
+     *
+     * The kept scope covers the usual case, but with none on disk — a first
+     * run, a cleared file, a cookie nothing has read yet — the blocking fetch
+     * is all there is, and without this each queued request pays its own
+     * timeout, one after another, before any of them is allowed out. Going out
+     * unscoped is the fail-open answer this file already gives a failed fetch;
+     * what it must not do is give it once per request.
+     */
+    @Volatile
+    private var shellFailedAt = 0L
+
+    private fun shellRecentlyFailed(): Boolean =
+        shellFailedAt != 0L && System.currentTimeMillis() - shellFailedAt < SHELL_FAILURE_BACKOFF_MS
+
+    private const val SHELL_FAILURE_BACKOFF_MS = 60_000L
+
+    /**
+     * How long the shell gets before the request waiting on it stops waiting.
+     *
+     * It is a whole page of app JavaScript, fetched for four strings in it, and
+     * nothing about it is worth the thirty seconds the client allows a request
+     * by default. A shell that has not finished arriving in five seconds is not
+     * going to be the reason this app works, and the requests waiting on it are:
+     * they carry on without a scope, which is the same answer a failed fetch
+     * gives them.
+     */
+    private const val SHELL_TIMEOUT_MS = 5_000L
 
     /**
      * The kept scope for [session], or null when there is none for this cookie.
@@ -506,11 +537,16 @@ object Innertube {
                 refreshScopeBehind(kept)
                 return
             }
+            if (shellRecentlyFailed()) return
             val began = System.currentTimeMillis()
             runCatching { fetchSessionScope(session) }
-                .onFailure { Log.w(TAG, "could not read the session scope: ${it.message}") }
+                .onFailure {
+                    shellFailedAt = System.currentTimeMillis()
+                    Log.w(TAG, "could not read the session scope: ${it.message}")
+                }
                 .getOrNull()
                 ?.let { fresh ->
+                    shellFailedAt = 0L
                     // A login/profile switch can happen while the shell is in
                     // flight. Never install the old cookie's answer under the
                     // new one: that is a guaranteed 401 and, worse, can credit
@@ -557,9 +593,19 @@ object Innertube {
                     scopeLock.withLock {
                         if (cookie != session) return@withLock
                         // A selected channel still outranks the shell, exactly
-                        // as it does for the blocking read.
-                        scope = fresh
-                        saveScope(session, fresh)
+                        // as it does for the blocking read. And a signed-out
+                        // shell over an identity already in hand is not an
+                        // answer: the cookie decides who this is, and a page
+                        // served to nobody does not get to unsign it. Its
+                        // client version is still current, so that is all that
+                        // is taken from it.
+                        val next = if (fresh.dataSyncId == null && fresh.pageId == null) {
+                            kept.copy(clientVersion = fresh.clientVersion ?: kept.clientVersion)
+                        } else {
+                            fresh
+                        }
+                        scope = next
+                        saveScope(session, next)
                     }
                     Log.d(
                         TAG,
@@ -594,6 +640,7 @@ object Innertube {
             header("User-Agent", WEB_USER_AGENT)
             header("Accept-Language", acceptLanguageHeader)
             header("Cookie", session)
+            timeout { requestTimeoutMillis = SHELL_TIMEOUT_MS }
             sapisidFrom(session)?.let { header("Authorization", sapisidHash(it)) }
         }.bodyAsText()
 
