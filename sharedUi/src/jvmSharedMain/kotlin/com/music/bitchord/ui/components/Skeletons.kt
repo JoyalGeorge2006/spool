@@ -191,6 +191,9 @@ private fun RecentsHeaderSkeleton() {
  */
 @Composable
 fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
+    // The first skeleton shelf being composed: with home.listcontent this
+    // brackets the list's own setup against the items themselves.
+    com.music.bitchord.data.LoadMarks.emit("home.item1", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(

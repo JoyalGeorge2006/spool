@@ -237,12 +237,14 @@ fun HomeScreen(
         shelf = feed?.firstOrNull(),
         px = CARD_ART_PX,
     )
+    LoadMarks.emit("home.pull", LoadMarks.since("app.start") ?: 0L)
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
         modifier = modifier,
     ) {
+        LoadMarks.emit("home.lazy", LoadMarks.since("app.start") ?: 0L)
         LazyColumn(
             state = listState,
             modifier = Modifier
