@@ -3776,7 +3776,7 @@ private fun BitChordApp(
                             } else HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
-                                firstFrameDrawn = firstFrameDrawn.value,
+                                firstFrameDrawn = firstFrameDrawn,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
