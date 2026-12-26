@@ -116,6 +116,7 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.sources.SourceRegistry
+import com.music.bitchord.diagnostics.OfflineMarks
 import com.music.bitchord.download.Downloads
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
@@ -1154,6 +1155,11 @@ class PlaybackService : MediaLibraryService() {
                     com.music.bitchord.data.LoadMarks.emit("play.firstAudio", waited)
                     trackSelectedAt = null
                 }
+                // The far end of a tap: the page began this clock when the row
+                // was tapped, so this one line is "tap a downloaded track" to
+                // "sound", which no mark inside the queue-building path can say
+                // on its own.
+                OfflineMarks.end("play.tap", "play.sound")
                 // Sound is out of the speaker, so whatever happens to this track
                 // from here is a failure mid-song. Also the one thing that can
                 // say the queue is not simply unplayable end to end.

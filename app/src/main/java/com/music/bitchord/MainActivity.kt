@@ -1222,6 +1222,10 @@ private fun BitChordApp(
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
     }
+    // When the folder was last re-listed. Held across the effect below rather
+    // than inside it: the effect restarts on every write to the record, and the
+    // point is to answer a burst of them with one read.
+    val lastFolderRelist = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId) {
         val openPage = topDetail ?: return@LaunchedEffect
         val open = openPage.browseId
@@ -1231,12 +1235,28 @@ private fun BitChordApp(
         // that play nothing.
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
-        if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
+        if (openPage.songs is UiState.Loading) return@LaunchedEffect
+        if (folder != "local:downloads" && folder != CACHE_FOLDER_BROWSE_ID &&
+            Downloads.recordIdOf(open) == null &&
+            com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(open) == null
         ) {
-            viewModel.reloadLocalDetail(open)
+            return@LaunchedEffect
         }
+        // The record changes once per finished download, and this re-lists the
+        // whole folder each time it does — so a forty-track album, downloaded
+        // with this page open, used to read the folder forty times over. Writes
+        // that arrive together now coalesce, and a queue that is still running
+        // is re-read at most once every two seconds. The batch's last write is
+        // what the page ends up showing, 400ms after the queue drains.
+        val busy = Downloads.active.value.values.any {
+            it is com.music.bitchord.download.DownloadState.Running ||
+                it is com.music.bitchord.download.DownloadState.Queued
+        }
+        val gap = if (busy) 2_000L else 400L
+        val waited = android.os.SystemClock.elapsedRealtime() - lastFolderRelist.get()
+        if (waited < gap) delay(gap - waited)
+        lastFolderRelist.set(android.os.SystemClock.elapsedRealtime())
+        viewModel.reloadLocalDetail(open)
     }
     // An offline playlist's page is the store's, and follows it: a track
     // removed from its menu, or a like from the player, leaves no stale row.

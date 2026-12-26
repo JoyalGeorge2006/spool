@@ -33,6 +33,7 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.TrackMatcher
+import com.music.bitchord.diagnostics.OfflineMarks
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
@@ -893,6 +894,9 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     // played out of order — see [QueueShuffle]. The track the user picked still
     // leads, so it ends up at the top instead of at [startIndex].
     val shuffled = QueueShuffle.enabled.value
+    // From the tap: what this measures is the queue being built, and the
+    // service's own mark picks the clock up from here to the first sound.
+    OfflineMarks.begin("play.tap")
     val items = withContext(Dispatchers.Default) {
         val songsWithIds = songs.map { song ->
             if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
@@ -905,21 +909,40 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
         } else {
             songsWithIds
         }
-        val mediaItems = queue.map { song ->
-            val item = song.toMediaItem()
+        // One item per track, and the canonical list collected from those same
+        // items in the page's own order.
+        //
+        // The canonical list used to be built by a second pass that called
+        // [Song.toMediaItem] again for every row — another existence check on
+        // the file, another URI, another metadata bundle — to arrive at exactly
+        // the metadata the queue items already carry: same entry id, same
+        // canonical index, same tier. On a page of a few hundred downloaded
+        // tracks that was the entire page built twice before playback could
+        // begin, on the tap that asked for one track.
+        val mediaItems = ArrayList<MediaItem>(queue.size)
+        val canonicalByEntry = HashMap<String, MediaItem>(contextEntries.size)
+        queue.forEach { song ->
             val cIndex = if (song.queueTier == QueueTier.CONTEXT) {
                 canonicalIndexMap[song.queueEntryId]
             } else null
-            if (cIndex != null) QueueShuffle.withQueueMetadata(item, newCanonicalIndex = cIndex) else item
+            val item = if (cIndex != null) {
+                QueueShuffle.withQueueMetadata(song.toMediaItem(), newCanonicalIndex = cIndex)
+            } else {
+                song.toMediaItem()
+            }
+            mediaItems.add(item)
+            val entryId = song.queueEntryId
+            if (cIndex != null && entryId != null) canonicalByEntry[entryId] = item
         }
 
-        val canonicalMediaItems = contextEntries.mapIndexed { idx, s ->
-            QueueShuffle.withQueueMetadata(s.toMediaItem(), newCanonicalIndex = idx)
-        }
-        QueueShuffle.setCanonicalContext(canonicalMediaItems)
+        QueueShuffle.setCanonicalContext(
+            contextEntries.mapNotNull { entry -> entry.queueEntryId?.let(canonicalByEntry::get) },
+        )
 
         mediaItems
     }
+    OfflineMarks.since("play.tap")?.let { OfflineMarks.emit("play.items", it) }
+    OfflineMarks.count("play.queue", songs.size)
     setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
     prepare()
     play()

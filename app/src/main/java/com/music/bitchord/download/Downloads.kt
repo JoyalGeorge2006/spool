@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.music.bitchord.data.DebugLog as Log
+import com.music.bitchord.diagnostics.OfflineMarks
 import androidx.core.content.ContextCompat
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
@@ -39,6 +40,8 @@ import kotlinx.serialization.json.Json
 import java.io.OutputStream
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /** Where a track is between "not on this device" and "on it". */
 sealed interface DownloadState {
@@ -457,8 +460,37 @@ object Downloads {
      */
     fun isMissingLocalFile(uriString: String): Boolean {
         if (!uriString.startsWith("file://")) return false
+        // A file this process read a moment ago is not read again: a queue
+        // built off a list that was just taken off disk — which is every play
+        // from the Downloads page — would otherwise repeat that page's whole
+        // sweep of stats, once per row, on the frame that starts the music.
+        presentUntil[uriString]?.let { if (System.nanoTime() < it) return false }
         val path = runCatching { uriString.toUri().path }.getOrNull() ?: return false
+        val modified = File(path).lastModified()
+        if (modified > 0) {
+            notePresent(uriString)
+            return false
+        }
         return !File(path).exists()
+    }
+
+    /**
+     * How long a file this process has just seen is taken as present without
+     * being read again.
+     *
+     * Long enough to cover a page being listed and then played from, short
+     * enough that a file deleted from a file manager is noticed while the
+     * listener is still on the page.
+     */
+    private const val PRESENT_TRUST_MS = 10_000L
+
+    /** Uri to the monotonic time its presence stops being taken for granted. */
+    private val presentUntil = ConcurrentHashMap<String, Long>()
+
+    /** Bounded: a folder is read in one pass and forgotten at the next one. */
+    private fun notePresent(uriString: String) {
+        if (presentUntil.size > 4_096) presentUntil.clear()
+        presentUntil[uriString] = System.nanoTime() + PRESENT_TRUST_MS * 1_000_000L
     }
 
     /**
@@ -518,7 +550,24 @@ object Downloads {
     }
 
     private fun forget(videoId: String) {
+        _saved.value[videoId]?.let { presentUntil.remove(it) }
         record(saved = { it - videoId }, meta = { it - videoId })
+    }
+
+    /**
+     * Forget every id in [videoIds] in one write.
+     *
+     * The page used to forget a vanished file's aliases one at a time, and each
+     * [forget] encodes both records to JSON and writes them to
+     * SharedPreferences — so a folder emptied from a file manager cost one full
+     * write per alias of every file that had gone, on the way to building a page
+     * that was about to be empty.
+     */
+    private fun forgetAll(videoIds: Collection<String>) {
+        if (videoIds.isEmpty()) return
+        val drop = videoIds.toHashSet()
+        drop.forEach { id -> _saved.value[id]?.let { presentUntil.remove(it) } }
+        record(saved = { it - drop }, meta = { it - drop })
     }
 
     /**
@@ -868,58 +917,150 @@ object Downloads {
 
     private val recordLock = Any()
 
-    /** Returns all downloaded songs whose files still exist on disk. */
+    /**
+     * What a listing was taken from, so a repeat open can answer without
+     * reading the folder again. See [getDownloadedSongs].
+     */
+    private class Listing(
+        val saved: Map<String, String>,
+        val metadata: Map<String, SavedSongMetadata>,
+        val takenAtNanos: Long,
+        val songs: List<Song>,
+    )
+
+    /** The last listing, and the two records it was taken from. */
+    @Volatile
+    private var listing: Listing? = null
+
+    /**
+     * How long a listing stands without the folder being read again.
+     *
+     * The two records are replaced wholesale on every write, so their identity
+     * is their version and a listing taken from the objects the flows still hold
+     * has nothing to re-read. What identity cannot answer is a file deleted from
+     * a file manager: that changes neither record, so a listing older than this
+     * is taken again. Long enough that opening, closing and reopening the page
+     * costs one read rather than three; short enough that a deletion outside the
+     * app is noticed while the listener is still looking at the folder.
+     */
+    private const val LISTING_TRUST_MS = 2_000L
+
+    /** Files read for listings, reported alongside the time they took. */
+    private val statsRead = AtomicLong()
+
+    /**
+     * Returns all downloaded songs whose files still exist on disk.
+     *
+     * Taken at most once per change to either record, and at most once every
+     * [LISTING_TRUST_MS] while they stay put.
+     *
+     * This used to read the folder every single time it was asked, and it is
+     * asked on every open of the page *and* on every write to the record — which
+     * a batch download performs once per finished track. A forty-track album
+     * over a folder of a few hundred tracks therefore re-read that whole folder
+     * forty times, at two `stat`s per file, to produce forty near-identical
+     * answers. The record's own version is the honest invalidation: a listing is
+     * reused only while both maps are still the instances the flows hold.
+     */
     suspend fun getDownloadedSongs(context: Context): List<Song> = withContext(Dispatchers.IO) {
-        val metaMap = _savedMetadata.value
-        val result = mutableListOf<Song>()
-        val seenUris = mutableSetOf<String>()
+        val savedMap = _saved.value
+        val metadataMap = _savedMetadata.value
+        listing?.let { cached ->
+            val age = System.nanoTime() - cached.takenAtNanos
+            if (listingStillValid(cached.saved, cached.metadata, savedMap, metadataMap, age)) {
+                OfflineMarks.count("downloads.list.cached", 1)
+                return@withContext cached.songs
+            }
+        }
+        statsRead.set(0)
+        val started = System.nanoTime()
+        val songs = scanFolder(context, metadataMap)
+        OfflineMarks.emit("downloads.list.scan", (System.nanoTime() - started) / 1_000_000L)
+        OfflineMarks.count("downloads.list.rows", songs.size)
+        OfflineMarks.count("downloads.list.stats", statsRead.get().toInt())
+        listing = Listing(savedMap, metadataMap, System.nanoTime(), songs)
+        songs
+    }
+
+    /**
+     * Whether a listing taken from [cachedSaved] and [cachedMetadata] still
+     * answers for the records now in hand.
+     *
+     * Both records are replaced wholesale on every write, so identity is the
+     * version: the same instances mean nothing has been written since. [ageNanos]
+     * is the one thing identity cannot speak for — a file deleted from a file
+     * manager changes neither record — so an old enough listing is taken again.
+     */
+    internal fun listingStillValid(
+        cachedSaved: Any,
+        cachedMetadata: Any,
+        saved: Any,
+        metadata: Any,
+        ageNanos: Long,
+    ): Boolean = cachedSaved === saved &&
+        cachedMetadata === metadata &&
+        ageNanos < LISTING_TRUST_MS * 1_000_000L
+
+    /**
+     * One pass over the record, reading each file once.
+     *
+     * A file is read for two things — whether it is still there, and when it
+     * last changed — and [DownloadStore.stat] answers both in one call. A file
+     * found missing takes every id that names it with it, in a single write at
+     * the end rather than one write per id.
+     */
+    private fun scanFolder(context: Context, metadataMap: Map<String, SavedSongMetadata>): List<Song> {
+        val aliases = aliasesByUri(metadataMap)
+
+        val result = ArrayList<Song>(metadataMap.size)
+        val seenUris = HashSet<String>(metadataMap.size)
+        val missing = LinkedHashSet<String>()
         val migratedAddedByUri = mutableMapOf<String, Long>()
         val migratedFormatByUri = mutableMapOf<String, String>()
 
-        for ((_, meta) in metaMap) {
+        for ((_, meta) in metadataMap) {
             // A downloaded music video and the catalogue track it resolved to
             // are deliberately recorded as two ids for one file. Verify and
             // materialise that file once, not once per alias.
             if (!seenUris.add(meta.uri)) continue
             val uri = meta.uri.toUri()
-            if (DownloadStore.existsOrUnsure(context, uri)) {
-                val fileModifiedMillis = uri.takeIf { it.scheme == "file" }
-                    ?.path
-                    ?.let(::File)
-                    ?.lastModified()
-                    ?.takeIf { it > 0 }
-                val (dateAddedSeconds, dateModifiedSeconds) = resolvedDownloadDates(
-                    persistedAddedSeconds = meta.dateAddedSeconds,
-                    fileModifiedMillis = fileModifiedMillis,
-                )
-                if (meta.dateAddedSeconds == null && dateAddedSeconds != null) {
-                    migratedAddedByUri[meta.uri] = dateAddedSeconds
-                }
-                val downloadFormat = meta.downloadFormat
-                    ?: legacyYoutubeDownloadBadge(context, uri)?.also {
-                        migratedFormatByUri[meta.uri] = it
-                    }
-                result.add(
-                    Song(
-                        videoId = meta.videoId,
-                        title = meta.title,
-                        artist = meta.artist,
-                        thumbnailUrl = meta.thumbnailUrl,
-                        durationText = meta.durationText,
-                        albumName = meta.albumName,
-                        localUri = meta.uri,
-                        downloadFormat = downloadFormat,
-                        localDateAddedSeconds = dateAddedSeconds,
-                        localDateModifiedSeconds = dateModifiedSeconds,
-                    )
-                )
-            } else {
+            val stat = DownloadStore.statOrUnsure(context, uri)
+            statsRead.incrementAndGet()
+            if (!stat.exists) {
                 // Clear every id for the shared file. Leaving its second alias
                 // behind would make a later menu claim the missing download
                 // still exists.
-                metaMap.filterValues { it.uri == meta.uri }.keys.forEach(::forget)
+                missing.addAll(aliases[meta.uri].orEmpty())
+                continue
             }
+            notePresent(meta.uri)
+            val (dateAddedSeconds, dateModifiedSeconds) = resolvedDownloadDates(
+                persistedAddedSeconds = meta.dateAddedSeconds,
+                fileModifiedMillis = stat.lastModifiedMillis,
+            )
+            if (meta.dateAddedSeconds == null && dateAddedSeconds != null) {
+                migratedAddedByUri[meta.uri] = dateAddedSeconds
+            }
+            val downloadFormat = meta.downloadFormat
+                ?: legacyYoutubeDownloadBadge(context, uri)?.also {
+                    migratedFormatByUri[meta.uri] = it
+                }
+            result.add(
+                Song(
+                    videoId = meta.videoId,
+                    title = meta.title,
+                    artist = meta.artist,
+                    thumbnailUrl = meta.thumbnailUrl,
+                    durationText = meta.durationText,
+                    albumName = meta.albumName,
+                    localUri = meta.uri,
+                    downloadFormat = downloadFormat,
+                    localDateAddedSeconds = dateAddedSeconds,
+                    localDateModifiedSeconds = dateModifiedSeconds,
+                )
+            )
         }
+        forgetAll(missing)
         if (migratedAddedByUri.isNotEmpty() || migratedFormatByUri.isNotEmpty()) {
             record(
                 saved = { it },
@@ -935,8 +1076,9 @@ object Downloads {
                 },
             )
         }
-        result
+        return result
     }
+
 
     /**
      * Returns the available files for one downloaded collection, in its saved
@@ -956,28 +1098,25 @@ object Downloads {
             val saved = _saved.value
             val metadataByUri = metadata.values.associateBy { it.uri }
             val seenUris = HashSet<String>()
+            val missing = LinkedHashSet<String>()
 
-            record.videoIds.mapNotNull { videoId ->
+            val songs = record.videoIds.mapNotNull { videoId ->
                 val uriString = saved[videoId] ?: metadata[videoId]?.uri ?: return@mapNotNull null
                 if (!seenUris.add(uriString)) return@mapNotNull null
                 val uri = uriString.toUri()
-                if (!DownloadStore.existsOrUnsure(context, uri)) {
+                val stat = DownloadStore.statOrUnsure(context, uri)
+                if (!stat.exists) {
                     // Both a video id and its catalogue replacement can name
-                    // this file. Prune every alias now that the one disk check
-                    // has established that the shared file is gone.
-                    saved.filterValues { it == uriString }.keys.forEach(::forget)
+                    // this file. Every alias goes, in one write at the end.
+                    saved.filterValues { it == uriString }.keys.forEach { missing.add(it) }
                     return@mapNotNull null
                 }
+                notePresent(uriString)
 
                 val meta = metadata[videoId] ?: metadataByUri[uriString] ?: return@mapNotNull null
-                val fileModifiedMillis = uri.takeIf { it.scheme == "file" }
-                    ?.path
-                    ?.let(::File)
-                    ?.lastModified()
-                    ?.takeIf { it > 0 }
                 val (dateAddedSeconds, dateModifiedSeconds) = resolvedDownloadDates(
                     persistedAddedSeconds = meta.dateAddedSeconds,
-                    fileModifiedMillis = fileModifiedMillis,
+                    fileModifiedMillis = stat.lastModifiedMillis,
                 )
                 Song(
                     videoId = videoId,
@@ -992,7 +1131,26 @@ object Downloads {
                     localDateModifiedSeconds = dateModifiedSeconds,
                 )
             }
+            forgetAll(missing)
+            songs
         }
+
+    /**
+     * Every id that names each saved file, keyed by its uri.
+     *
+     * One file answers to two ids whenever a music video was swapped for its
+     * catalogue track on the way down (see [remember]), and the page has to
+     * forget both when the file turns out to be gone. Built once per listing so
+     * that costs one pass over the record rather than one per missing file —
+     * which is what made a folder emptied from a file manager quadratic, and
+     * what wrote both records back to disk once per alias of every file that
+     * had gone.
+     */
+    internal fun aliasesByUri(metadata: Map<String, SavedSongMetadata>): Map<String, List<String>> {
+        val aliases = HashMap<String, MutableList<String>>(metadata.size)
+        metadata.forEach { (id, meta) -> aliases.getOrPut(meta.uri) { mutableListOf() }.add(id) }
+        return aliases
+    }
 
     private fun String.toUri(): Uri = Uri.parse(this)
 

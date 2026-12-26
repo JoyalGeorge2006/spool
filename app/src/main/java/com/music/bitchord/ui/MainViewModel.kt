@@ -77,6 +77,7 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.diagnostics.OfflineMarks
 import com.music.bitchord.download.Downloads
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
@@ -3474,6 +3475,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Downloads.recordIdOf(browseId) != null || LocalGroups.folderOf(browseId) != null ||
             browseId == CACHE_FOLDER_BROWSE_ID || remoteLibrary(browseId) != null
         ) null else Innertube.listenerGeneration
+        // The clock for "the Downloads page is slow" starts at the tap, in the
+        // same call the page is pushed from.
+        if (browseId == "local:downloads") OfflineMarks.begin("downloads.open")
         val resolved = browseTypeOf(browseId, type)
         _detailStack.value += DetailPage(
             browseId = browseId,
@@ -3638,6 +3642,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     it
                 }
             }
+            // The rows are up. What is left is drawing them, which the page's
+            // own first frame covers; this is the part the folder read is in.
+            OfflineMarks.end("downloads.open", "downloads.firstdraw")
             // Only once the first page is on screen: [fillIn] appends to it,
             // and has nothing to append to before this.
             more?.let { fillIn(browseId, it, thumbnailUrl ?: artwork) }
@@ -3750,12 +3757,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reloadLocalDetail(browseId: String) {
         viewModelScope.launch {
+            // Re-listing a folder is the other half of the Downloads page's
+            // cost: the page is re-read whenever the record changes, which a
+            // batch download does once per finished track.
+            val timed = browseId == "local:downloads"
+            if (timed) OfflineMarks.begin("downloads.reload")
             val state = localPageState(browseId) ?: return@launch
             _detailStack.value = _detailStack.value.map {
                 if (it.browseId == browseId) {
                     it.copy(songs = state)
                 } else it
             }
+            if (timed) OfflineMarks.end("downloads.reload", "downloads.reload")
         }
     }
 

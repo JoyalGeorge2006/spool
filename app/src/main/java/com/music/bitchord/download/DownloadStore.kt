@@ -206,10 +206,38 @@ object DownloadStore {
      * claiming a download that no longer exists. Cheap to ask, and the answer
      * is what stops the menu offering to delete nothing.
      */
-    fun exists(context: Context, uri: Uri): Boolean = runCatching {
-        if (uri.scheme == "file") return uri.path?.let { File(it).exists() } == true
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
-    }.getOrDefault(false)
+    fun exists(context: Context, uri: Uri): Boolean = stat(context, uri).exists
+
+    /**
+     * What one read of [uri] can say: whether the file is there, and — for a
+     * `file://` uri — when it last changed.
+     *
+     * The Downloads page used to ask twice, once for existence and once for the
+     * timestamp, which is two `stat`s per file for an answer one of them already
+     * had: `File.lastModified()` is 0 exactly when the file is not there. On a
+     * folder of several hundred tracks that doubling is the difference between
+     * one pass over the directory and two, on every open of the page.
+     *
+     * A `content://` uri still costs an `openFileDescriptor`, because the media
+     * store answers no cheaper question that means the same thing; its timestamp
+     * is left null, which is what the date resolution in Downloads already expects
+     * from that side.
+     */
+    fun stat(context: Context, uri: Uri): FileStat = runCatching {
+        if (uri.scheme == "file") {
+            val file = uri.path?.let(::File) ?: return FileStat(false, null)
+            val modified = file.lastModified()
+            if (modified > 0) return FileStat(true, modified)
+            // Zero is also what a file dated at the epoch reports, so ask the
+            // one other question rather than call a present file missing.
+            return FileStat(file.exists(), null)
+        }
+        val open = context.contentResolver.openFileDescriptor(uri, "r")
+        return open?.use { FileStat(true, null) } ?: FileStat(false, null)
+    }.getOrDefault(FileStat(false, null))
+
+    /** The answer to one [stat]: is it there, and when did it last change. */
+    class FileStat(val exists: Boolean, val lastModifiedMillis: Long?)
 
     /**
      * Like [exists], but only says no when the file is really gone.
@@ -229,6 +257,29 @@ object DownloadStore {
         } catch (e: Exception) {
             Log.w(TAG, "could not check $uri, keeping it: ${e.message}")
             true
+        }
+    }
+
+    /**
+     * As [stat], but only says the file is gone when it really is.
+     *
+     * [stat] reads any failure as "missing", which is right for a menu and
+     * wrong for pruning a record: a provider that is briefly busy, a permission
+     * that flickers or a volume slow to mount throws, and the listing would then
+     * forget downloads whose files were fine. This is the rule [existsOrUnsure]
+     * states, carrying the timestamp as well so a listing still reads each file
+     * once.
+     */
+    fun statOrUnsure(context: Context, uri: Uri): FileStat {
+        if (uri.scheme == "file") return stat(context, uri)
+        return try {
+            val open = context.contentResolver.openFileDescriptor(uri, "r")
+            if (open?.use { true } == true) FileStat(true, null) else FileStat(false, null)
+        } catch (e: java.io.FileNotFoundException) {
+            FileStat(false, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "could not check $uri, keeping it: ${e.message}")
+            FileStat(true, null)
         }
     }
 
