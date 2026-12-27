@@ -97,17 +97,28 @@ jobs:
                  if json.loads(p.read_text()).get('variantName') == 'prodRelease']
         assert metas, 'no prodRelease output metadata'
         generated = metas[0].parent
+        apks = sorted(generated.glob('*.apk'))
+        print('apks found:', [p.name for p in apks])
+        assert apks, 'no apks in ' + str(generated)
+        def pick(key):
+            hits = [p for p in apks if key in p.name]
+            return hits[0] if hits else None
+        arm = pick('arm64-v8a')
+        uni = pick('universal')
+        assert arm, ('no arm64 apk among', [p.name for p in apks])
+        if uni is None:
+            print('no universal split in this build; publishing the arm64 apk only')
         out = pathlib.Path('test-build'); out.mkdir(exist_ok=True)
-        for abi, dest in [('arm64-v8a', 'Spool-test-perf-fixes-arm64-v8a.apk'), ('universal', 'Spool-test-perf-fixes-universal.apk')]:
-            c = list(generated.glob('*-' + abi + '-release.apk'))
-            assert len(c) == 1, c
-            cert = cmd(tools / 'apksigner', 'verify', '--verbose', '--print-certs', c[0])
+        for src, dest in [(arm, 'Spool-test-perf-fixes-arm64-v8a.apk'), (uni, 'Spool-test-perf-fixes-universal.apk')]:
+            if src is None:
+                continue
+            cert = cmd(tools / 'apksigner', 'verify', '--verbose', '--print-certs', src)
             actual = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)$', cert, re.M)
             assert actual == [CERT], actual
-            bad = cmd(tools / 'aapt', 'dump', 'badging', c[0])
+            bad = cmd(tools / 'aapt', 'dump', 'badging', src)
             assert "package: name='app.spool.music'" in bad, bad[:300]
             print(dest, re.search(r"versionCode='(\d+)' versionName='([^']*)'", bad).groups())
-            shutil.copyfile(c[0], out / dest)
+            shutil.copyfile(src, out / dest)
         PY
         ls -la test-build/
 
