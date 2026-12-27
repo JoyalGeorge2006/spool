@@ -12,6 +12,10 @@ on:
         description: 'Throttle the emulator network (gsm speed, gprs delay)'
         type: boolean
         default: false
+      signin:
+        description: 'Sign in with the test YouTube account before walking the screens (one attempt)'
+        type: boolean
+        default: false
   push:
     branches: [perf/request-count, perf/ship-base, perf/ship-fixes, perf/cover-diag]
 
@@ -163,6 +167,9 @@ jobs:
     - name: Count the requests
       env:
         PERF_THROTTLE: ${{ inputs.throttle && '1' || '0' }}
+        PERF_SIGNIN: ${{ inputs.signin && '1' || '0' }}
+        YT_EMAIL: ${{ secrets.YT_EMAIL }}
+        YT_PASSWORD: ${{ secrets.YT_PASSWORD }}
       run: |
         set -uo pipefail
         export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
@@ -184,6 +191,10 @@ jobs:
         fi
         mkdir -p proof
         cp /tmp/emu.log proof/emu.log 2>/dev/null || true
+        if [ "${PERF_SIGNIN:-0}" = "1" ]; then
+          OUT=proof timeout 900 bash test-harness/signin.sh || echo "SIGNIN-EXIT=$?" >> proof/signin.log
+          grep -h '^SIGNIN-' proof/signin.log || true
+        fi
         OUT=proof PKG=app.spool.music.dev timeout 1800 bash test-harness/perf.sh || echo "PERF-EXIT=$?" >> proof/perf.log
         cp /tmp/emu.log proof/emu.log 2>/dev/null || true
         adb -s emulator-5554 emu kill || true
