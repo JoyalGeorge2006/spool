@@ -88,6 +88,7 @@ import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.diagnostics.OfflineMarks
 import com.music.bitchord.download.Downloads
 import android.util.LruCache
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -2293,6 +2294,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchExplore(generation: Long) {
         val requestId = ++exploreRequestId
         val startedAt = android.os.SystemClock.elapsedRealtime()
+        // Read what the disk remembers beside the request, not after the grid
+        // is on screen: the rows ask for covers as they appear, and a read that
+        // came second would arrive after this session had already written.
+        startMoodArtworkCacheRead()
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
@@ -2312,7 +2317,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         exploreStale = false
-        _explore.value = state
+        // The first frame draws every cover the disk already knows. A read that
+        // has not finished yet does not hold the grid back: the grid publishes
+        // without those covers and [paintKnownMoodArtwork] fills them in.
+        _explore.value = withKnownCovers(state)
         (state as? UiState.Success)?.data?.let { sections ->
             DebugLog.i(
                 "BitChord",
@@ -2342,6 +2350,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var moodArtworkCacheRead = false
 
+    /** Completes once the disk read has been merged into [moodArtwork]. */
+    private val moodArtworkCacheLoaded = CompletableDeferred<Unit>()
+
     private fun moodArtworkKey(item: MoodGenre): String =
         ExploreArtworkCache.key(MusicRegion.country, item.browseId, item.params)
 
@@ -2349,12 +2360,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Paints every cover the disk already knows, before any request is made. */
     private suspend fun paintKnownMoodArtwork(generation: Long) {
-        if (!moodArtworkCacheRead) {
-            val stored = withContext(Dispatchers.IO) { ExploreArtworkCache.read(moodArtworkFile()) }
-            moodArtworkCacheRead = true
-            stored.forEach { (key, url) -> moodArtwork.putIfAbsent(key, url) }
-        }
+        startMoodArtworkCacheRead()
+        moodArtworkCacheLoaded.await()
         if (moodArtwork.isNotEmpty()) applyMoodArtwork(generation)
+    }
+
+    /**
+     * Reads the covers the disk remembers, once, and merges them into
+     * [moodArtwork].
+     *
+     * This runs on the main dispatcher apart from the read itself, because
+     * [moodArtwork] is touched from here and from [ensureMoodArtwork] and is not
+     * a concurrent map. Anything waiting for the answers waits on
+     * [moodArtworkCacheLoaded], which completes whether or not the read found
+     * anything, so a missing or unreadable file can never wedge a caller.
+     */
+    private fun startMoodArtworkCacheRead() {
+        if (moodArtworkCacheRead) return
+        moodArtworkCacheRead = true
+        viewModelScope.launch {
+            val stored = runCatching {
+                withContext(Dispatchers.IO) { ExploreArtworkCache.read(moodArtworkFile()) }
+            }.getOrDefault(emptyMap())
+            stored.forEach { (key, url) -> moodArtwork.putIfAbsent(key, url) }
+            moodArtworkCacheLoaded.complete(Unit)
+            // The grid may have been published while this was reading; paint it
+            // now so the covers arrive on the screen that is up.
+            applyMoodArtwork(Innertube.listenerGeneration)
+        }
+    }
+
+    /** [state] with every cover the disk has already given us filled in. */
+    private fun withKnownCovers(
+        state: UiState<List<MoodGenreSection>>,
+    ): UiState<List<MoodGenreSection>> {
+        if (moodArtwork.isEmpty()) return state
+        val sections = (state as? UiState.Success)?.data ?: return state
+        return UiState.Success(
+            sections.map { section ->
+                section.copy(
+                    items = section.items.map { item ->
+                        item.thumbnailUrl?.let { item }
+                            ?: moodArtwork[moodArtworkKey(item)]?.takeIf { it.isNotEmpty() }
+                                ?.let { item.copy(thumbnailUrl = it) }
+                            ?: item
+                    },
+                )
+            },
+        )
     }
 
     /**

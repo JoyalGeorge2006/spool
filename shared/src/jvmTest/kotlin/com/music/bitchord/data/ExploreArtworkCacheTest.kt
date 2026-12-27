@@ -88,4 +88,71 @@ class ExploreArtworkCacheTest {
         assertEquals(emptyMap(), ExploreArtworkCache.read(fileWith("not json"), now = 1_000))
         assertEquals(emptyMap(), ExploreArtworkCache.read(File("/nonexistent/x.json"), now = 1_000))
     }
+
+    @Test
+    fun aSmallerWriteKeepsTheCoversTheFileAlreadyHad() {
+        val file = tempFile()
+        try {
+            ExploreArtworkCache.write(
+                file,
+                (1..12).associate { "US:category:$it" to "https://example.test/$it.jpg" },
+                now = 1_000,
+            )
+            // A later session that has resolved one cover so far and writes
+            // before it has read. This used to leave a one-entry file.
+            ExploreArtworkCache.write(file, mapOf("US:category:99" to "https://example.test/99.jpg"), now = 1_000)
+
+            val read = ExploreArtworkCache.read(file, now = 1_000)
+
+            assertEquals(13, read.size)
+            assertEquals("https://example.test/1.jpg", read["US:category:1"])
+            assertEquals("https://example.test/99.jpg", read["US:category:99"])
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun aRememberedMissSurvivesAnotherWrite() {
+        val file = tempFile()
+        try {
+            ExploreArtworkCache.write(file, mapOf("US:category:1" to ""), now = 1_000)
+            ExploreArtworkCache.write(file, mapOf("US:category:2" to "https://example.test/2.jpg"), now = 1_000)
+
+            val read = ExploreArtworkCache.read(file, now = 1_000)
+
+            assertEquals(2, read.size)
+            assertEquals("", read["US:category:1"])
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun twoWritersAtOnceLoseNothing() {
+        val file = tempFile()
+        try {
+            val one = (1..6).associate { "US:category:a$it" to "https://example.test/a$it.jpg" }
+            val other = (1..6).associate { "US:category:b$it" to "https://example.test/b$it.jpg" }
+            val start = java.util.concurrent.CountDownLatch(1)
+            val done = java.util.concurrent.CountDownLatch(2)
+            listOf(one, other).forEach { entries ->
+                Thread {
+                    start.await()
+                    ExploreArtworkCache.write(file, entries, now = 1_000)
+                    done.countDown()
+                }.start()
+            }
+            start.countDown()
+            done.await(10, java.util.concurrent.TimeUnit.SECONDS)
+
+            val read = ExploreArtworkCache.read(file, now = 1_000)
+
+            assertEquals(12, read.size)
+            assertEquals("https://example.test/a1.jpg", read["US:category:a1"])
+            assertEquals("https://example.test/b6.jpg", read["US:category:b6"])
+        } finally {
+            file.delete()
+        }
+    }
 }
