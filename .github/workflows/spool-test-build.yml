@@ -7,6 +7,11 @@ name: Spool test build (perf fixes, not a release)
 
 on:
   workflow_dispatch:
+  # GitHub only lists and dispatches workflows that exist on the default branch,
+  # and this one lives on a throwaway branch, so it is started by a push to it.
+  push:
+    branches: [perf/ship-fixes]
+    paths: [.github/workflows/spool-test-build.yml]
 
 permissions:
   contents: write
