@@ -1,103 +1,91 @@
 package com.music.bitchord.data
 
+import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Explore's covers are kept so a second visit asks for nothing. See
- * [ExploreArtworkCache].
+ * The Explore cover cache's two limits and its one exception: a cover inside
+ * its age, a cover past it, and a category that has no cover at all.
  */
 class ExploreArtworkCacheTest {
 
-    private fun tempFile() = Files.createTempFile("explore-artwork", ".json").toFile().also { it.delete() }
+    private val day = 24L * 60 * 60 * 1000
+
+    private fun tempFile(): File = Files.createTempFile("explore-artwork", ".json").toFile().also { it.delete() }
+
+    private fun fileWith(contents: String): File =
+        Files.createTempFile("explore-artwork", ".json").toFile().also { it.writeText(contents) }
 
     @Test
-    fun roundTripsTheCoversItWasGiven() {
+    fun aRoundTripKeepsEveryCover() {
         val file = tempFile()
-        try {
-            ExploreArtworkCache.write(
-                file,
-                mapOf(
-                    ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "abc") to "https://example.test/a.jpg",
-                    ExploreArtworkCache.key("IN", "FEmusic_new_releases", null) to "https://example.test/b.jpg",
-                ),
-            )
+        val entries = mapOf(
+            ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "chill") to "https://example.test/chill.jpg",
+            ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "sad") to "https://example.test/sad.jpg",
+        )
 
-            val read = ExploreArtworkCache.read(file)
+        ExploreArtworkCache.write(file, entries, now = 1_000)
 
-            assertEquals(2, read.size)
-            assertEquals(
-                "https://example.test/a.jpg",
-                read[ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "abc")],
-            )
-            assertEquals("https://example.test/b.jpg", read[ExploreArtworkCache.key("IN", "FEmusic_new_releases", null)])
-        } finally {
-            file.delete()
-        }
+        assertEquals(entries, ExploreArtworkCache.read(file, now = 1_000))
     }
 
     @Test
-    fun sameCategoryInAnotherCountryIsAnotherAnswer() {
+    fun aCoverOlderThanTheAgeLimitIsDroppedSoItGetsAskedAgain() {
         val file = tempFile()
-        try {
-            val inIndia = ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "abc")
-            val inTheStates = ExploreArtworkCache.key("US", "FEmusic_moods_and_genres_category", "abc")
-            ExploreArtworkCache.write(file, mapOf(inIndia to "https://example.test/in.jpg"))
+        val key = ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "chill")
+        ExploreArtworkCache.write(file, mapOf(key to "https://example.test/chill.jpg"), now = 1_000)
 
-            val read = ExploreArtworkCache.read(file)
-
-            assertEquals("https://example.test/in.jpg", read[inIndia])
-            assertEquals(null, read[inTheStates])
-        } finally {
-            file.delete()
-        }
+        assertEquals(
+            emptyMap(),
+            ExploreArtworkCache.read(file, now = 1_000 + ExploreArtworkCache.MAX_AGE_MS + 1),
+        )
+        assertTrue(ExploreArtworkCache.read(file, now = 1_000 + ExploreArtworkCache.MAX_AGE_MS).isNotEmpty())
     }
 
     @Test
-    fun aFileThatIsNotACacheReadsAsNothing() {
+    fun aCoverlessCategoryIsRememberedAsAMiss() {
+        // An empty url is an answer: this category has nothing behind it. Keeping
+        // it is what stops it being asked about on every visit.
         val file = tempFile()
-        try {
-            file.writeText("not json at all")
-            assertTrue(ExploreArtworkCache.read(file).isEmpty())
-        } finally {
-            file.delete()
-        }
+        val key = ExploreArtworkCache.key("IN", "FEmusic_moods_and_genres_category", "empty")
+        ExploreArtworkCache.write(file, mapOf(key to ""), now = 1_000)
+
+        val back = ExploreArtworkCache.read(file, now = 1_000)
+
+        assertEquals(mapOf(key to ""), back)
     }
 
     @Test
-    fun keepsTheNewestEntriesWhenThereAreTooMany() {
-        val file = tempFile()
-        try {
-            val many = (1..(ExploreArtworkCache.MAX_ENTRIES + 20)).associate { index ->
-                "IN:category:$index" to "https://example.test/$index.jpg"
-            }
+    fun aFileFromBeforeTheTimestampExistedIsAgedByTheFile() {
+        // Files written by the previous build carry no per-entry time. They are
+        // as old as the file itself, not brand new and not infinitely old.
+        val file = fileWith(
+            """{"entries":[{"key":"IN:a:b","url":"https://example.test/b.jpg"}],"at":1000}""",
+        )
 
-            ExploreArtworkCache.write(file, many)
-            val read = ExploreArtworkCache.read(file)
-
-            assertEquals(ExploreArtworkCache.MAX_ENTRIES, read.size)
-            assertEquals(null, read["IN:category:1"])
-            assertEquals(
-                "https://example.test/${ExploreArtworkCache.MAX_ENTRIES + 20}.jpg",
-                read["IN:category:${ExploreArtworkCache.MAX_ENTRIES + 20}"],
-            )
-        } finally {
-            file.delete()
-        }
+        assertEquals(mapOf("IN:a:b" to "https://example.test/b.jpg"), ExploreArtworkCache.read(file, now = 2_000))
+        assertEquals(emptyMap(), ExploreArtworkCache.read(file, now = 1_000 + ExploreArtworkCache.MAX_AGE_MS + 1))
     }
 
     @Test
-    fun writingNothingLeavesAnExistingCacheAlone() {
+    fun theOldestEntriesAreDroppedPastTheCap() {
         val file = tempFile()
-        try {
-            ExploreArtworkCache.write(file, mapOf("IN:x:" to "https://example.test/a.jpg"))
-            ExploreArtworkCache.write(file, emptyMap())
+        val entries = (1..(ExploreArtworkCache.MAX_ENTRIES + 10)).associate { i -> "key$i" to "https://example.test/$i.jpg" }
 
-            assertEquals(1, ExploreArtworkCache.read(file).size)
-        } finally {
-            file.delete()
-        }
+        ExploreArtworkCache.write(file, entries, now = 1_000)
+
+        val back = ExploreArtworkCache.read(file, now = 1_000)
+        assertEquals(ExploreArtworkCache.MAX_ENTRIES, back.size)
+        assertTrue("key1" !in back, "the oldest ten are gone")
+        assertTrue("key${ExploreArtworkCache.MAX_ENTRIES + 10}" in back, "the newest are kept")
+    }
+
+    @Test
+    fun anUnreadableFileIsAnEmptyCacheNotACrash() {
+        assertEquals(emptyMap(), ExploreArtworkCache.read(fileWith("not json"), now = 1_000))
+        assertEquals(emptyMap(), ExploreArtworkCache.read(File("/nonexistent/x.json"), now = 1_000))
     }
 }

@@ -68,6 +68,9 @@ import com.music.bitchord.data.model.withoutRepeatsOf
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.LikedIdSync
+import com.music.bitchord.data.model.ListRowEdit
+import com.music.bitchord.data.model.PlaylistRowEdit
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.PlaylistPrivacy
@@ -97,6 +100,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -1314,6 +1319,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
         val identity = com.music.bitchord.data.innertube.Innertube.listenerGeneration
+        val shown = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs
+            as? UiState.Success)?.data
+        val removed = shown?.let { PlaylistRowEdit.remove(it, setVideoId) }
+        // Written to the screen first, like a rating or a save: the row goes out
+        // from under the reader rather than after a round trip.
+        removed?.let { setPlaylistSongs(browseId, it.songs) }
         viewModelScope.launch(Innertube.listenerContext(identity)) {
             if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@launch
             YtMusicRepository.removeFromPlaylist(
@@ -1323,21 +1334,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess = {
                     if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
                     libraryStale = true
-                    _detailStack.value = _detailStack.value.map { page ->
-                        val songs = (page.songs as? UiState.Success)?.data
-                        if (page.browseId != browseId || songs == null) {
-                            page
-                        } else {
-                            page.copy(
-                                songs = UiState.Success(
-                                    songs.filterNot { it.setVideoId == setVideoId },
-                                ),
-                            )
-                        }
-                    }
                 },
-                onFailure = {},
+                onFailure = {
+                    if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
+                    // Refused: the row goes back exactly where it was, and the
+                    // screen says why rather than leaving the reader to guess.
+                    removed?.let { putBack ->
+                        val now = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs
+                            as? UiState.Success)?.data
+                        if (now != null) setPlaylistSongs(browseId, PlaylistRowEdit.restore(now, putBack))
+                    }
+                    reportActionFailure(R.string.something_went_wrong)
+                },
             )
+        }
+    }
+
+    /** Replaces one open playlist page's rows, leaving every other page alone. */
+    private fun setPlaylistSongs(browseId: String, songs: List<Song>) {
+        _detailStack.value = _detailStack.value.map { page ->
+            if (page.browseId == browseId && page.songs is UiState.Success) {
+                page.copy(songs = UiState.Success(songs))
+            } else {
+                page
+            }
         }
     }
 
@@ -1362,25 +1382,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
         val identity = com.music.bitchord.data.innertube.Innertube.listenerGeneration
+        // Both halves go up straight away — out of Suggested, into the list
+        // above it — and both are undone if YouTube refuses. The entry id is
+        // filled in when the answer names it, so "Remove from this playlist"
+        // works on the row the moment it appears.
+        takeSuggestedSong(browseId, song)
         viewModelScope.launch(Innertube.listenerContext(identity)) {
             if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@launch
             YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
                 onSuccess = { added ->
                     if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
                     libraryStale = true
-                    _detailStack.value = _detailStack.value.map { page ->
-                        if (page.browseId != browseId) {
-                            page
-                        } else {
-                            page.copy(
-                                suggestedSongs = page.suggestedSongs
-                                    .filterNot { it.videoId == song.videoId },
-                            )
-                        }
-                    }
-                    appendToOpenPlaylist(browseId, song, added[song.videoId])
+                    adoptSuggestedSong(browseId, song.videoId, added[song.videoId])
                 },
-                onFailure = {},
+                onFailure = {
+                    if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
+                    undoSuggestedSong(browseId, song)
+                    reportActionFailure(R.string.something_went_wrong)
+                },
+            )
+        }
+    }
+
+    /** The optimistic half of [addSuggestedSong]: out of Suggested, into the playlist above. */
+    private fun takeSuggestedSong(browseId: String, song: Song) {
+        _detailStack.value = _detailStack.value.map { page ->
+            if (page.browseId != browseId) {
+                page
+            } else {
+                page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId })
+            }
+        }
+        appendToOpenPlaylist(browseId, song, setVideoId = null)
+    }
+
+    /** The row that went in optimistically takes the entry id YouTube just named. */
+    private fun adoptSuggestedSong(browseId: String, videoId: String, setVideoId: String?) {
+        if (setVideoId == null) return
+        _detailStack.value = _detailStack.value.map { page ->
+            val songs = (page.songs as? UiState.Success)?.data ?: return@map page
+            if (page.browseId != browseId) return@map page
+            page.copy(
+                songs = UiState.Success(
+                    songs.map { row ->
+                        if (row.videoId == videoId && row.setVideoId == null) row.copy(setVideoId = setVideoId) else row
+                    },
+                ),
+            )
+        }
+    }
+
+    /** A refused [addSuggestedSong]: the row leaves the playlist again and returns to Suggested. */
+    private fun undoSuggestedSong(browseId: String, song: Song) {
+        _detailStack.value = _detailStack.value.map { page ->
+            if (page.browseId != browseId) return@map page
+            val songs = (page.songs as? UiState.Success)?.data
+            page.copy(
+                songs = songs?.let { rows ->
+                    UiState.Success(rows.filterNot { it.videoId == song.videoId && it.setVideoId == null })
+                } ?: page.songs,
+                suggestedSongs = page.suggestedSongs + song,
             )
         }
     }
@@ -1432,15 +1493,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val name = title.trim()
         if (name.isBlank() || name == playlist.title) return
         val identity = com.music.bitchord.data.innertube.Innertube.listenerGeneration
+        // The name goes up everywhere it is shown straight away — the card, the
+        // page, the picker — and comes back if YouTube refuses.
+        setPlaylistTitle(playlist, name)
         viewModelScope.launch(Innertube.listenerContext(identity)) {
             if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@launch
             YtMusicRepository.renamePlaylist(playlist.playlistId, name).fold(
                 onSuccess = {
                     if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
-                    setPlaylistTitle(playlist, name)
                     libraryStale = true
                 },
-                onFailure = {},
+                onFailure = {
+                    if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
+                    // The new name was on screen the moment it was typed; a
+                    // refusal puts the old one back and says so.
+                    setPlaylistTitle(playlist.copy(title = name), playlist.title)
+                    reportActionFailure(R.string.something_went_wrong)
+                },
             )
         }
     }
@@ -1523,7 +1592,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     navigator.onDetailStackShrunk(_detailStack.value.size)
                     libraryStale = true
                 },
-                onFailure = {},
+                onFailure = {
+                    // Not optimistic, unlike the others: a delete also pops the
+                    // page it was ordered from, and putting a popped page back
+                    // leaves the navigator disagreeing with the stack. The
+                    // request goes first — and a refusal is said out loud
+                    // instead of the dialog closing on nothing.
+                    if (identity != com.music.bitchord.data.innertube.Innertube.listenerGeneration) return@fold
+                    reportActionFailure(R.string.something_went_wrong)
+                },
             )
         }
     }
@@ -1617,7 +1694,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * exists: rearranging a page under whoever is reading it is worse than
      * showing it a moment out of date.
      */
+    /**
+     * A one-line message for the screen, as a string resource, when an edit was
+     * refused.
+     *
+     * The edits below are written to the screen first and rolled back when
+     * YouTube says no. A rollback on its own is not feedback: the row coming
+     * back reads as nothing having happened, so each refusal says so too.
+     */
+    private val _actionFailures = MutableSharedFlow<Int>(
+        extraBufferCapacity = 4,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val actionFailures: SharedFlow<Int> = _actionFailures.asSharedFlow()
+
+    private fun reportActionFailure(stringRes: Int) {
+        _actionFailures.tryEmit(stringRes)
+    }
+
     private var libraryStale = false
+        set(value) {
+            field = value
+            // Everything that makes the tab stale makes the ids it seeded stale
+            // too: a like, an unlike, a save and a playlist edit all land here.
+            if (value) likedIdSync.libraryChanged()
+        }
+
+    /**
+     * When this process last paged the whole Liked Music collection into
+     * [LikeState].
+     *
+     * Opening the Library tab follows that collection's continuation chain to
+     * the end: one request per hundred liked tracks, for ids this process is
+     * already holding, every time the tab is opened. Fifteen minutes, or until
+     * something changes the library — see the [libraryStale] setter above and
+     * [refresh], which invalidates it for a manual pull-to-refresh.
+     *
+     * Fifteen rather than longer because the one thing this cannot see is a
+     * like made on another device, and rather than shorter because that is the
+     * only thing it costs: a like made here is reflected immediately by
+     * [setLike] itself, not by this sync.
+     */
+    private val likedIdSync = LikedIdSync(LIKED_SYNC_TTL_MS)
 
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
@@ -1979,6 +2097,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh(feed: Feed) {
         if (feed in _refreshing.value) return
         if (feed == Feed.LIBRARY && !_signedIn.value) return
+        // A pull-to-refresh is the listener saying the page is wrong: page the
+        // liked collection again rather than trusting the window.
+        if (feed == Feed.LIBRARY) likedIdSync.libraryChanged()
         val identity = listenerKey()
         val generation = Innertube.listenerGeneration
         val homeVersion = if (feed == Feed.HOME) {
@@ -2265,14 +2386,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 wanted.forEach { item ->
                     launch {
                         val key = moodArtworkKey(item)
-                        val artwork = runCatching {
+                        val result = runCatching {
                             limiter.withPermit {
-                                YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
+                                YtMusicRepository.moodGenreArtwork(item.browseId, item.params)
                             }
                         }.getOrNull()
                         moodArtworkInFlight.remove(key)
-                        if (artwork == null || generation != Innertube.listenerGeneration) return@launch
-                        moodArtwork[key] = artwork
+                        if (generation != Innertube.listenerGeneration) return@launch
+                        // A failed request is not an answer: it is left out so
+                        // the card asks again next visit. A successful one with
+                        // no cover is an answer — the category has nothing
+                        // behind it — and remembering it as a miss is what stops
+                        // it being asked about every time.
+                        if (result == null || result.isFailure) return@launch
+                        moodArtwork[key] = result.getOrNull().orEmpty()
                         applyMoodArtwork(generation)
                         withContext(Dispatchers.IO) { ExploreArtworkCache.write(moodArtworkFile(), moodArtwork) }
                     }
@@ -2286,7 +2413,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (generation != Innertube.listenerGeneration) return
         val current = (_explore.value as? UiState.Success)?.data ?: return
         val hasNew = current.any { section ->
-            section.items.any { it.thumbnailUrl == null && moodArtwork[moodArtworkKey(it)] != null }
+            section.items.any {
+                it.thumbnailUrl == null && !moodArtwork[moodArtworkKey(it)].isNullOrEmpty()
+            }
         }
         if (!hasNew) return
         _explore.value = UiState.Success(
@@ -2294,7 +2423,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 section.copy(
                     items = section.items.map { item ->
                         item.thumbnailUrl?.let { item }
-                            ?: moodArtwork[moodArtworkKey(item)]?.let { item.copy(thumbnailUrl = it) }
+                            ?: moodArtwork[moodArtworkKey(item)]?.takeIf { it.isNotEmpty() }
+                                ?.let { item.copy(thumbnailUrl = it) }
                             ?: item
                     },
                 )
@@ -2806,7 +2936,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // the rest of the collection is synced into LikeState here, in
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
-                page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+                page.likedContinuation?.let { token ->
+                    // Once per window, not once per open: see [likedIdSync].
+                    val key = identity.orEmpty()
+                    if (likedIdSync.shouldSync(key)) {
+                        likedIdSync.record(key)
+                        syncLikedMusic(identity, token)
+                    }
+                }
                 // The picker's list is this same feed, paged. Publishing it
                 // from here is what keeps the Library tab's open from paging
                 // it a second time; see [loadPlaylists], which stands down
@@ -2894,24 +3031,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Removes a track from the account's listening history via its feedback token. Optimistically removes it from the in-memory list on success; leaves the list untouched on failure. */
+    /**
+     * Removes a track from the account's listening history via its feedback token.
+     *
+     * The row goes out of the list on the tap and comes back in the same place
+     * if YouTube refuses, which is the same shape as a rating or a save. The
+     * caller's [onFailure] is what tells the reader — the history menu already
+     * passes one that shows a message.
+     */
     fun removeFromHistory(token: String, onSuccess: () -> Unit = {}, onFailure: (Throwable) -> Unit = {}) {
         val generation = Innertube.listenerGeneration
+        val before = (_history.value as? UiState.Success)?.data
+        val removed = before?.let { rows ->
+            ListRowEdit.removeFirst(rows) { it.feedbackToken == token }
+        }
+        removed?.let { _history.value = UiState.Success(it.items) }
         viewModelScope.launch(Innertube.listenerContext(generation)) {
             if (generation != Innertube.listenerGeneration) return@launch
             YtMusicRepository.removeFromHistory(token).onSuccess {
                 if (generation != Innertube.listenerGeneration) return@onSuccess
-                // Optimistically remove only the first entry whose feedbackToken matches, so the list updates immediately without a loading flash
-                val current = _history.value
-                if (current is UiState.Success) {
-                    _history.value = current.copy(data = current.data.filterNot { it.feedbackToken == token })
-                }
                 // Invalidate the in-memory history cache so the next load fetches fresh data from YouTube
                 YtMusicRepository.invalidateHistoryCache()
                 onSuccess()
             }.onFailure {
                 if (generation != Innertube.listenerGeneration) return@onFailure
-                // Keep the existing history list untouched — do NOT replace it with an error
+                // Put the row back where it was rather than leaving a list that
+                // disagrees with the account.
+                val current = (_history.value as? UiState.Success)?.data
+                if (current != null && removed != null) {
+                    _history.value = UiState.Success(ListRowEdit.restore(current, removed))
+                }
                 Log.w("BitChord", "removeFromHistory failed: ${it.message}")
                 onFailure(it)
             }
@@ -3559,6 +3708,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** One bad moment on the radio is not an answer: the shelf is asked again after this. */
         private const val ACCOUNT_RECENTS_RETRY_MS = 1_500L
         private const val TASTE_FILE = "taste_profile_v1.json"
+
+        /** How long the liked-id sync stands before the next Library open repeats it. */
+        private const val LIKED_SYNC_TTL_MS = 15L * 60 * 1000
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */
         private const val ADDON_SEARCH_TIMEOUT_MS = 12_000L

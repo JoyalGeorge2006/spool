@@ -110,6 +110,7 @@ import com.music.bitchord.ui.components.SignInFailedPanel
 import com.music.bitchord.ui.components.SignInProfileChoicePanel
 import com.music.bitchord.ui.components.SignInSuccessPanel
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1387,6 +1388,14 @@ private fun BitChordApp(
     val showQueueNotice: (String) -> Unit = { message ->
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    // A refused edit: the ViewModel has already written it to the screen and
+    // rolled it back, so this line is the only part the reader would otherwise
+    // miss. Shown in the app's own notice, like every other action result.
+    LaunchedEffect(viewModel) {
+        viewModel.actionFailures.collect { message ->
+            showQueueNotice(context.getString(message))
+        }
     }
     val showDeleteFailure: () -> Unit = {
         queueNoticeId += 1
