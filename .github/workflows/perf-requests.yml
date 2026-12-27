@@ -61,6 +61,10 @@ jobs:
       run: |
         set -uo pipefail
         chmod +x gradlew
+        # This line of the app compiles past the 4 GB heap in gradle.properties
+        # (:app:compileDevDebugKotlin died with OutOfMemoryError). Appended, so
+        # the last value wins. Heap size only: no source changes.
+        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
         ./gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:compileDevDebugKotlin --no-daemon --stacktrace
 
     - name: Upload test reports
@@ -123,6 +127,8 @@ jobs:
       run: |
         set -euo pipefail
         chmod +x gradlew
+        # See the compile job: this line needs more than the 4 GB in gradle.properties.
+        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
         ./gradlew --init-script /tmp/platform.gradle :app:assembleDevDebug --no-daemon --stacktrace
         ls -la app/build/outputs/apk/dev/debug/
 
