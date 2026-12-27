@@ -83,7 +83,10 @@ for m in re.finditer(r'<node[^>]*>', x):
     x1, y1, x2, y2 = map(int, b.groups())
     if x2 <= x1 or y2 <= y1:
         continue
-    if (y2 - y1) < 150 or y1 < 300:
+    if (y2 - y1) < 100 or y1 < 420:
+        continue
+    lab = re.search(r'text="([^"]*)"', t)
+    if not lab or not lab.group(1).strip():
         continue
     rows.append(((x1 + x2) // 2, (y1 + y2) // 2))
 rows.sort(key=lambda p: p[1])
@@ -99,11 +102,23 @@ PYEOF
 # $1 screen name, $2 settle seconds. Closes the bracket and records what is on screen.
 finish() {
   sleep "${2:-8}"
+  clear_update_dialog || true
   endmark "$1"
   pull_dump "$1"
   shot "$1"
   note "== screen $1: $(firsttext "$1")"
   note "== focus $1: $($ADB shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+}
+
+# The app's own update notice ("bitchord 1.12 is available to download") sat
+# over the whole UI in one run and every tap went to it instead of the page
+# underneath. Cleared before anything is measured.
+clear_update_dialog() {
+  local hit
+  for label in "Later" "Remind Me Later" "Not now" "Close"; do
+    if tap_text "$label"; then note "cleared the update notice ($label)"; sleep 2; return 0; fi
+  done
+  return 1
 }
 
 skip_onboarding() {
@@ -114,18 +129,20 @@ skip_onboarding() {
 boot_app() {
   $ADB shell am force-stop $PKG >/dev/null 2>&1; sleep 2
   $ADB shell am start -n $ACT >/dev/null 2>&1
+  sleep 12
+  clear_update_dialog || true
 }
 
 skip_onboarding
 $ADB logcat -c >/dev/null 2>&1 || true
 
 # 1. Home, cold start.
-mark "BEGIN home"
+mark "home"
 boot_app
 finish home 30
 
 # 2. Explore.
-mark "BEGIN explore"
+mark "explore"
 tap_text "Explore" && note "tapped Explore"
 finish explore 35
 
@@ -133,12 +150,12 @@ finish explore 35
 # come back off disk, not off the network.
 boot_app
 sleep 30
-mark "BEGIN explore-cold"
+mark "explore-cold"
 tap_text "Explore" && note "tapped Explore after a cold start"
 finish explore-cold 35
 
 # 3. Search, typing.
-mark "BEGIN search-type"
+mark "search-type"
 tap_text "Search" && note "tapped Search"
 sleep 4
 tap_text "Search millions of songs" >/dev/null 2>&1 || tap_text "Search songs" >/dev/null 2>&1 || true
@@ -147,33 +164,33 @@ $ADB shell input text "lofi" >/dev/null 2>&1
 finish search-type 12
 
 # 4. Search, submitted.
-mark "BEGIN search-results"
+mark "search-results"
 $ADB shell input keyevent 66 >/dev/null 2>&1
 finish search-results 18
 
 # 5. Album (or whatever the first result is).
-mark "BEGIN result-1"
+mark "result-1"
 tap_row 1 && note "tapped result 1"
 finish result-1 18
 
 # 6. Second result page, reached from the results list.
-mark "BEGIN result-2"
+mark "result-2"
 $ADB shell input keyevent 4 >/dev/null 2>&1; sleep 3
 tap_row 2 && note "tapped result 2"
 finish result-2 18
 
 # 7. A song inside that page: player.
-mark "BEGIN player"
+mark "player"
 tap_row 1 && note "tapped a track"
 finish player 20
 
 # 8. Queue, from the player.
-mark "BEGIN queue"
+mark "queue"
 tap_text "Queue" && note "tapped Queue"
 finish queue 12
 
 # 9. Library (signed out: the sign-in wall).
-mark "BEGIN library"
+mark "library"
 $ADB shell input keyevent 4 >/dev/null 2>&1; sleep 1
 $ADB shell input keyevent 4 >/dev/null 2>&1; sleep 1
 $ADB shell input keyevent 4 >/dev/null 2>&1; sleep 2
@@ -181,7 +198,7 @@ tap_text "Library" && note "tapped Library"
 finish library 15
 
 # 10. Settings, then the Downloads row.
-mark "BEGIN settings"
+mark "settings"
 tap_text "Settings" >/dev/null 2>&1 || tap_text "Profile" >/dev/null 2>&1 || true
 finish settings 12
 
@@ -195,7 +212,7 @@ per = collections.OrderedDict()
 order = []
 for ln in lines:
     if 'PERFMARK' in ln:
-        m = re.search(r'BEGIN-(\S+)', ln)
+        m = re.search(r'BEGIN-(?:BEGIN )?(\S+)', ln)
         if m:
             screen = m.group(1)
             if screen not in per:
