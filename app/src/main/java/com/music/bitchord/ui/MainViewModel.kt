@@ -21,6 +21,7 @@ import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.TopPicks
+import com.music.bitchord.data.TopPicksFreshness
 import com.music.bitchord.data.MoodGenresStore
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.TrackLog
@@ -2691,11 +2692,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // launch. The row is refreshed when the hour turns, when a tile has
             // no art, and when it was saved by other rules, which decode()
             // already threw away.
-            if (!rebuild && stored != null && stored.day == slot && restoredTaste != null &&
-                stored.picks.size == 9 && stored.picks.all { it.images.isNotEmpty() }
-            ) {
+            // A row saved inside its lifetime is close enough to the row this
+            // build would produce, so it is painted and the build is skipped:
+            // that is what makes a second open cost nothing. It used to have to
+            // be from the same hour and to have art on every tile, so one
+            // coverless tile or one hour's passing paid for the whole fan-out
+            // again on every launch.
+            val savedAt = stored?.at ?: 0L
+            if (!rebuild && stored != null && TopPicksFreshness.isFresh(savedAt, System.currentTimeMillis())) {
                 _topPicksLoading.value = false
                 topPicksSlotShown = stored.day
+                topPicksSavedAt = savedAt
+                // A tile the saved row has no art for is filled in behind the
+                // paint, without rebuilding the row it belongs to.
+                if (stored.picks.any { it.images.isEmpty() }) {
+                    val filled = fillLateStations(stored.picks) { current() }
+                    // Saved with the timestamp it already had, so filling a
+                    // missing tile does not push the rebuild a day out.
+                    if (filled !== stored.picks && current()) {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                file.writeText(
+                                    TopPicks.encode(
+                                        TopPicks.Stored(
+                                            identity, stored.day, filled,
+                                            AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, savedAt,
+                                        ),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
                 return@launch
             }
             _topPicksLoading.value = _topPicks.value == null
@@ -2717,11 +2745,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis())))
                     }
                 }
             }
             topPicksSlotShown = slot
+            topPicksSavedAt = System.currentTimeMillis()
             // The row is on screen with the covers it could build without
             // waiting. The stations it did not wait for are prepared now, and
             // the same emit the stored path uses fills them in — then the row
@@ -2738,7 +2767,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis())))
                     }
                 }
             }
@@ -2779,6 +2808,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The hour the row on screen was built in, e.g. `2026-10-21T15`. */
     private var topPicksSlotShown: String? = null
 
+    /** When the row on screen was saved, in epoch milliseconds; 0 when none is. */
+    private var topPicksSavedAt: Long = 0L
+
     /**
      * Called when the app comes back to the foreground: if the clock has
      * crossed into a new hour since the row on screen was built, build the
@@ -2786,7 +2818,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refreshTopPicksIfStale() {
         if (topPicksJob?.isActive == true) return
-        if (topPicksSlotShown == null || topPicksSlotShown == topPicksSlot()) return
+        if (topPicksSlotShown == null) return
+        if (TopPicksFreshness.isFresh(topPicksSavedAt, System.currentTimeMillis())) return
         loadTopPicks(listenerKey(), rebuild = false)
     }
 

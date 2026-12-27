@@ -1283,6 +1283,11 @@ object TopPicks {
          * with change, and an old file is thrown away instead of trusted.
          */
         val version: Int = 0,
+        /**
+         * When this row was saved, in epoch milliseconds. Zero on a file from
+         * before the row was timestamped, which is never treated as fresh.
+         */
+        val at: Long = 0L,
     )
 
     /** A naked legacy snapshot cannot prove which listener it belongs to. */
