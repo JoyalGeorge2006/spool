@@ -55,8 +55,11 @@ import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.MoodGenre
+import com.music.bitchord.data.model.MoodArtworkStore
 import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.PlaylistPrivacy
+import com.music.bitchord.data.model.RefreshWindow
+import com.music.bitchord.data.model.PlaylistRowEdit
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
@@ -655,7 +658,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val target = !current.saved
             _releaseLibrary.value += (browseId to current.copy(saved = target))
             if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
-                libraryStale = true
+                markLibraryStale()
             } else {
                 _releaseLibrary.value += (browseId to current)
             }
@@ -707,7 +710,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.rate(videoId, status).fold(
                 onSuccess = {
                     // Liked Music is now out of date either way.
-                    libraryStale = true
+                    markLibraryStale()
                     if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
                     // Clearing the heart means forgetting the song, not
                     // demoting it — see [forgetFromLibrary].
@@ -819,7 +822,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
                 // The Library tab's Albums/Playlists shelf is now out of date.
-                libraryStale = true
+                markLibraryStale()
             } else {
                 setSavedOnPage(browseId, current.saved)
             }
@@ -842,7 +845,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (YtMusicRepository.setSubscribed(current.channelId, target).isSuccess) {
                 // The Library tab's Subscriptions shelf is now out of date.
-                libraryStale = true
+                markLibraryStale()
             } else {
                 setSubscribedOnPage(browseId, current.subscribed)
             }
@@ -1032,7 +1035,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
-                libraryStale = true
+                markLibraryStale()
                 // The playlist's page may be open behind the picker — it is
                 // reachable from a row's own menu on it — so the track goes
                 // into it for the same reason [addSuggestedSong] does.
@@ -1063,7 +1066,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // editable the moment it appears rather than one request
                     // after someone holds it.
                     setPlaylistOwned("VL$playlistId", true)
-                    libraryStale = true
+                    markLibraryStale()
                     val created = UserPlaylist(
                         playlistId = playlistId,
                         title = name,
@@ -1122,7 +1125,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                         setPlaylistOwned("VL$playlistId", true)
-                        libraryStale = true
+                        markLibraryStale()
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
@@ -1160,32 +1163,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Drops [song] from the playlist page it is being read on, and takes the
      * row out from under the reader rather than waiting for a re-fetch.
      */
-    fun removeFromPlaylist(browseId: String, song: Song) {
+    fun removeFromPlaylist(browseId: String, song: Song, onFailure: (Throwable) -> Unit = {}) {
         val setVideoId = song.setVideoId ?: return
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
+        val shown = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs as? UiState.Success)?.data
+        val removed = shown?.let { PlaylistRowEdit.remove(it, setVideoId) }
+        // Written to the screen first, like a rating or a save: the row goes
+        // out from under the reader rather than after a round trip.
+        removed?.let { setPlaylistSongs(browseId, it.songs) }
         viewModelScope.launch {
             YtMusicRepository.removeFromPlaylist(
                 playlistId,
                 listOf(setVideoId to song.videoId),
             ).fold(
-                onSuccess = {
-                    libraryStale = true
-                    _detailStack.value = _detailStack.value.map { page ->
-                        val songs = (page.songs as? UiState.Success)?.data
-                        if (page.browseId != browseId || songs == null) {
-                            page
-                        } else {
-                            page.copy(
-                                songs = UiState.Success(
-                                    songs.filterNot { it.setVideoId == setVideoId },
-                                ),
-                            )
-                        }
+                onSuccess = { markLibraryStale() },
+                onFailure = { failure ->
+                    // Refused: the row goes back exactly where it was, rather
+                    // than the page quietly disagreeing with YouTube about
+                    // what is in the playlist.
+                    removed?.let { putBack ->
+                        val now = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs
+                            as? UiState.Success)?.data
+                        if (now != null) setPlaylistSongs(browseId, PlaylistRowEdit.restore(now, putBack))
                     }
+                    onFailure(failure)
                 },
-                onFailure = {},
             )
+        }
+    }
+
+    /** Replaces one open playlist page's rows, leaving every other page alone. */
+    private fun setPlaylistSongs(browseId: String, songs: List<Song>) {
+        _detailStack.value = _detailStack.value.map { page ->
+            if (page.browseId == browseId && page.songs is UiState.Success) {
+                page.copy(songs = UiState.Success(songs))
+            } else {
+                page
+            }
         }
     }
 
@@ -1212,7 +1227,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
                 onSuccess = { added ->
-                    libraryStale = true
+                    markLibraryStale()
                     _detailStack.value = _detailStack.value.map { page ->
                         if (page.browseId != browseId) {
                             page
@@ -1280,7 +1295,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.renamePlaylist(playlist.playlistId, name).fold(
                 onSuccess = {
                     setPlaylistTitle(playlist, name)
-                    libraryStale = true
+                    markLibraryStale()
                 },
                 onFailure = {},
             )
@@ -1318,7 +1333,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 target = reordered.mapNotNull { it.setVideoId },
             ).fold(
                 onSuccess = {
-                    libraryStale = true
+                    markLibraryStale()
                     _detailStack.value = _detailStack.value.map { page ->
                         if (page.browseId != playlist.browseId || page.songs !is UiState.Success) {
                             page
@@ -1352,7 +1367,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _detailStack.value = _detailStack.value
                         .filterNot { it.browseId == playlist.browseId }
                     navigator.onDetailStackShrunk(_detailStack.value.size)
-                    libraryStale = true
+                    markLibraryStale()
                 },
                 onFailure = {},
             )
@@ -1446,6 +1461,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * showing it a moment out of date.
      */
     private var libraryStale = false
+
+    /**
+     * When this process last paged the whole liked collection into [LikeState].
+     *
+     * Opening the Library tab follows Liked Music's continuation chain to the
+     * end, which on a real library is several requests for ids this process is
+     * already holding. Ten minutes, or until something changes the library —
+     * see [markLibraryStale], which every like, save and playlist edit calls.
+     */
+    private val likedSyncWindow = RefreshWindow(LIKED_SYNC_TTL_MS)
+
+    /** Marks the Library tab out of date, and the liked-id sync with it. */
+    private fun markLibraryStale() {
+        libraryStale = true
+        likedSyncWindow.invalidate()
+    }
 
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
@@ -1629,47 +1660,131 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchExplore() {
+        seedMoodGenreArtwork()
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
                     UiState.Error(text(R.string.nothing_to_explore))
                 } else {
-                    UiState.Success(sections)
+                    UiState.Success(sections.withKnownArtwork())
                 }
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
         _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
+    }
+
+    /** How many category covers may be in flight at once. */
+    private val moodArtworkLimiter = Semaphore(4)
+
+    /** Tiles already being asked about, so a re-composition cannot ask twice. */
+    private val moodArtworkRequests = ConcurrentHashMap.newKeySet<String>()
+    private var moodArtworkSaveJob: Job? = null
+    private var moodArtworkSeeded = false
+
+    /**
+     * Resolves the cover for one Explore tile, when the grid is about to draw it.
+     *
+     * Category buttons carry no thumbnail of their own — the grid renderer is
+     * buttons and colours — so every cover is a browse of the category behind
+     * it, and this used to ask for all of them the moment the category list
+     * landed: a dozen requests for a page showing four cards. The grid now asks
+     * per tile as it composes, so only what is on screen is fetched, and every
+     * answer is kept — here, and on disk for the next launch — so a tile is
+     * asked about once a week rather than once a visit.
+     */
+    fun requestMoodGenreArtwork(item: MoodGenre) {
+        if (item.thumbnailUrl != null) return
+        YtMusicRepository.cachedMoodGenreArtwork(item.browseId, item.params)?.let { url ->
+            applyMoodGenreArtwork(item, url)
+            return
+        }
+        val key = "${item.browseId}|${item.params.orEmpty()}"
+        if (!moodArtworkRequests.add(key)) return
+        viewModelScope.launch {
+            try {
+                moodArtworkLimiter.withPermit {
+                    val url = YtMusicRepository.moodGenreArtwork(item.browseId, item.params)
+                        .getOrNull()
+                        ?: return@withPermit
+                    applyMoodGenreArtwork(item, url)
+                    saveMoodGenreArtworkSoon()
+                }
+            } finally {
+                moodArtworkRequests.remove(key)
+            }
+        }
+    }
+
+    /** Fills in every cover already known, so the grid draws them without a request. */
+    private fun List<MoodGenreSection>.withKnownArtwork(): List<MoodGenreSection> = map { section ->
+        section.copy(
+            items = section.items.map { item ->
+                if (item.thumbnailUrl != null) {
+                    item
+                } else {
+                    YtMusicRepository.cachedMoodGenreArtwork(item.browseId, item.params)
+                        ?.let { item.copy(thumbnailUrl = it) }
+                        ?: item
+                }
+            },
+        )
+    }
+
+    private fun applyMoodGenreArtwork(item: MoodGenre, url: String) {
+        val current = (_explore.value as? UiState.Success)?.data ?: return
+        val waiting = current.any { section ->
+            section.items.any {
+                it.browseId == item.browseId && it.params == item.params && it.thumbnailUrl == null
+            }
+        }
+        if (!waiting) return
+        _explore.value = UiState.Success(
+            current.map { section ->
+                section.copy(
+                    items = section.items.map { currentItem ->
+                        if (currentItem.browseId == item.browseId &&
+                            currentItem.params == item.params &&
+                            currentItem.thumbnailUrl == null
+                        ) {
+                            currentItem.copy(thumbnailUrl = url)
+                        } else {
+                            currentItem
+                        }
+                    },
+                )
+            },
+        )
     }
 
     /**
-     * Category buttons do not carry thumbnails themselves. Resolve a small
-     * number at a time from the shelves they open, so the grid gains real art
-     * without saturating the browse client or delaying the category list.
+     * Covers read in an earlier process. Read once, on the first Explore load:
+     * what is in the file draws immediately and costs nothing.
      */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
-        viewModelScope.launch {
-            val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
-                        })
-                    }
-                }
-            }
+    private suspend fun seedMoodGenreArtwork() {
+        if (moodArtworkSeeded) return
+        moodArtworkSeeded = true
+        val file = File(getApplication<Application>().filesDir, MOOD_ARTWORK_FILE)
+        val stored = withContext(Dispatchers.IO) {
+            runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
+        } ?: return
+        val entries = MoodArtworkStore.decode(stored)
+        if (entries.isNotEmpty()) YtMusicRepository.seedMoodGenreArtwork(entries)
+    }
+
+    /**
+     * Writes the covers known so far. Coalesced, because a grid resolving a
+     * row at a time would otherwise be a file write per card.
+     */
+    private fun saveMoodGenreArtworkSoon() {
+        moodArtworkSaveJob?.cancel()
+        moodArtworkSaveJob = viewModelScope.launch {
+            delay(1_500)
+            val snapshot = YtMusicRepository.snapshotMoodGenreArtwork()
+            if (snapshot.isEmpty()) return@launch
+            val file = File(getApplication<Application>().filesDir, MOOD_ARTWORK_FILE)
+            val text = MoodArtworkStore.encode(snapshot)
+            withContext(Dispatchers.IO) { runCatching { file.writeText(text) } }
         }
     }
 
@@ -1935,7 +2050,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // the rest of the collection is synced into LikeState here, in
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
-                page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+                page.likedContinuation?.let { token ->
+                    // Once per ten minutes, not once per open: the chain is a
+                    // request per hundred liked tracks and its answer is ids
+                    // this process already holds. Anything that changes the
+                    // library invalidates the window first.
+                    val key = identity.orEmpty()
+                    if (likedSyncWindow.isFresh(key)) {
+                        // LikeState is already seeded from the last sync.
+                    } else {
+                        likedSyncWindow.record(key)
+                        syncLikedMusic(identity, token)
+                    }
+                }
                 if (page.isEmpty) UiState.Error(text(R.string.library_empty))
                 else UiState.Success(page.copy(likedContinuation = null))
             },
@@ -2572,6 +2699,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v4.json"
+
+        /**
+         * Explore's category covers, kept so a tile that was resolved once is
+         * never asked about again until its entry is a week old.
+         */
+        private const val MOOD_ARTWORK_FILE = "mood_genre_artwork_v1.json"
+
+        /** How long the liked-id sync stands before the next Library open repeats it. */
+        private const val LIKED_SYNC_TTL_MS = 10L * 60 * 1000
 
         /** Per-addon budget for the Addons search tab; a slow addon is left out, not waited on. */
         private const val ADDON_SEARCH_TIMEOUT_MS = 12_000L

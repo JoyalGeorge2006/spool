@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,15 @@ fun ExploreScreen(
     pullState: PullToRefreshState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /**
+     * A card has come on screen, so its cover is worth resolving.
+     *
+     * The grid asks per card rather than for the whole category list: a tile's
+     * cover is a browse of the category behind it, and a phone shows four of
+     * them, so asking for all twelve was a dozen requests for a page most of
+     * which had never been seen.
+     */
+    onCategoryVisible: (MoodGenre) -> Unit = {},
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
 ) {
@@ -111,7 +121,12 @@ fun ExploreScreen(
                             .distinctBy { it.browseId to it.params }
                             .chunked(columns)
                         items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                            MoodGenreRow(
+                                row = row,
+                                columns = columns,
+                                onCategoryClick = onCategoryClick,
+                                onCategoryVisible = onCategoryVisible,
+                            )
                         }
                     }
                 }
@@ -125,6 +140,7 @@ private fun MoodGenreRow(
     row: List<MoodGenre>,
     columns: Int,
     onCategoryClick: (MoodGenre) -> Unit,
+    onCategoryVisible: (MoodGenre) -> Unit,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(MOOD_SPACING),
@@ -136,6 +152,7 @@ private fun MoodGenreRow(
             MoodGenreCard(
                 item = item,
                 onClick = { onCategoryClick(item) },
+                onVisible = { onCategoryVisible(item) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -148,8 +165,12 @@ private fun MoodGenreRow(
 private fun MoodGenreCard(
     item: MoodGenre,
     onClick: () -> Unit,
+    onVisible: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Composed means on screen (or one row inside the lazy prefetch window), so
+    // this is the moment the card's cover is worth a request — and the only one.
+    LaunchedEffect(item.browseId, item.params) { onVisible() }
     MoodGenreSleeve(
         item = item,
         modifier = modifier

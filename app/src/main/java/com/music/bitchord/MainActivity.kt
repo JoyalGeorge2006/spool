@@ -3479,6 +3479,7 @@ private fun BitChordApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                                onCategoryVisible = viewModel::requestMoodGenreArtwork,
                             )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,

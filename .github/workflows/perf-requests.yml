@@ -14,6 +14,66 @@ permissions:
   contents: read
 
 jobs:
+  # Fast feedback lane: compiles the app's Kotlin and runs the shared module's
+  # JVM tests, without the native/APK work the emulator lane needs.
+  compile-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Android platform and compileSdk remap
+      run: |
+        set -uo pipefail
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+        for pkg in 'platforms;android-37.0' 'build-tools;35.0.0'; do
+          for attempt in 1 2 3; do
+            if "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then break; fi
+            echo "installing $pkg (attempt $attempt)"
+            "$SM" --install "$pkg" > "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log" 2>&1 && break
+            sleep 15
+          done
+          if ! "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then
+            echo "MISSING $pkg"; tail -30 "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log"; exit 1
+          fi
+        done
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+
+    - name: Compile the app and run the shared JVM tests
+      run: |
+        set -uo pipefail
+        chmod +x gradlew
+        ./gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:compileDevDebugKotlin --no-daemon --stacktrace
+
+    - name: Upload test reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: compile-and-tests-${{ github.run_id }}
+        path: |
+          shared/build/test-results/
+          shared/build/reports/tests/
+          app/build/reports/
+        if-no-files-found: warn
+
   counts:
     runs-on: ubuntu-latest
     timeout-minutes: 120

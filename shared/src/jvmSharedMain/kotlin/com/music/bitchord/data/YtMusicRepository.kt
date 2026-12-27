@@ -14,6 +14,7 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.MoodArtworkEntry
 import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.playlistMoves
 import com.music.bitchord.data.model.PlaylistPrivacy
@@ -42,7 +43,36 @@ import java.util.concurrent.ConcurrentHashMap
 object YtMusicRepository {
 
     private const val TAG = "BitChord"
-    private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
+
+    /**
+     * Explore's category shelves, kept so a tile's cover and the category's own
+     * page are one request rather than two. Each entry carries the time it was
+     * read: a mood's playlists are not immutable, and a cache with no lifetime
+     * is a page that can never change.
+     */
+    private class ShelvesMemo(val shelves: List<HomeShelf>, val at: Long)
+    private val moodGenreShelfCache = ConcurrentHashMap<String, ShelvesMemo>()
+
+    /** How long a category's shelves may stand before the next open re-reads them. */
+    const val MOOD_SHELF_TTL_MS = 30L * 60 * 1000
+
+    /**
+     * One Explore tile's cover, with the time it was looked up.
+     *
+     * A tile carries no thumbnail of its own — the grid renderer is buttons and
+     * colours — so every cover is a browse of the category behind it. That is
+     * the most expensive thing the app does for one screen, and the answer does
+     * not change from launch to launch: it is kept for a week, then re-checked.
+     * An empty url is a remembered miss (a category with nothing behind it),
+     * kept so that tile is never asked about again.
+     */
+    private class ArtworkMemo(val url: String, val at: Long)
+    private val moodGenreArtworkCache = ConcurrentHashMap<String, ArtworkMemo>()
+
+    const val MOOD_ARTWORK_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+    private fun artworkKey(browseId: String, params: String?): String = "$browseId|${params.orEmpty()}"
+
     // Includes unchanged video fallbacks as well as successful matches. The
     // queue prefetcher asks before a track becomes current; remembering its
     // answer makes the eventual player switch use the exact rendition whose
@@ -311,19 +341,62 @@ object YtMusicRepository {
      */
     suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
         val key = "$browseId:${params.orEmpty()}"
-        moodGenreShelfCache[key]?.let { return Result.success(it) }
+        val now = System.currentTimeMillis()
+        moodGenreShelfCache[key]?.takeIf { now - it.at <= MOOD_SHELF_TTL_MS }
+            ?.let { return Result.success(it.shelves) }
         return call("mood-genre:$browseId") {
             InnertubeParser.parseHome(Innertube.browse(browseId, params))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
+        }.also { result ->
+            result.getOrNull()?.let { shelves ->
+                moodGenreShelfCache[key] = ShelvesMemo(shelves, System.currentTimeMillis())
+            }
+        }
+    }
+
+    /**
+     * The cover already known for this tile, or null when it has never been
+     * looked up or the answer is older than [MOOD_ARTWORK_TTL_MS].
+     */
+    fun cachedMoodGenreArtwork(
+        browseId: String,
+        params: String?,
+        now: Long = System.currentTimeMillis(),
+    ): String? {
+        val memo = moodGenreArtworkCache[artworkKey(browseId, params)] ?: return null
+        return if (now - memo.at <= MOOD_ARTWORK_TTL_MS) memo.url else null
+    }
+
+    /** Covers read in an earlier process, so a cold start asks for none of them again. */
+    fun seedMoodGenreArtwork(entries: Map<String, MoodArtworkEntry>) {
+        entries.forEach { (key, entry) ->
+            moodGenreArtworkCache.putIfAbsent(key, ArtworkMemo(entry.url, entry.at))
+        }
+    }
+
+    /** What is worth keeping for the next process: every answer still inside its lifetime. */
+    fun snapshotMoodGenreArtwork(now: Long = System.currentTimeMillis()): Map<String, MoodArtworkEntry> =
+        moodGenreArtworkCache.entries
+            .filter { now - it.value.at <= MOOD_ARTWORK_TTL_MS }
+            .associate { it.key to MoodArtworkEntry(it.value.url, it.value.at) }
+
+    fun forgetMoodGenreArtwork() {
+        moodGenreArtworkCache.clear()
     }
 
     /** A category card borrows the first real cover from the playlists it opens. */
-    suspend fun moodGenreArtwork(browseId: String, params: String?): Result<String?> =
-        moodGenreShelves(browseId, params).map { shelves ->
-            shelves.asSequence().flatMap { it.items.asSequence() }
+    suspend fun moodGenreArtwork(browseId: String, params: String?): Result<String?> {
+        cachedMoodGenreArtwork(browseId, params)?.let { return Result.success(it.ifEmpty { null }) }
+        return moodGenreShelves(browseId, params).map { shelves ->
+            val url = shelves.asSequence().flatMap { it.items.asSequence() }
                 .mapNotNull(ShelfItem::thumbnailUrl)
                 .firstOrNull()
+            // A miss is an answer too: remembering it keeps a category with no
+            // cover from being asked about again on every visit.
+            moodGenreArtworkCache[artworkKey(browseId, params)] =
+                ArtworkMemo(url.orEmpty(), System.currentTimeMillis())
+            url
         }
+    }
 
     /** One page of a search response, with the token for its next page if present. */
     data class SearchPage(
