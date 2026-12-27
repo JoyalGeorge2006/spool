@@ -363,6 +363,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
 import com.music.bitchord.ui.components.StatusAreaFrost
 import com.music.bitchord.ui.components.WindowStatusFrost
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerDock
@@ -433,6 +435,32 @@ internal fun shouldSkipAfterDislike(
     currentVideoId: String?,
 ): Boolean = previousStatus != LikeStatus.DISLIKE && targetVideoId == currentVideoId
 
+
+/**
+ * Startup instrumentation for the page area: when its first measure happens and
+ * when its first placement does.
+ *
+ * Between the navigation mark and the pre-draw mark there are two different
+ * costs - measuring the tree and laying it out - and a single number cannot say
+ * which of them a launch is spending its time in. These two marks split it, on
+ * the same clock and with the same once-per-process rule as the rest of
+ * [com.music.bitchord.data.LoadMarks].
+ */
+private fun Modifier.firstMeasureMark(label: String): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    com.music.bitchord.data.LoadMarks.emit(
+        label,
+        com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+    )
+    placeable
+}
+
+private fun Modifier.firstLayoutMark(label: String): Modifier = onGloballyPositioned {
+    com.music.bitchord.data.LoadMarks.emit(
+        label,
+        com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
+    )
+}
 
 class MainActivity : AppCompatActivity() {
     /**
@@ -3150,7 +3178,13 @@ private fun BitChordApp(
                 .focusGroup()
                 .hiddenBehindSheet(pageSheetOpen),
         ) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .firstMeasureMark("page.measure")
+                    .firstLayoutMark("page.layout"),
+            ) {
                 // The nav container's first composition: everything from here to the
                 // page being on screen is the swap animation plus the page itself.
                 com.music.bitchord.data.LoadMarks.emit("screen.nav", com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L)
