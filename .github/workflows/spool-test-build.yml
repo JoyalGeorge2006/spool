@@ -77,6 +77,21 @@ jobs:
         props.chmod(0o600)
         PY
 
+    - name: Mark the test build as a test build
+      run: |
+        python3 - <<'PY'
+        import pathlib
+        p = pathlib.Path('build.gradle.kts')
+        s = p.read_text()
+        # A test build that reports the same version as the build it replaces
+        # cannot be told apart on the phone. Bumped here, at build time, so the
+        # branch keeps its own version.
+        s = s.replace('extra["bitchordVersionCode"] = 106', 'extra["bitchordVersionCode"] = 107')
+        s = s.replace('extra["bitchordBetaSuffix"] = "beta7.19"', 'extra["bitchordBetaSuffix"] = "beta7.19-poster"')
+        p.write_text(s)
+        print([l for l in s.splitlines() if 'bitchordVersionCode' in l or 'bitchordBetaSuffix' in l])
+        PY
+
     - name: Build the signed APKs
       run: |
         set -o pipefail

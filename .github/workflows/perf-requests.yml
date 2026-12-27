@@ -178,6 +178,7 @@ jobs:
         mkdir -p proof
         cp /tmp/emu.log proof/emu.log 2>/dev/null || true
         OUT=proof PKG=app.spool.music.dev timeout 1800 bash test-harness/perf.sh || echo "PERF-EXIT=$?" >> proof/perf.log
+        OUT=proof timeout 300 bash test-harness/top-picks-seeded.sh || echo "SEEDED-EXIT=$?" >> proof/top-picks-seeded.log
         cp /tmp/emu.log proof/emu.log 2>/dev/null || true
         adb -s emulator-5554 emu kill || true
 
