@@ -143,3 +143,5 @@ jobs:
         Use \`Spool-test-perf-fixes-arm64-v8a.apk\` on a phone. \`Spool-test-perf-fixes-universal.apk\` is the fallback for anything else." \
           --prerelease
         gh release view "$TAG" --json url -q .url
+
+# rebuild trigger: fifth fix (poster cache) on perf/ship-fixes
