@@ -1,0 +1,186 @@
+name: Spool request counts (test only, nothing published)
+
+# Throwaway branch only. Builds the dev debug APK, boots an emulator, and counts
+# the YouTube Music requests each screen makes, read out of logcat. Uploads the
+# counts, the per-screen dumps, screenshots and the full logcat. No release, no
+# tag, no OTA, no signing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [perf/request-count, perf/ship-base, perf/ship-fixes]
+
+permissions:
+  contents: read
+
+jobs:
+  # Fast feedback lane: compiles the app's Kotlin and runs the shared module's
+  # JVM tests, without the native/APK work the emulator lane needs.
+  compile-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Android platform and compileSdk remap
+      run: |
+        set -uo pipefail
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+        for pkg in 'platforms;android-37.0' 'build-tools;35.0.0'; do
+          for attempt in 1 2 3; do
+            if "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then break; fi
+            echo "installing $pkg (attempt $attempt)"
+            "$SM" --install "$pkg" > "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log" 2>&1 && break
+            sleep 15
+          done
+          if ! "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then
+            echo "MISSING $pkg"; tail -30 "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log"; exit 1
+          fi
+        done
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+
+    - name: Compile the app and run the shared JVM tests
+      run: |
+        set -uo pipefail
+        chmod +x gradlew
+        # This line of the app compiles past the 4 GB heap in gradle.properties
+        # (:app:compileDevDebugKotlin died with OutOfMemoryError). Appended, so
+        # the last value wins. Heap size only: no source changes.
+        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
+        ./gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:compileDevDebugKotlin --no-daemon --stacktrace
+
+    - name: Upload test reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: compile-and-tests-${{ github.run_id }}
+        path: |
+          shared/build/test-results/
+          shared/build/reports/tests/
+          app/build/reports/
+        if-no-files-found: warn
+
+  counts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Android platform, NDK and compileSdk remap
+      run: |
+        set -uo pipefail
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+        # One package at a time, retried: a single sdkmanager call for all four
+        # died mid-download on this runner, and a piped `yes` can end it early.
+        for pkg in 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'; do
+          name="${pkg%%;*}"
+          for attempt in 1 2 3; do
+            if "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then break; fi
+            echo "installing $pkg (attempt $attempt)"
+            "$SM" --install "$pkg" > "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log" 2>&1 && break
+            sleep 15
+          done
+          if ! "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then
+            echo "MISSING $pkg"; tail -30 "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log"; exit 1
+          fi
+        done
+        "$SM" --list_installed | head -20
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+
+    - name: Build the dev debug APK
+      run: |
+        set -euo pipefail
+        chmod +x gradlew
+        # See the compile job: this line needs more than the 4 GB in gradle.properties.
+        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
+        ./gradlew --init-script /tmp/platform.gradle :app:assembleDevDebug --no-daemon --stacktrace
+        ls -la app/build/outputs/apk/dev/debug/
+
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Android emulator and AVD
+      run: |
+        set -x
+        export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+        sdkmanager --install 'system-images;android-34;default;x86_64' 'emulator' > /tmp/sdk-emu.log 2>&1 || { tail -40 /tmp/sdk-emu.log; exit 1; }
+        AVDH=${ANDROID_AVD_HOME:-$HOME/.android/avd}; mkdir -p "$AVDH/test.avd"
+        echo no | avdmanager create avd -n test -k 'system-images;android-34;default;x86_64' -d pixel_6 --force > /tmp/avd.log 2>&1 || true
+        if [ ! -f "$AVDH/test.ini" ]; then
+          printf 'avd.ini.encoding=UTF-8\npath=%s/test.avd\npath.rel=avd/test.avd\ntarget=android-34\n' "$AVDH" > "$AVDH/test.ini"
+          printf 'AvdId=test\navd.ini.displayname=test\nPlayStore.enabled=false\nabi.type=x86_64\nhw.cpu.arch=x86_64\nhw.device.name=pixel_6\nhw.gpu.enabled=yes\nhw.gpu.mode=auto\nhw.lcd.density=420\nhw.lcd.height=2400\nhw.lcd.width=1080\nhw.sdCard=no\ndisk.dataPartition.size=6G\nimage.sysdir.1=system-images/android-34/default/x86_64/\ntag.id=default\n' > "$AVDH/test.avd/config.ini"
+        fi
+        printf 'hw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> "$AVDH/test.avd/config.ini"
+
+    - name: Count the requests
+      run: |
+        set -uo pipefail
+        export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+        nohup emulator -port 5554 -avd test -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim > /tmp/emu.log 2>&1 &
+        for i in $(seq 1 120); do sleep 4; [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; done
+        adb -s emulator-5554 shell input keyevent 82 || true
+        adb -s emulator-5554 shell settings put global window_animation_scale 0 || true
+        # The ABI splits put arm64 first in the directory, and the emulator is
+        # x86_64: taking the first .apk installed nothing (NO_MATCHING_ABIS) and
+        # every screen after it was the launcher. Pick the emulator's own ABI.
+        APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk 2>/dev/null | head -1)
+        [ -n "$APK" ] || APK=$(ls app/build/outputs/apk/dev/debug/*universal*.apk 2>/dev/null | head -1)
+        [ -n "$APK" ] || { echo "no installable apk"; ls -la app/build/outputs/apk/dev/debug/; exit 1; }
+        echo "installing $APK"
+        timeout 300 adb -s emulator-5554 install -r -t "$APK" || true
+        adb -s emulator-5554 shell pm list packages | grep -i bitchord || true
+        if ! adb -s emulator-5554 shell pm list packages | grep -q app.spool.music.dev; then
+          echo "INSTALL FAILED: nothing to measure"; exit 1
+        fi
+        mkdir -p proof
+        cp /tmp/emu.log proof/emu.log 2>/dev/null || true
+        OUT=proof PKG=app.spool.music.dev timeout 1800 bash test-harness/perf.sh || echo "PERF-EXIT=$?" >> proof/perf.log
+        cp /tmp/emu.log proof/emu.log 2>/dev/null || true
+        adb -s emulator-5554 emu kill || true
+
+    - name: Keep the proof
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: request-counts-${{ github.run_id }}
+        path: proof/
+        if-no-files-found: warn
