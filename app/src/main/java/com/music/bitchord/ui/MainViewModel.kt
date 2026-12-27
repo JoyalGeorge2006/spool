@@ -2221,15 +2221,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var moodArtworkCacheRead = false
 
-    private fun moodArtworkKey(item: MoodGenre): String =
-        ExploreArtworkCache.key(MusicRegion.country, item.browseId, item.params)
+    private fun moodArtworkKey(item: MoodGenre): String {
+        val region = MusicRegion.country
+        val key = ExploreArtworkCache.key(region, item.browseId, item.params)
+        android.util.Log.d(
+            "ArtworkKey",
+            "key card=${item.title} region=$region auto=${MusicRegion.state.auto} " +
+                "detected=${MusicRegion.state.detectedCountry} manual=${MusicRegion.state.manualCountry} " +
+                "locale=${java.util.Locale.getDefault().country} key=$key",
+        )
+        return key
+    }
 
     private fun moodArtworkFile(): File = File(getApplication<Application>().filesDir, EXPLORE_ARTWORK_FILE)
 
     /** Paints every cover the disk already knows, before any request is made. */
     private suspend fun paintKnownMoodArtwork(generation: Long) {
         if (!moodArtworkCacheRead) {
-            val stored = withContext(Dispatchers.IO) { ExploreArtworkCache.read(moodArtworkFile()) }
+            val artworkFile = moodArtworkFile()
+            val stored = withContext(Dispatchers.IO) { ExploreArtworkCache.read(artworkFile) }
+            android.util.Log.d(
+                "ArtworkKey",
+                "read path=${artworkFile.absolutePath} exists=${artworkFile.exists()} " +
+                    "bytes=${artworkFile.length()} stored=${stored.size} sample=${stored.keys.take(3)}",
+            )
             moodArtworkCacheRead = true
             stored.forEach { (key, url) -> moodArtwork.putIfAbsent(key, url) }
         }
@@ -2255,6 +2270,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (moodArtwork[key] == null && moodArtworkInFlight.add(key)) add(item)
             }
         }
+        android.util.Log.d("ArtworkKey", "want asked=${items.size} missing=${wanted.size} titles=${wanted.map { it.title }}")
         if (wanted.isEmpty()) return
         viewModelScope.launch(Innertube.listenerContext(generation)) {
             // Two at a time rather than four: these are the largest responses
@@ -2275,6 +2291,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         moodArtwork[key] = artwork
                         applyMoodArtwork(generation)
                         withContext(Dispatchers.IO) { ExploreArtworkCache.write(moodArtworkFile(), moodArtwork) }
+                        android.util.Log.d(
+                            "ArtworkKey",
+                            "wrote key=$key map=${moodArtwork.size} bytes=${moodArtworkFile().length()}",
+                        )
                     }
                 }
             }
