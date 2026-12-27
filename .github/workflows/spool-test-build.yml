@@ -88,18 +88,19 @@ jobs:
     - name: Stage the two APKs and check the signature
       run: |
         python3 - <<'PY'
-        import json, os, pathlib, re, shutil, subprocess
+        import os, pathlib, re, shutil, subprocess
         CERT = 'a736ba238a0f10d07f9197ca9ba51eb26f46576ba428ed12723434da47b11dee'
         def cmd(*a):
             return subprocess.check_output([str(x) for x in a], text=True, stderr=subprocess.STDOUT)
         tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
-        metas = [p for p in pathlib.Path('app/build').rglob('output-metadata.json')
-                 if json.loads(p.read_text()).get('variantName') == 'prodRelease']
-        assert metas, 'no prodRelease output metadata'
-        generated = metas[0].parent
-        apks = sorted(generated.glob('*.apk'))
-        print('apks found:', [p.name for p in apks])
-        assert apks, 'no apks in ' + str(generated)
+        # The APKs live under outputs/apk, not under the intermediates that also
+        # carry a prodRelease metadata file; the first attempt picked one of
+        # those and found no apk in it.
+        root = pathlib.Path('app/build/outputs/apk')
+        assert root.is_dir(), 'no apk output directory'
+        apks = sorted(p for p in root.rglob('*.apk'))
+        print('apks found:', [str(p) for p in apks])
+        assert apks, 'no apks under ' + str(root)
         def pick(key):
             hits = [p for p in apks if key in p.name]
             return hits[0] if hits else None
