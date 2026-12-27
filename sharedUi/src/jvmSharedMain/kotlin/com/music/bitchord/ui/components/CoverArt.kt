@@ -14,6 +14,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.music.bitchord.data.DebugLog
 import kotlinx.coroutines.delay
 
 /**
@@ -70,12 +71,21 @@ fun CoverImage(
                 .build()
         }
     }
+    // Cover diagnostics: one line per card, from the moment it composes to the
+    // moment its bytes land (or fail). See docs/perf/cover-diagnostics.md.
+    val diagAt = remember(full) {
+        DebugLog.d("CoverDiag", "begin url=${full ?: "none"} small=${small != null}")
+        System.nanoTime()
+    }
     LaunchedEffect(full) {
         loaded = false
         standIn = false
         if (full == null || smallOnly == null || small == full) return@LaunchedEffect
         delay(SMALL_COPY_AFTER_MS)
-        if (!loaded) standIn = true
+        if (!loaded) {
+            standIn = true
+            DebugLog.d("CoverDiag", "standin ms=${(System.nanoTime() - diagAt) / 1_000_000}")
+        }
     }
     Box(modifier) {
         if (standIn && smallOnly != null) {
@@ -92,7 +102,11 @@ fun CoverImage(
             contentScale = contentScale,
             onSuccess = {
                 loaded = true
+                DebugLog.d("CoverDiag", "ok ms=${(System.nanoTime() - diagAt) / 1_000_000}")
                 onFullLoaded?.invoke()
+            },
+            onError = {
+                DebugLog.d("CoverDiag", "err ms=${(System.nanoTime() - diagAt) / 1_000_000}")
             },
             modifier = Modifier.fillMaxSize(),
         )

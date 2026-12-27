@@ -112,6 +112,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -382,6 +383,10 @@ private fun CollageCell(
     /** Whether this cell may ask for its cover yet. See [StationQueueArt]. */
     enabled: Boolean = true,
 ) {
+    val diagAt = remember(url) {
+        DebugLog.d("CoverDiag", "cell begin url=${url ?: "none"}")
+        System.nanoTime()
+    }
     var attempt by remember(url) { mutableIntStateOf(0) }
     var gaveUp by remember(url) { mutableStateOf(false) }
     var retryPending by remember(url) { mutableStateOf(false) }
@@ -420,6 +425,7 @@ private fun CollageCell(
                         scaleY = 1.08f * pop
                     },
                     onSuccess = { state ->
+                        DebugLog.d("CoverDiag", "cell ok ms=${(System.nanoTime() - diagAt) / 1_000_000}")
                         if (!LoadedCovers.firstTime(url)) skipPop = true
                         arrived = true
                         // This is the only image the cell asks for now, so it is
@@ -430,6 +436,7 @@ private fun CollageCell(
                         covers?.settled()
                     },
                     onError = {
+                        DebugLog.d("CoverDiag", "cell err ms=${(System.nanoTime() - diagAt) / 1_000_000} attempt=$attempt")
                         if (attempt == 0) {
                             retryPending = true
                         } else {

@@ -92,6 +92,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -829,13 +830,31 @@ private fun MixCard(
                 StationQueueArt(pick.images, artModifier)
             pick.kind == TopPickKind.ARTIST_AND_SIMILAR && pick.images.isEmpty() ->
                 ArtistCollageArt(pick.images, artModifier)
-            else ->
+            else -> {
+                val diagUrl = pick.images.firstOrNull()
+                val diagAt = remember(diagUrl) {
+                    DebugLog.d("CoverDiag", "poster begin kind=${pick.kind} url=${diagUrl ?: "none"} title=${pick.title}")
+                    System.nanoTime()
+                }
                 AsyncImage(
-                    model = pick.images.firstOrNull().artworkAt(CARD_ART_PX),
+                    model = diagUrl.artworkAt(CARD_ART_PX),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = artModifier,
+                    onSuccess = {
+                        DebugLog.d(
+                            "CoverDiag",
+                            "poster ok kind=${pick.kind} ms=${(System.nanoTime() - diagAt) / 1_000_000} title=${pick.title}",
+                        )
+                    },
+                    onError = {
+                        DebugLog.d(
+                            "CoverDiag",
+                            "poster err kind=${pick.kind} ms=${(System.nanoTime() - diagAt) / 1_000_000} title=${pick.title}",
+                        )
+                    },
                 )
+            }
         }
         Text(
             text = text.title,

@@ -7,8 +7,13 @@ name: Spool request counts (test only, nothing published)
 
 on:
   workflow_dispatch:
+    inputs:
+      throttle:
+        description: 'Throttle the emulator network (gsm speed, gprs delay)'
+        type: boolean
+        default: false
   push:
-    branches: [perf/request-count, perf/ship-base, perf/ship-fixes]
+    branches: [perf/request-count, perf/ship-base, perf/ship-fixes, perf/cover-diag]
 
 permissions:
   contents: read
@@ -156,6 +161,8 @@ jobs:
         printf 'hw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=yes\n' >> "$AVDH/test.avd/config.ini"
 
     - name: Count the requests
+      env:
+        PERF_THROTTLE: ${{ inputs.throttle && '1' || '0' }}
       run: |
         set -uo pipefail
         export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH

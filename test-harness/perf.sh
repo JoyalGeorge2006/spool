@@ -126,6 +126,17 @@ skip_onboarding() {
   printf '%s' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="onboarding_complete" value="true" /></map>' \
     | $ADB shell "run-as $PKG sh -c 'mkdir -p shared_prefs; cat > shared_prefs/bitchord_settings.xml'" >/dev/null 2>&1
 }
+# Same as boot_app, but screenshots what the app looks like while its covers are
+# still in flight, before the settle window.
+boot_app_early() {
+  $ADB shell am force-stop $PKG >/dev/null 2>&1; sleep 2
+  $ADB shell am start -n $ACT >/dev/null 2>&1
+  sleep 2
+  shot "$1"
+  note "== early $1: $(date +%H:%M:%S) (2s after launch)"
+  sleep 10
+  clear_update_dialog || true
+}
 boot_app() {
   $ADB shell am force-stop $PKG >/dev/null 2>&1; sleep 2
   $ADB shell am start -n $ACT >/dev/null 2>&1
@@ -136,9 +147,21 @@ boot_app() {
 skip_onboarding
 $ADB logcat -c >/dev/null 2>&1 || true
 
+# 0. Optional throttling, so a slow connection can be reproduced exactly.
+THROTTLE=${PERF_THROTTLE:-0}
+if [ "$THROTTLE" = "1" ]; then
+  if $ADB emu network speed gsm >/dev/null 2>&1 && $ADB emu network delay gprs >/dev/null 2>&1; then
+    note "== throttled: network speed gsm, delay gprs"
+  else
+    note "== THROTTLE FAILED: adb emu refused; this run is unthrottled"
+  fi
+else
+  note "== unthrottled control run"
+fi
+
 # 1. Home, cold start.
 mark "home"
-boot_app
+boot_app_early home-early
 finish home 30
 
 # 2. Explore.
