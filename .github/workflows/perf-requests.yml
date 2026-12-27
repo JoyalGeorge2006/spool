@@ -61,11 +61,13 @@ jobs:
       run: |
         set -uo pipefail
         chmod +x gradlew
-        # This line of the app compiles past the 4 GB heap in gradle.properties
-        # (:app:compileDevDebugKotlin died with OutOfMemoryError). Appended, so
-        # the last value wins. Heap size only: no source changes.
-        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
-        ./gradlew --init-script /tmp/platform.gradle :shared:jvmTest :app:compileDevDebugKotlin --no-daemon --stacktrace
+        # This line of the app is bigger than main's: the Kotlin compile dies
+        # with OutOfMemoryError unless the compiler runs in the Gradle JVM with
+        # a large heap (the repo's own compile gate uses exactly these flags).
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :shared:jvmTest :app:compileDevDebugKotlin -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/compile.log
 
     - name: Upload test reports
       if: always()
@@ -127,9 +129,11 @@ jobs:
       run: |
         set -euo pipefail
         chmod +x gradlew
-        # See the compile job: this line needs more than the 4 GB in gradle.properties.
-        printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n' >> gradle.properties
-        ./gradlew --init-script /tmp/platform.gradle :app:assembleDevDebug --no-daemon --stacktrace
+        # See the compile job: same flags as the repo's compile gate.
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=1 \
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
         ls -la app/build/outputs/apk/dev/debug/
 
     - name: Enable KVM
