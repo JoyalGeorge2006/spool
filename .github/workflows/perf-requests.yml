@@ -153,10 +153,18 @@ jobs:
         for i in $(seq 1 120); do sleep 4; [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; done
         adb -s emulator-5554 shell input keyevent 82 || true
         adb -s emulator-5554 shell settings put global window_animation_scale 0 || true
-        APK=$(ls app/build/outputs/apk/dev/debug/*.apk | head -1)
+        # The ABI splits put arm64 first in the directory, and the emulator is
+        # x86_64: taking the first .apk installed nothing (NO_MATCHING_ABIS) and
+        # every screen after it was the launcher. Pick the emulator's own ABI.
+        APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk 2>/dev/null | head -1)
+        [ -n "$APK" ] || APK=$(ls app/build/outputs/apk/dev/debug/*universal*.apk 2>/dev/null | head -1)
+        [ -n "$APK" ] || { echo "no installable apk"; ls -la app/build/outputs/apk/dev/debug/; exit 1; }
         echo "installing $APK"
         timeout 300 adb -s emulator-5554 install -r -t "$APK" || true
         adb -s emulator-5554 shell pm list packages | grep -i bitchord || true
+        if ! adb -s emulator-5554 shell pm list packages | grep -q com.dev.bitchord; then
+          echo "INSTALL FAILED: nothing to measure"; exit 1
+        fi
         mkdir -p proof
         cp /tmp/emu.log proof/emu.log 2>/dev/null || true
         OUT=proof PKG=com.dev.bitchord timeout 1800 bash test-harness/perf.sh || echo "PERF-EXIT=$?" >> proof/perf.log

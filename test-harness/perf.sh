@@ -19,7 +19,10 @@ SER=${SER:-emulator-5554}
 ADB="adb -s $SER"
 
 note() { echo "$*" | tee -a "$OUT/perf.log"; }
-mark() { $ADB shell log -t PERFMARK "BEGIN $1" >/dev/null 2>&1; }
+# Markers are one token on purpose: `adb shell log -t TAG "BEGIN x"` is re-split
+# by the device shell, and the second word was being read back as the screen name.
+mark() { $ADB shell "log -t PERFMARK 'BEGIN-$1'" >/dev/null 2>&1; }
+endmark() { $ADB shell "log -t PERFMARK 'END-$1'" >/dev/null 2>&1; }
 shot() { $ADB exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 pull_dump() {
   $ADB shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1
@@ -29,7 +32,7 @@ firsttext() { grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//
 
 # Centre of the first node whose text or content-desc contains $1 (case-insensitive).
 tap_text() {
-  pull_dump /tmp/tapctx
+  pull_dump tapctx
   local xy
   xy=$(python3 - "$OUT/tapctx.xml" "$1" <<'PYEOF'
 import re, sys
@@ -63,7 +66,7 @@ PYEOF
 # Nth node that looks like a result row (a clickable node at least 150px tall,
 # below the search field), tapped by centre.
 tap_row() {
-  pull_dump /tmp/tapctx
+  pull_dump tapctx
   local xy
   xy=$(python3 - "$OUT/tapctx.xml" "$1" <<'PYEOF'
 import re, sys
@@ -96,10 +99,11 @@ PYEOF
 # $1 screen name, $2 settle seconds. Closes the bracket and records what is on screen.
 finish() {
   sleep "${2:-8}"
-  mark "END $1"
+  endmark "$1"
   pull_dump "$1"
   shot "$1"
   note "== screen $1: $(firsttext "$1")"
+  note "== focus $1: $($ADB shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
 }
 
 skip_onboarding() {
@@ -191,7 +195,7 @@ per = collections.OrderedDict()
 order = []
 for ln in lines:
     if 'PERFMARK' in ln:
-        m = re.search(r'BEGIN (\S+)', ln)
+        m = re.search(r'BEGIN-(\S+)', ln)
         if m:
             screen = m.group(1)
             if screen not in per:
