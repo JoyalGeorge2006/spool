@@ -452,7 +452,7 @@ private fun Modifier.firstMeasureMark(label: String): Modifier = layout { measur
         label,
         com.music.bitchord.data.LoadMarks.since("app.start") ?: 0L,
     )
-    placeable
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 private fun Modifier.firstLayoutMark(label: String): Modifier = onGloballyPositioned {
