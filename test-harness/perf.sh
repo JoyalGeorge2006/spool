@@ -125,6 +125,14 @@ mark "BEGIN explore"
 tap_text "Explore" && note "tapped Explore"
 finish explore 35
 
+# 2b. Explore after a cold start: whatever the grid resolved last time should
+# come back off disk, not off the network.
+boot_app
+sleep 30
+mark "BEGIN explore-cold"
+tap_text "Explore" && note "tapped Explore after a cold start"
+finish explore-cold 35
+
 # 3. Search, typing.
 mark "BEGIN search-type"
 tap_text "Search" && note "tapped Search"

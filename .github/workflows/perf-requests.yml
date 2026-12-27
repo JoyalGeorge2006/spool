@@ -32,10 +32,24 @@ jobs:
 
     - name: Android platform, NDK and compileSdk remap
       run: |
-        set -euo pipefail
+        set -uo pipefail
         SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
         [ -x "$SM" ] || SM="$(command -v sdkmanager)"
-        yes 2>/dev/null | "$SM" 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1' > /tmp/sdk.log 2>&1 || { tail -30 /tmp/sdk.log; exit 1; }
+        # One package at a time, retried: a single sdkmanager call for all four
+        # died mid-download on this runner, and a piped `yes` can end it early.
+        for pkg in 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'; do
+          name="${pkg%%;*}"
+          for attempt in 1 2 3; do
+            if "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then break; fi
+            echo "installing $pkg (attempt $attempt)"
+            "$SM" --install "$pkg" > "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log" 2>&1 && break
+            sleep 15
+          done
+          if ! "$SM" --list_installed 2>/dev/null | grep -q "$pkg"; then
+            echo "MISSING $pkg"; tail -30 "/tmp/sdk-$(echo "$pkg" | tr ';' '-').log"; exit 1
+          fi
+        done
+        "$SM" --list_installed | head -20
         cat > /tmp/platform.gradle <<'INIT'
         allprojects {
           afterEvaluate { p ->
