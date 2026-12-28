@@ -804,6 +804,45 @@ object TopPicks {
     private fun todaySeed(): Long = java.time.LocalDate.now().toEpochDay()
 
     /**
+     * One place in the row. Fixed for the day, so the row looks the same on
+     * every open today and cannot shift under a card that lands late: a slot's
+     * kind and its position never change, only its contents do.
+     */
+    data class Slot(val kind: TopPickKind, val mood: TopPickMood? = null)
+
+    /**
+     * The row's nine places, chosen from what the phone knows before any
+     * request returns: the hour's mood, one more mood, then the day's order of
+     * the cards that need data, and Random Daily last.
+     *
+     * Every one of these kinds can be decided without the network. What each
+     * one shows is a separate question: a mood card is complete immediately, a
+     * dial card is a real tile whose queue arrives later, an artist or mix card
+     * is a reserved place until its page or the feed answers.
+     */
+    fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
+        val hour = moodFor(now)
+        val others = MOOD_CARD_SET.filter { it != hour }
+        val rotatable = listOf(
+            Slot(TopPickKind.LATEST_RELEASE),
+            Slot(TopPickKind.PERSONAL_STATION),
+            Slot(TopPickKind.NEW_RELEASE_MIX),
+            Slot(TopPickKind.DISCOVERY_STATION),
+            Slot(TopPickKind.DAILY),
+            Slot(TopPickKind.FRESH),
+            Slot(TopPickKind.REPLAY_DAILY),
+            Slot(TopPickKind.ARTIST_AND_SIMILAR),
+            Slot(TopPickKind.FEATURED_ARTIST),
+        ) + others.map { Slot(TopPickKind.MOOD, it) }
+        // One seed for the day, so the same nine come back all day and a new
+        // nine arrive tomorrow: variety between days, not between opens.
+        val order = rotatable.shuffled(Random(now.toLocalDate().toEpochDay()))
+        return listOf(Slot(TopPickKind.MOOD, hour), Slot(TopPickKind.MOOD, others.first())) +
+            order.take(6) +
+            Slot(TopPickKind.RANDOM_DAILY)
+    }
+
+    /**
      * Daily and Random Daily play the account's own station; Fresh plays only
      * what was never heard; Replay Daily plays what the listener plays most.
      * Disliked songs are out of all four. A queue too short to stand on its
