@@ -2769,7 +2769,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _topPicksLoading.value = _topPicks.value == null
-            val picks = buildTopPicks(identity, generation)?.takeIf { it.isNotEmpty() }
+            val built = buildTopPicks(identity, generation)
+            val picks = built?.picks?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
             _topPicksLoading.value = false
             if (picks == null) {
@@ -2795,17 +2796,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             topPicksSlotShown = slot
             topPicksSavedAt = System.currentTimeMillis()
             topPicksPartial = TopPicks.lastBuildPartial
+            // The mix cards are the only part of the row that waits for the
+            // home feed. They arrive as their own paint, after the row is up,
+            // so nothing else in it is held for them.
+            var row = picks
+            val withMixes = built?.fill?.invoke()
+            if (withMixes != null && withMixes != picks) {
+                if (!current()) return@launch
+                row = withMixes
+                _topPicks.value = withMixes
+                com.music.bitchord.data.TopPicksDiag.span("paint-mix-cards", rowStartedAt)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withMixes, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
+                    }
+                }
+            }
             // The row is on screen with the covers it could build without
             // waiting. The stations it did not wait for are prepared now, and
             // the same emit the stored path uses fills them in — then the row
             // is saved again, so the next cold start opens with their covers
             // already in hand rather than re-resolving them.
             val prepared = TopPicks.prepareStations(
-                picks,
+                row,
                 onProgress = if (rowOnScreen) null else { snapshot -> if (current()) _topPicks.value = snapshot },
             )
             if (!current()) return@launch
-            if (prepared != picks || rowOnScreen) {
+            if (prepared != row || rowOnScreen) {
                 com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
                 _topPicks.value = prepared
                 withContext(Dispatchers.IO) {
@@ -2874,20 +2892,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun topPicksSlot(now: LocalDateTime = LocalDateTime.now()): String =
         "${now.toLocalDate()}T%02d".format(now.hour)
 
-    private suspend fun buildTopPicks(identity: String?, generation: Long): List<TopPick>? {
-        // Home's first page may already hold the account's mixes; give it a
-        // moment to land so the builder reads them off it instead of asking.
-        // A feed that has not landed in this long is not worth gating the row
-        // on: the builder asks the mixes page directly instead, which costs one
-        // request but gets the row on screen seconds earlier on a cold start.
-        val feedWaitStart = System.currentTimeMillis()
-        val shelves = withTimeoutOrNull(1_500L) { _home.first { it !is UiState.Loading } }
-            .let { (it as? UiState.Success)?.data.orEmpty() }
-        com.music.bitchord.data.TopPicksDiag.span("home-feed-wait", feedWaitStart, detail = "shelves=${shelves.size}")
-        DebugLog.d(
-            "TopPicksTime",
-            "home-feed-wait=${System.currentTimeMillis() - feedWaitStart}ms shelves=${shelves.size}",
-        )
+    private suspend fun buildTopPicks(identity: String?, generation: Long): TopPicks.Built? {
+        // Home's first page may already hold the account's mixes. Only the mix
+        // cards wait for it: the feed is handed over as a function, resolved
+        // when those cards are built, so nothing else in the row is gated on
+        // it. A feed that has not landed in 1.5 s is not worth waiting longer
+        // for; the mixes page answers directly instead.
+        val feedShelves: suspend () -> List<HomeShelf> = {
+            val feedWaitStart = System.currentTimeMillis()
+            val shelves = withTimeoutOrNull(1_500L) { _home.first { it !is UiState.Loading } }
+                .let { (it as? UiState.Success)?.data.orEmpty() }
+            com.music.bitchord.data.TopPicksDiag.span("home-feed-wait", feedWaitStart, detail = "shelves=${shelves.size}")
+            shelves
+        }
         // The taste profile the mood stations steer by, rebuilt from this
         // device's own record and kept on it — a failed build leaves
         // whatever snapshot was already in force.
@@ -2909,7 +2926,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return null
         }
         return try {
-            TopPicks.build(shelves, localTaste())
+            TopPicks.build(feedShelves, localTaste())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

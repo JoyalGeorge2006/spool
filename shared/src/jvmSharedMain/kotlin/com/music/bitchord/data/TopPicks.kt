@@ -253,15 +253,25 @@ object TopPicks {
         val genres: List<String> = emptyList(),
     )
 
+    /**
+     * A row, and the mix cards still to come.
+     *
+     * Only the mix cards wait for the home feed: the feed is a hint that saves
+     * one request, and everything else in the row is built without it. [fill]
+     * resolves the mixes when the feed answers and returns the same row with
+     * its mix cards in place, or null when the feed had no mixes and the
+     * request it would have taken is not worth making for cards already built.
+     */
+    class Built(val picks: List<TopPick>, val fill: suspend () -> List<TopPick>?)
+
     suspend fun build(
-        homeShelves: List<HomeShelf>,
+        homeShelves: suspend () -> List<HomeShelf>,
         local: LocalTaste,
         now: LocalDateTime = LocalDateTime.now(),
-    ): List<TopPick> = coroutineScope {
+    ): Built = coroutineScope {
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
-        val mixesAsync = async { findMixes(homeShelves) }
 
         val history = historyAsync.await()
         timed("history", startedAt)
@@ -349,9 +359,10 @@ object TopPicks {
         // holding the row for either.
         val photos = applePhotos(artists)
         timed("artists-photos", artistStarted)
-        val mixes = mixesAsync.await()
-        timed("mixes", startedAt)
-        Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
+        // The mixes are not awaited here: only the mix cards need them, and
+        // they are added by [Built.fill] once the feed answers.
+        val mixes = emptyMap<Mix, ShelfItem>()
+        Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=deferred")
 
         // The mood cards: the hour's own first, then the rest of the card
         // set — every one a real Find Your Mood station. Each asks its
@@ -378,7 +389,27 @@ object TopPicks {
         // Remember what was drawn, not what was fetched: a tile that ended up
         // with a borrowed cover has shown it, and the next build can lend it on.
         DialCovers.remember(filled.flatMap { it.images })
-        filled
+        Built(filled) {
+            val mixesStarted = System.currentTimeMillis()
+            val found = findMixes(homeShelves())
+            timed("mixes", mixesStarted)
+            if (found.isEmpty()) {
+                null
+            } else {
+                val withMixes = speedDial(
+                    restFor(artists, photos, found, history, moods, hourMood, local),
+                    found, now, local, moodArt, history, hourMood,
+                )
+                val pool = (
+                    withMixes.filter { it.isPreparedStation }.flatMap { it.images } +
+                        moodArt.values.filterNotNull() +
+                        DialCovers.recent.value
+                    ).filter { it.startsWith("http") }.distinct()
+                val out = fillCovers(withMixes, pool, DialCovers.nextOffset())
+                DialCovers.remember(out.flatMap { it.images })
+                out
+            }
+        }
     }
 
     /**
