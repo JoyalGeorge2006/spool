@@ -526,6 +526,25 @@ internal fun cardText(pick: TopPick, listenerName: String?): CardText {
     }
 }
 
+/**
+ * One real cover over a card's own gradient.
+ *
+ * Nothing at all until it loads, so the gradient underneath is the loading
+ * state; nothing at all if it never loads, so the gradient is the
+ * nothing-available state too. A cover that arrives covers it edge to edge.
+ */
+@Composable
+private fun CardCover(url: String?, cardPx: Int) {
+    if (url == null) return
+    CoverImage(
+        full = url.croppedAt(cardPx).whenArtworkReady(),
+        small = url.croppedAt(ROW_ART_PX).whenArtworkReady(),
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+        onFullLoadedSource = { source -> TopPicksDiag.coverDrawn(url, source, TopPicksDiag.ART) },
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TopPickCard(
@@ -590,53 +609,28 @@ private fun TopPickCard(
             when (pick.kind) {
                 // The two stations keep their test tag: what those tests prove is
                 // that the art is drawn, coloured and the row's 3:4, not how.
-                // A station draws its own song's cover as soon as it has one;
-                // the gradient is the state before that and the state when
-                // there is nothing to draw, never the finished look. The tag
-                // stays on both, because what it proves is that the card's art
-                // is drawn and the row's 3:4, not how.
-                TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION ->
-                    if (pick.images.isEmpty()) {
-                        CardArt(
-                            cardPalette(pick.kind, pick.mood),
-                            Modifier.fillMaxSize().testTag("station-art-drawn"),
-                        )
-                    } else {
-                        DialCollageArt(
-                            pick.images,
-                            Modifier.fillMaxSize().testTag("station-art-drawn"),
-                            title = text.title,
-                            cellPx = cardPx / 2,
-                        )
+                // A station draws its own song's cover over its own gradient:
+                // the gradient is what shows while the cover is in flight and
+                // what stays if none ever comes, which is the loading state and
+                // the nothing-available state and nothing else. The tag stays,
+                // because what it proves is that the card's art is drawn and
+                // the row's 3:4, not how.
+                TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION -> {
+                    Box(Modifier.fillMaxSize().testTag("station-art-drawn")) {
+                        CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
+                        CardCover(pick.images.firstOrNull(), cardPx)
                     }
-                // A mood or dial card draws its own song's cover the moment it
-                // has one: the gradient is the loading state and the
-                // nothing-available state, never the finished look.
+                }
+                // The same for a mood or a dial card: one real cover from its
+                // own queue, over the card's own gradient. No collage anywhere
+                // in Top Picks, Random Daily included.
                 TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
-                TopPickKind.REPLAY_DAILY ->
-                    if (pick.images.isEmpty()) {
+                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY -> {
+                    Box(Modifier.fillMaxSize()) {
                         CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
-                    } else {
-                        DialCollageArt(
-                            pick.images,
-                            Modifier.fillMaxSize(),
-                            title = text.title,
-                            cellPx = cardPx / 2,
-                        )
+                        CardCover(pick.images.firstOrNull(), cardPx)
                     }
-                // Random Daily takes one cover like every other poster card:
-                // no collage anywhere in Top Picks.
-                TopPickKind.RANDOM_DAILY ->
-                    if (pick.images.isEmpty()) {
-                        CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
-                    } else {
-                        DialCollageArt(
-                            pick.images.take(1),
-                            Modifier.fillMaxSize(),
-                            title = text.title,
-                            cellPx = cardPx / 2,
-                        )
-                    }
+                }
                 // A card that shows a photograph keeps it, and takes the same
                 // grain as the drawn ones: one texture across the row.
                 TopPickKind.ARTIST_AND_SIMILAR -> {
