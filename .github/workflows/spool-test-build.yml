@@ -10,7 +10,7 @@ on:
   # GitHub only lists and dispatches workflows that exist on the default branch,
   # and this one lives on a throwaway branch, so it is started by a push to it.
   push:
-    branches: [perf/ship-fixes]
+    branches: [perf/ship-fixes, perf/moodart]
     paths: [.github/workflows/spool-test-build.yml]
 
 permissions:
