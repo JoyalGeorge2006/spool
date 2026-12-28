@@ -605,16 +605,15 @@ private fun TopPickCard(
                             cellPx = cardPx / 2,
                         )
                     }
-                // Random Daily keeps the 2x2 collage it has on the dial, with
-                // the "?" over it: the same card in both places.
+                // Random Daily takes one cover like every other poster card:
+                // no collage anywhere in Top Picks.
                 TopPickKind.RANDOM_DAILY ->
                     if (pick.images.isEmpty()) {
                         CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     } else {
                         DialCollageArt(
-                            pick.images,
+                            pick.images.take(1),
                             Modifier.fillMaxSize(),
-                            question = true,
                             title = text.title,
                             cellPx = cardPx / 2,
                         )
