@@ -84,10 +84,17 @@ object TopPicks {
      */
     private const val ARTIST_POOL = 10
 
-    /** One stage's span, on the diagnostics clock and on its own log tag. */
-    private fun timed(stage: String, since: Long, detail: String = "") {
-        TopPicksDiag.span(stage, since, detail = detail)
-        Log.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms $detail".trim())
+    /**
+     * One stage's span, on the diagnostics clock and on its own log tag.
+     *
+     * [to] is when the stage actually finished, not when this is called: a
+     * stage stamped at whatever line happens to follow it inherits the time of
+     * every stage between, which is how the photo stage once read as the mixes
+     * stage as well.
+     */
+    private fun timed(stage: String, since: Long, to: Long = System.currentTimeMillis(), detail: String = "") {
+        TopPicksDiag.span(stage, since, to = to, detail = detail)
+        Log.d("TopPicksTime", "$stage=${to - since}ms $detail".trim())
     }
 
     /**
@@ -261,7 +268,11 @@ object TopPicks {
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
-        val mixesAsync = async { findMixes(homeShelves) }
+        // Stamped where the mixes actually finish, not where they are read.
+        var mixesFinishedAt = 0L
+        val mixesAsync = async {
+            findMixes(homeShelves).also { mixesFinishedAt = System.currentTimeMillis() }
+        }
 
         val history = historyAsync.await()
         timed("history", startedAt)
@@ -314,7 +325,6 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
-        val artistStarted = System.currentTimeMillis()
         val cacheBefore = ArtistPageCache.counts()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         val pages = ranked.map { artist ->
@@ -347,10 +357,13 @@ object TopPicks {
         // YouTube's channel art: the artists themselves, and the people their
         // fans also play. Looked up together, a few at a time, and not worth
         // holding the row for either.
+        // The photo stage starts after the artist pages, so its span is its own
+        // and does not include the pages that fed it.
+        val photosStarted = System.currentTimeMillis()
         val photos = applePhotos(artists)
-        timed("artists-photos", artistStarted)
+        timed("artists-photos", photosStarted)
         val mixes = mixesAsync.await()
-        timed("mixes", startedAt)
+        timed("mixes", startedAt, to = mixesFinishedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
         Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
 
         // The mood cards: the hour's own first, then the rest of the card
