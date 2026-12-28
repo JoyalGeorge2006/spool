@@ -885,19 +885,20 @@ object TopPicks {
             Slot(TopPickKind.REPLAY_DAILY),
             Slot(TopPickKind.ARTIST_AND_SIMILAR),
             Slot(TopPickKind.FEATURED_ARTIST),
-        ) + cardMoods.map { Slot(TopPickKind.MOOD, it) }
+        ) + cardMoods.take((cardMoods.size - 2).coerceAtLeast(0)).map { Slot(TopPickKind.MOOD, it) }
         // One seed for the day, so the same nine come back all day and a new
         // nine arrive tomorrow: variety between days, not between opens.
         val order = rotatable.shuffled(Random(daySeed))
         val nine = listOf(Slot(TopPickKind.MOOD, hour), Slot(TopPickKind.MOOD, second)) +
             order.take(6) +
             Slot(TopPickKind.RANDOM_DAILY)
-        // One mood per place: a mood already on the row is not shown twice, and
-        // which mood a rotating place takes is still the day's own answer.
+        // One mood per place: two moods are fixed above, so at most the rest may
+        // rotate, and a rotating mood place takes a mood the row is not already
+        // showing, in the day's own order.
         val pool = cardMoods.filter { it != hour && it != second }.toMutableList()
-        return nine.map { slot ->
-            if (slot.kind != TopPickKind.MOOD || slot.mood == hour || slot.mood == second) slot
-            else slot.copy(mood = if (pool.isEmpty()) slot.mood else pool.removeAt(0))
+        return nine.mapIndexed { index, slot ->
+            if (index < 2 || slot.kind != TopPickKind.MOOD) slot
+            else slot.copy(mood = pool.removeFirstOrNull() ?: slot.mood)
         }
     }
 
