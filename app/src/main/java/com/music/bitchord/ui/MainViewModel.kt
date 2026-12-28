@@ -2878,18 +2878,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return null
         }
         return try {
-            TopPicks.build(shelves, localTaste()) { provisional ->
-                // Progressive paint: the shelf is empty (a cold start with no
-                // saved row), so the row the account alone can make goes up
-                // now rather than waiting for the artist pages. With a saved
-                // row already on screen nothing is published here, because the
-                // complete row is what replaces it.
-                if (_topPicks.value.isNullOrEmpty() && identity == listenerKey() &&
-                    generation == Innertube.listenerGeneration
-                ) {
-                    _topPicks.value = provisional
-                }
-            }
+            TopPicks.build(shelves, localTaste())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
