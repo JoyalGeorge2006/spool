@@ -746,6 +746,57 @@ fun SettingsScreen(
                             )
                         })
                 }
+                // The Top Picks timings, on screen with a copy button: the
+                // numbers have to come off the phone that has the problem, and
+                // not everyone can run adb.
+                row("Top Picks timings", "top picks", "diagnostics", "timing", "build") {
+                    var timingsOpen by remember { mutableStateOf(false) }
+                    SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
+                        title = "Top Picks timings",
+                        onClick = { timingsOpen = true })
+                    if (timingsOpen) {
+                        val context = LocalContext.current
+                        val recorded = remember { com.music.bitchord.data.TopPicksDiag.text() }
+                        AlertDialog(
+                            onDismissRequest = { timingsOpen = false },
+                            title = { Text("Top Picks timings") },
+                            text = {
+                                Text(
+                                    recorded.ifEmpty { "Nothing recorded yet. Open Listen once, then come back." },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    clip?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "Top Picks timings",
+                                            com.music.bitchord.data.TopPicksDiag.text(),
+                                        ),
+                                    )
+                                }) { Text("Copy") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { timingsOpen = false }) { Text("Close") }
+                            },
+                        )
+                    }
+                }
+                row("Skip the saved Top Picks row next launch", "top picks", "skip", "diagnostics") {
+                    val context = LocalContext.current
+                    SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
+                        title = "Skip the saved Top Picks row next launch",
+                        onClick = {
+                            com.music.bitchord.data.TopPicksDiag.requestSkipSavedRowOnce(context.filesDir)
+                            android.widget.Toast.makeText(
+                                context,
+                                "The next launch rebuilds the row from scratch. The switch clears itself.",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        })
+                }
                 row("Credits and licenses", "GPL", "BitChord", "source code", "copyright") {
                     SettingsRow(icon = Icons.AutoMirrored.Rounded.Notes, iconTile = false,
                         title = stringResource(R.string.about_credits), onClick = onCreditsLicenses)

@@ -2656,19 +2656,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         topPicksJob?.cancel()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
+        val rowStartedAt = System.currentTimeMillis()
         topPicksJob = viewModelScope.launch(Innertube.listenerContext(generation)) {
             fun current() = identity == listenerKey() && generation == Innertube.listenerGeneration
             if (!current()) return@launch
+            // The one-launch switch: read and cleared here, before anything
+            // else, so a crash cannot leave it on and the first line of the log
+            // says which case this run is.
+            val skipSavedRow = com.music.bitchord.data.TopPicksDiag
+                .consumeSkipSavedRowOnce(getApplication<Application>().filesDir)
+            com.music.bitchord.data.TopPicksDiag.mark(
+                "switch",
+                if (skipSavedRow) "skip-saved-row=on" else "skip-saved-row=off",
+            )
             val savedText = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
             }
-            // Why there is or is not a row to paint, in the build he installs:
-            // the numbers have to come off his phone, not off a guess.
-            DebugLog.d(
-                "TopPicksTime",
-                "saved-row=${TopPicks.diagnose(savedText, identity)} rebuild=$rebuild bytes=${savedText?.length ?: 0}",
-            )
-            val stored = savedText?.let(TopPicks::decode)?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
+            // Why there is or is not a row to paint, before anything else runs.
+            val decoded = savedText?.let(TopPicks::decode)
+            val reason = when {
+                skipSavedRow -> "skipped-by-switch"
+                savedText == null -> "absent"
+                else -> when (TopPicks.diagnose(savedText, identity)) {
+                    "usable" -> when {
+                        decoded == null -> "failed-decode"
+                        !TopPicksFreshness.isFresh(decoded.at, System.currentTimeMillis(), partial = decoded.partial) -> "expired"
+                        else -> "used"
+                    }
+                    "unreadable" -> "failed-decode"
+                    else -> TopPicks.diagnose(savedText, identity)
+                }
+            }
+            com.music.bitchord.data.TopPicksDiag.reason("$reason rebuild=$rebuild bytes=${savedText?.length ?: 0}")
+            DebugLog.d("TopPicksTime", "saved-row=$reason rebuild=$rebuild bytes=${savedText?.length ?: 0}")
+            // Skipping the row skips the Apple photo snapshot that lives in it,
+            // or the photo stage would measure a warm cache and look faster
+            // than a true first build.
+            val stored = if (skipSavedRow) null else decoded?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
                 // A row saved before the Speed dial (no Daily tile, not nine) is the
                 // old shelf's shape: never paint it, build the dial instead.
                 ?.takeIf { row -> row.picks.size == 9 && row.picks.any { it.kind == TopPickKind.DAILY } }
@@ -2686,6 +2710,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             stored?.let { AppleArtistPhotos.seed(it.photos) }
             if (stored != null) {
                 _topPicks.value = stored.picks
+                com.music.bitchord.data.TopPicksDiag.span("paint-saved-row", rowStartedAt)
                 topPicksSlotShown = stored.day
             } else if (!rebuild) {
                 _topPicks.value = null
@@ -2752,6 +2777,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // borrowed cover and then swap it back, which is the flicker.
             if (!rowOnScreen) {
                 _topPicks.value = picks
+                com.music.bitchord.data.TopPicksDiag.span("paint-built-row", rowStartedAt)
                 // Saved here only when it is what was shown: with a row already
                 // on screen this one is a draft, and the prepared row below is
                 // what gets written.
@@ -2853,6 +2879,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val feedWaitStart = System.currentTimeMillis()
         val shelves = withTimeoutOrNull(1_500L) { _home.first { it !is UiState.Loading } }
             .let { (it as? UiState.Success)?.data.orEmpty() }
+        com.music.bitchord.data.TopPicksDiag.span("home-feed-wait", feedWaitStart, detail = "shelves=${shelves.size}")
         DebugLog.d(
             "TopPicksTime",
             "home-feed-wait=${System.currentTimeMillis() - feedWaitStart}ms shelves=${shelves.size}",

@@ -84,9 +84,10 @@ object TopPicks {
      */
     private const val ARTIST_POOL = 10
 
-    /** One stage's milliseconds, on their own tag so the request ledger stays a ledger. */
-    private fun timed(stage: String, since: Long) {
-        DebugLog.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms")
+    /** One stage's span, on the diagnostics clock and on its own log tag. */
+    private fun timed(stage: String, since: Long, detail: String = "") {
+        TopPicksDiag.span(stage, since, detail = detail)
+        DebugLog.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms $detail".trim())
     }
 
     /**
@@ -308,7 +309,12 @@ object TopPicks {
         val artistStarted = System.currentTimeMillis()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         val pages = ranked.map { artist ->
-            async { YtMusicRepository.artistLanding(artist.browseId!!).getOrNull() }
+            async {
+                val from = System.currentTimeMillis()
+                val page = YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
+                TopPicksDiag.span("artist", from, detail = artist.browseId.orEmpty())
+                page
+            }
         }.awaitAll()
         val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
             page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
@@ -928,9 +934,11 @@ object TopPicks {
         // Newest year first. Within a year a single wins: a bare-year "album"
         // on a big artist's page is as often one of YouTube's auto-made
         // compilations as a real record, and a single never is.
+        val pickedAt = System.currentTimeMillis()
         val best = candidates.maxWithOrNull(
             compareBy<Candidate> { it.year }.thenBy { it.single }.thenByDescending { it.rank },
         ) ?: return null
+        TopPicksDiag.mark("release-card", detail = best.item.title)
         return TopPick(
             kind = TopPickKind.LATEST_RELEASE,
             title = best.item.title,
@@ -1155,7 +1163,14 @@ object TopPicks {
      * Indian", "Pop romance", …). A shelf naming the listener's own scene
      * wins; two of its playlists are drawn at random and mixed.
      */
-    private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
+    private suspend fun moodQueue(pick: TopPick): Result<List<Song>> {
+        val from = System.currentTimeMillis()
+        val result = moodQueueUnbounded(pick)
+        TopPicksDiag.span("mood-search", from, detail = pick.mood?.name.orEmpty())
+        return result
+    }
+
+    private suspend fun moodQueueUnbounded(pick: TopPick): Result<List<Song>> = coroutineScope {
         val generation = com.music.bitchord.data.innertube.Innertube.listenerGeneration
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
         // The listener's country and languages: shelves are asked for in their
