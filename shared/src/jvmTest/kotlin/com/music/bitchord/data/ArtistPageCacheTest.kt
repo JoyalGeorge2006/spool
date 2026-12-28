@@ -135,4 +135,24 @@ class ArtistPageCacheTest {
         assertEquals(1, after.hits - before.hits)
         assertEquals(1, after.misses - before.misses)
     }
+
+    @Test
+    fun aSwitchedLaunchReadsNothingButStillWrites() {
+        val file = cacheFile()
+        ArtistPageCache.attach(file)
+        ArtistPageCache.setListener("account-a")
+        ArtistPageCache.store("UC1", """{"v":1}""", now = now)
+
+        try {
+            ArtistPageCache.bypassReads(true)
+            assertNull(ArtistPageCache.raw("UC1", now = now + 1))
+            assertEquals(ArtistPageCache.MISS_BYPASSED, ArtistPageCache.outcomeFor("UC1"))
+            // The write still lands, so the next normal launch reads it.
+            ArtistPageCache.store("UC2", """{"v":2}""", now = now + 2)
+        } finally {
+            ArtistPageCache.bypassReads(false)
+        }
+
+        assertEquals("""{"v":2}""", ArtistPageCache.raw("UC2", now = now + 3))
+    }
 }

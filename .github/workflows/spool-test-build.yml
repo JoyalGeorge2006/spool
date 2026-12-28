@@ -162,3 +162,5 @@ jobs:
 # rebuild trigger: fifth fix (poster cache) on perf/ship-fixes
 
 # (bump to re-trigger a build on the current branch head)
+
+# (bump again: switch also bypasses artist cache reads)

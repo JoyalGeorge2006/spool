@@ -2669,6 +2669,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 "switch",
                 if (skipSavedRow) "skip-saved-row=on" else "skip-saved-row=off",
             )
+            // The switch skips three reads, and this is the third: the artist
+            // page cache. Writes still land, so the next normal launch reads
+            // what this one wrote, and this launch measures a true first build.
+            com.music.bitchord.data.ArtistPageCache.bypassReads(skipSavedRow)
             val savedText = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
             }

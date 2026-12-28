@@ -77,6 +77,29 @@ object ArtistPageCache {
     /** Kept, but older than [TTL_MS]. */
     const val MISS_EXPIRED = "miss:expired"
 
+    /** Not read at all: this launch is switched to cold, see [bypassReads]. */
+    const val MISS_BYPASSED = "miss:bypassed"
+
+    /**
+     * True when this launch reads no page from disk, whatever is kept.
+     *
+     * The one-launch switch sets it so a switched launch is a true first build
+     * - no saved row, no Apple photo snapshot, no artist pages - and every
+     * artist stage in the timing log says `miss:bypassed` rather than showing
+     * a cost that a cache paid for. Writes still happen: the next normal
+     * launch reads what a switched one wrote.
+     */
+    @Volatile
+    private var bypass = false
+
+    /** Skips (or stops skipping) cache reads for the rest of the process. */
+    fun bypassReads(on: Boolean = true) {
+        bypass = on
+    }
+
+    /** Whether this launch is reading nothing from disk. */
+    fun isBypassing(): Boolean = bypass
+
     /** Points the cache at the app's files directory. Called once at start-up. */
     fun attach(file: File) {
         synchronized(lock) { this.file = file }
@@ -100,6 +123,10 @@ object ArtistPageCache {
      * [outcomeFor] and [counts].
      */
     fun raw(browseId: String, now: Long = System.currentTimeMillis()): String? {
+        if (bypass) {
+            note(browseId, MISS_BYPASSED)
+            return null
+        }
         val stored = read()
         val entry = stored
             ?.takeIf { it.listener == listener }

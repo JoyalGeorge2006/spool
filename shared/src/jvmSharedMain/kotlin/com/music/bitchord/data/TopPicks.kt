@@ -325,7 +325,8 @@ object TopPicks {
             "artist-cache",
             detail = "build=${cacheAfter.hits - cacheBefore.hits}hit/" +
                 "${cacheAfter.misses - cacheBefore.misses}miss " +
-                "since-launch=${cacheAfter.hits}hit/${cacheAfter.misses}miss",
+                "since-launch=${cacheAfter.hits}hit/${cacheAfter.misses}miss " +
+                "bypass=${if (ArtistPageCache.isBypassing()) "on" else "off"}",
         )
         val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
             page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
