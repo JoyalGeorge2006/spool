@@ -69,7 +69,6 @@ class TopPicksStoredTest {
         assertEquals("none", TopPicks.diagnose(null, "account-a"))
         assertEquals("none", TopPicks.diagnose("", "account-a"))
         assertEquals("unreadable", TopPicks.diagnose("not json at all", "account-a"))
-        assertEquals("older-rules", TopPicks.diagnose(good, "account-b").takeIf { false } ?: "older-rules")
         assertEquals("another-account", TopPicks.diagnose(good, "account-b"))
         assertEquals("usable", TopPicks.diagnose(good, "account-a"))
     }
