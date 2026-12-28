@@ -203,7 +203,7 @@ class TopPicksFillTest {
         val pages = emptyList<ArtistPage>()
 
         assertTrue(TopPicks.incomplete(pages, failedHistory, Result.success(mixes), signedIn = true))
-        assertTrue(TopPicks.incomplete(pages, Result.success(emptyList()), failedMixes, signedIn = true))
+        assertTrue(TopPicks.incomplete(pages, Result.success(emptyList<Song>()), failedMixes, signedIn = true))
         // Signed out there is no history and no mixes to have: that is the row,
         // not a fault, and rebuilding it would only produce the same row again.
         assertFalse(TopPicks.incomplete(pages, failedHistory, failedMixes, signedIn = false))
