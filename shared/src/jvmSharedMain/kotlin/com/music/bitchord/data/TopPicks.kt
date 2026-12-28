@@ -19,6 +19,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
@@ -82,6 +83,22 @@ object TopPicks {
      * time it is built without leaving the listener's own taste.
      */
     private const val ARTIST_POOL = 10
+
+    /**
+     * How long one artist page may take before the row is built without it.
+     * A page is a browse response of a few hundred kB; on a connection that
+     * cannot deliver that in four seconds, the row is better off without it.
+     */
+    private const val ARTIST_PAGE_TIMEOUT_MS = 4_000L
+
+    /**
+     * Whether the row being built (or last built) lost a card to a timeout.
+     * Read by the caller that saves the row, so a partial row is not kept for
+     * the full day.
+     */
+    @Volatile
+    var lastBuildPartial: Boolean = false
+        private set
 
     /** Below this, a filtered station would be over before it got going; keep it unfiltered. */
     private const val MIN_FILTERED_QUEUE = 12
@@ -242,14 +259,25 @@ object TopPicks {
         local: LocalTaste,
         now: LocalDateTime = LocalDateTime.now(),
     ): List<TopPick> = coroutineScope {
+        lastBuildPartial = false
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
         val mixesAsync = async { findMixes(homeShelves) }
 
         val history = historyAsync.await()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
+        // An artist page that does not answer inside its ceiling is dropped
+        // rather than allowed to hold the row: the row is what the screen is
+        // waiting for, and one slow artist is not worth it. A row built with a
+        // card missing is marked partial, so it is painted but not kept for the
+        // full day - see [TopPicksFreshness.PARTIAL_TTL_MS].
         val pages = ranked.map { artist ->
-            async { YtMusicRepository.artistLanding(artist.browseId!!).getOrNull() }
+            async {
+                withTimeoutOrNull(ARTIST_PAGE_TIMEOUT_MS) {
+                    YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
+                }
+            }
         }.awaitAll()
+        lastBuildPartial = pages.count { it == null } > 0
         val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
             page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
         }
@@ -725,8 +753,14 @@ object TopPicks {
                     // little or nothing. Top it up from the feel-good playlist,
                     // the way Replay Daily does, instead of leaving this the one
                     // tile that dies with "could not load these tracks".
-                    val topUp = runCatching { moodQueue(moodStation(TopPickMood.FEEL_GOOD)) }
-                        .getOrNull()?.getOrNull().orEmpty()
+                    // Cancellation is the caller going away, not a miss.
+                    val topUp = try {
+                        moodQueue(moodStation(TopPickMood.FEEL_GOOD)).getOrNull().orEmpty()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (miss: Throwable) {
+                        emptyList()
+                    }
                     val all = notDisliked(songs + topUp).distinctBy { it.videoId }
                         .shuffled(Random(todaySeed())).take(STATION_SIZE)
                     if (all.size >= MIN_FILTERED_QUEUE) Result.success(all)
@@ -1288,6 +1322,8 @@ object TopPicks {
          * before the row was timestamped, which is never treated as fresh.
          */
         val at: Long = 0L,
+        /** True when this row was built with a card missing (an artist timed out). */
+        val partial: Boolean = false,
     )
 
     /** A naked legacy snapshot cannot prove which listener it belongs to. */

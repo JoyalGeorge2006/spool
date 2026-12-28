@@ -172,6 +172,28 @@ private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTIO
  */
 private const val PREFETCH_COVERS = 6
 
+/**
+ * The URLs [pick] will ask for when it draws at [cardPx].
+ *
+ * The prefetch is only worth anything if it asks for the same URL the card
+ * then asks for: a size the card does not use is a second download of the same
+ * picture, which is worse than no prefetch at all. So each kind is warmed the
+ * way it draws - the release and the featured artist at the card's own size
+ * through the same crop the card uses, the dials at half a card, which is what
+ * one cell of their collage asks for. The collage's circles are sized from the
+ * measured card and are left to load on their own rather than guessed at.
+ */
+internal fun prefetchUrlsFor(pick: TopPick, cardPx: Int): List<String> = when (pick.kind) {
+    TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX ->
+        listOfNotNull(pick.images.firstOrNull().croppedAt(cardPx))
+    TopPickKind.FEATURED_ARTIST ->
+        listOfNotNull(pick.images.firstOrNull().croppedAt(cardPx), pick.images.firstOrNull().croppedAt(ROW_ART_PX))
+    TopPickKind.ARTIST_AND_SIMILAR ->
+        listOfNotNull(pick.images.firstOrNull().croppedAt(ART_BLUR_PX))
+    else ->
+        pick.images.mapNotNull { it.artworkAt(requestPxFor(cardPx / 2)) }
+}
+
 @Composable
 internal fun TopPicksShelf(
     picks: List<TopPick>,
@@ -215,14 +237,13 @@ internal fun TopPicksShelf(
                 if (cardPx <= 0) return@LaunchedEffect
                 val loader = coil3.SingletonImageLoader.get(prefetchContext)
                 picks.asSequence()
-                    .flatMap { it.images.asSequence() }
-                    .filter { it.startsWith("http") }
+                    .flatMap { prefetchUrlsFor(it, cardPx).asSequence() }
                     .distinct()
                     .take(PREFETCH_COVERS)
                     .forEach { url ->
                         loader.enqueue(
                             coil3.request.ImageRequest.Builder(prefetchContext)
-                                .data(url.artworkAt(cardPx))
+                                .data(url)
                                 .build(),
                         )
                     }

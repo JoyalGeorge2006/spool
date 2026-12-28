@@ -2699,10 +2699,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // coverless tile or one hour's passing paid for the whole fan-out
             // again on every launch.
             val savedAt = stored?.at ?: 0L
-            if (!rebuild && stored != null && TopPicksFreshness.isFresh(savedAt, System.currentTimeMillis())) {
+            if (!rebuild && stored != null &&
+                TopPicksFreshness.isFresh(savedAt, System.currentTimeMillis(), partial = stored.partial)
+            ) {
                 _topPicksLoading.value = false
                 topPicksSlotShown = stored.day
                 topPicksSavedAt = savedAt
+                topPicksPartial = stored.partial
                 // A tile the saved row has no art for is filled in behind the
                 // paint, without rebuilding the row it belongs to.
                 if (stored.picks.any { it.images.isEmpty() }) {
@@ -2716,7 +2719,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     TopPicks.encode(
                                         TopPicks.Stored(
                                             identity, stored.day, filled,
-                                            AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, savedAt,
+                                            AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, savedAt, stored.partial,
                                         ),
                                     ),
                                 )
@@ -2745,12 +2748,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis())))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
                     }
                 }
             }
             topPicksSlotShown = slot
             topPicksSavedAt = System.currentTimeMillis()
+            topPicksPartial = TopPicks.lastBuildPartial
             // The row is on screen with the covers it could build without
             // waiting. The stations it did not wait for are prepared now, and
             // the same emit the stored path uses fills them in — then the row
@@ -2767,7 +2771,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis())))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, prepared, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
                     }
                 }
             }
@@ -2811,6 +2815,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When the row on screen was saved, in epoch milliseconds; 0 when none is. */
     private var topPicksSavedAt: Long = 0L
 
+    /** Whether the row on screen was built with a card missing. */
+    private var topPicksPartial: Boolean = false
+
     /**
      * Called when the app comes back to the foreground: if the clock has
      * crossed into a new hour since the row on screen was built, build the
@@ -2819,7 +2826,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTopPicksIfStale() {
         if (topPicksJob?.isActive == true) return
         if (topPicksSlotShown == null) return
-        if (TopPicksFreshness.isFresh(topPicksSavedAt, System.currentTimeMillis())) return
+        if (TopPicksFreshness.isFresh(topPicksSavedAt, System.currentTimeMillis(), partial = topPicksPartial)) return
         loadTopPicks(listenerKey(), rebuild = false)
     }
 

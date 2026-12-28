@@ -1,6 +1,7 @@
 package com.music.bitchord.data
 
 import com.music.bitchord.data.DebugLog as Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -88,13 +89,27 @@ object AppleArtistPhotos {
         if (name.isEmpty()) return null
         val key = KEY_PREFIX + name
         known[key]?.let { return it.ifEmpty { null } }
-        val titles = AppleCatalogue.keys(runCatching { catalogue() }.getOrDefault(emptyList()))
+        // Cancellation is not a miss: it is the caller going away, and
+        // swallowing it here would keep a dead build running.
+        val titles = AppleCatalogue.keys(
+            try {
+                catalogue()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (miss: Throwable) {
+                emptyList()
+            },
+        )
         if (titles.isEmpty()) return null
         val found = withContext(Dispatchers.IO) {
-            runCatching { lookup(artistName, name, titles) }
-                .onFailure { Log.d(TAG, "lookup failed for $artistName: $it") }
-                .getOrElse { return@withContext null } // a network miss: not remembered
-                ?: ""
+            try {
+                lookup(artistName, name, titles) ?: ""
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (miss: Throwable) {
+                Log.d(TAG, "lookup failed for $artistName: $miss")
+                return@withContext null // a network miss: not remembered
+            }
         } ?: return null
         known[key] = found
         return found.ifEmpty { null }

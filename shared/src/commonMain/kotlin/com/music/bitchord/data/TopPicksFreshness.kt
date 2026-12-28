@@ -18,14 +18,29 @@ object TopPicksFreshness {
     const val TTL_MS: Long = 24L * 60 * 60 * 1000
 
     /**
+     * How long a row that lost a card to a timeout may be painted.
+     *
+     * A build whose artist page did not answer inside its ceiling produces a
+     * row that is missing the cards that artist would have made. That row is
+     * still better than a blank shelf, but it must not stand for a day: it is
+     * kept just long enough that a second open right after it costs nothing,
+     * and the next open after that tries again.
+     */
+    const val PARTIAL_TTL_MS: Long = 15L * 60 * 1000
+
+    /**
      * Whether a row saved at [savedAt] can still be painted at [now].
      *
      * A row with no timestamp (a file from before timestamps existed) is never
      * fresh: it is rebuilt once and saved with one. A clock that has moved
      * backwards reads as stale rather than as a row that lives forever.
      */
-    fun isFresh(savedAt: Long, now: Long, ttlMs: Long = TTL_MS): Boolean =
-        savedAt > 0L && now >= savedAt && now - savedAt < ttlMs
+    fun isFresh(
+        savedAt: Long,
+        now: Long,
+        partial: Boolean = false,
+        ttlMs: Long = if (partial) PARTIAL_TTL_MS else TTL_MS,
+    ): Boolean = savedAt > 0L && now >= savedAt && now - savedAt < ttlMs
 
     /**
      * Whether the saved row belongs to the account in front of us.
