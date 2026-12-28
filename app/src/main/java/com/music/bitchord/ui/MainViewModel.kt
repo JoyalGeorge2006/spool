@@ -2777,6 +2777,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 return@launch
             }
+            // The first paint: the row's nine places and the moods it will
+            // show, before a single request returns. Every other place is
+            // reserved and filled in its own time.
+            if (!rowOnScreen) {
+                _topPicks.value = TopPicks.reservedRow()
+                com.music.bitchord.data.TopPicksDiag.span("paint-slots", rowStartedAt)
+            }
             _topPicksLoading.value = _topPicks.value == null
             val built = buildTopPicks(identity, generation, taste)
             val picks = built?.picks?.takeIf { it.isNotEmpty() }
