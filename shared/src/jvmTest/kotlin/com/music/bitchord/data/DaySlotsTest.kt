@@ -48,6 +48,28 @@ class DaySlotsTest {
     }
 
     @Test
+    fun theNinePlacesDoNotDependOnTheHour() {
+        // The hour's mood changes through the day by design; the places must
+        // not. This is the shape the listener ruled out: a row that is a
+        // different row at nine in the evening than it was at nine in the
+        // morning. Every hour of one day, and the same answer each time.
+        val kinds = (0..23).map { hour ->
+            TopPicks.daySlots(LocalDateTime.of(2026, 12, 28, hour, 0)).map { it.kind }
+        }
+        kinds.forEach { assertEquals(kinds.first(), it) }
+    }
+
+    @Test
+    fun aMoodIsNeverOnTheRowTwice() {
+        (0..23).forEach { hour ->
+            val moods = TopPicks.daySlots(LocalDateTime.of(2026, 12, 28, hour, 0))
+                .filter { it.kind == TopPickKind.MOOD }
+                .mapNotNull { it.mood }
+            assertEquals(moods.size, moods.distinct().size, "hour $hour repeated a mood")
+        }
+    }
+
+    @Test
     fun everyPlaceIsOneTheRowCanDraw() {
         val allowed = setOf(
             TopPickKind.MOOD, TopPickKind.LATEST_RELEASE, TopPickKind.PERSONAL_STATION,

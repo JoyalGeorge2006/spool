@@ -862,12 +862,19 @@ object TopPicks {
      */
     fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
         val hour = moodFor(now)
+        val daySeed = now.toLocalDate().toEpochDay()
         // A mood the listener pinned on the dial comes first among the others:
         // a pin is a promise, and the row this replaced kept it too.
         val pinned = com.music.bitchord.data.DialPins.keys.value
             .filter { it.startsWith("MOOD:") }
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
-        val others = (pinned + MOOD_CARD_SET).distinct().filter { it != hour }
+        val cardMoods = (pinned + MOOD_CARD_SET).distinct()
+        // The second mood is the day's own pick, and the rotation below is the
+        // day's too: the nine places have to be the same nine all day, and the
+        // hour's mood already moves through the day on its own. Picking either
+        // of them from the hour made the row's shape change with the clock.
+        val others = cardMoods.filter { it != hour }
+        val second = others.getOrNull(Random(daySeed).nextInt(maxOf(1, others.size))) ?: hour
         val rotatable = listOf(
             Slot(TopPickKind.LATEST_RELEASE),
             Slot(TopPickKind.PERSONAL_STATION),
@@ -878,13 +885,20 @@ object TopPicks {
             Slot(TopPickKind.REPLAY_DAILY),
             Slot(TopPickKind.ARTIST_AND_SIMILAR),
             Slot(TopPickKind.FEATURED_ARTIST),
-        ) + others.map { Slot(TopPickKind.MOOD, it) }
+        ) + cardMoods.map { Slot(TopPickKind.MOOD, it) }
         // One seed for the day, so the same nine come back all day and a new
         // nine arrive tomorrow: variety between days, not between opens.
-        val order = rotatable.shuffled(Random(now.toLocalDate().toEpochDay()))
-        return listOf(Slot(TopPickKind.MOOD, hour), Slot(TopPickKind.MOOD, others.first())) +
+        val order = rotatable.shuffled(Random(daySeed))
+        val nine = listOf(Slot(TopPickKind.MOOD, hour), Slot(TopPickKind.MOOD, second)) +
             order.take(6) +
             Slot(TopPickKind.RANDOM_DAILY)
+        // One mood per place: a mood already on the row is not shown twice, and
+        // which mood a rotating place takes is still the day's own answer.
+        val pool = cardMoods.filter { it != hour && it != second }.toMutableList()
+        return nine.map { slot ->
+            if (slot.kind != TopPickKind.MOOD || slot.mood == hour || slot.mood == second) slot
+            else slot.copy(mood = if (pool.isEmpty()) slot.mood else pool.removeAt(0))
+        }
     }
 
     /**
