@@ -36,7 +36,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -1201,12 +1203,15 @@ object YtMusicRepository {
         // a request: the row is rebuilt far more often than an artist's page
         // changes. See [ArtistPageCache].
         ArtistPageCache.raw(browseId)?.let { kept ->
-            runCatching { InnertubeParser.parseArtistPage(kept) }.getOrNull()?.let { return Result.success(it) }
+            // The cache keeps the answer as text; the parser takes it parsed.
+            runCatching { InnertubeParser.parseArtistPage(Json.parseToJsonElement(kept).jsonObject) }
+                .getOrNull()
+                ?.let { return Result.success(it) }
         }
         return call("artistLanding:$browseId") {
             val raw = Innertube.browse(browseId)
             val page = InnertubeParser.parseArtistPage(raw)
-            ArtistPageCache.store(browseId, raw)
+            ArtistPageCache.store(browseId, raw.toString())
             page
         }
     }

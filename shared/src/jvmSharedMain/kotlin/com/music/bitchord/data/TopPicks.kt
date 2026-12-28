@@ -87,7 +87,7 @@ object TopPicks {
     /** One stage's span, on the diagnostics clock and on its own log tag. */
     private fun timed(stage: String, since: Long, detail: String = "") {
         TopPicksDiag.span(stage, since, detail = detail)
-        DebugLog.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms $detail".trim())
+        Log.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms $detail".trim())
     }
 
     /**

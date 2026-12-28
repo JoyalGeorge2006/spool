@@ -159,13 +159,13 @@ object ArtistPageCache {
         }
     }
 
-    /** Remembers [json] as the answer for [browseId]. Never throws. */
-    fun store(browseId: String, json: String, now: Long = System.currentTimeMillis()) {
-        if (browseId.isBlank() || json.isBlank()) return
+    /** Remembers [payload] as the answer for [browseId]. Never throws. */
+    fun store(browseId: String, payload: String, now: Long = System.currentTimeMillis()) {
+        if (browseId.isBlank() || payload.isBlank()) return
         synchronized(lock) {
             val target = file ?: return
             val existing = read()?.takeIf { it.listener == listener }?.entries.orEmpty()
-            val kept = (existing.filter { it.browseId != browseId && isFresh(it.at, now) } + Entry(browseId, now, json))
+            val kept = (existing.filter { it.browseId != browseId && isFresh(it.at, now) } + Entry(browseId, now, payload))
                 .takeLast(MAX_ENTRIES)
             runCatching {
                 target.parentFile?.mkdirs()
