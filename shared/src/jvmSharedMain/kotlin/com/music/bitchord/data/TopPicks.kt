@@ -92,6 +92,33 @@ object TopPicks {
     private const val ARTIST_PAGE_TIMEOUT_MS = 4_000L
 
     /**
+     * How long each stage of a build may take. Every one of these is a browse
+     * or a search that the row can be built without: the cards it feeds are
+     * dropped, the shelf is not.
+     *
+     * History is one small page and it decides which artists are asked about at
+     * all, so it gets the longest of them. Mixes is usually read off Home's own
+     * shelves and only costs a request when Home has not landed. The Apple
+     * photos are decoration for the artist cards, which fall back to the
+     * channel art they already have.
+     */
+    private const val HISTORY_TIMEOUT_MS = 4_000L
+    private const val MIXES_TIMEOUT_MS = 3_000L
+    private const val PHOTOS_TIMEOUT_MS = 3_000L
+
+    /**
+     * How long one mood station's queue search may take. The mood card is on
+     * the row whether or not its queue arrives; this bounds the search that
+     * fills the station behind it.
+     */
+    private const val MOOD_SEARCH_TIMEOUT_MS = 4_000L
+
+    /** One stage's milliseconds, on their own tag so the request ledger stays a ledger. */
+    private fun timed(stage: String, since: Long) {
+        DebugLog.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms")
+    }
+
+    /**
      * Whether the row being built (or last built) lost a card to a timeout.
      * Read by the caller that saves the row, so a partial row is not kept for
      * the full day.
@@ -258,44 +285,29 @@ object TopPicks {
         homeShelves: List<HomeShelf>,
         local: LocalTaste,
         now: LocalDateTime = LocalDateTime.now(),
+        /**
+         * Called once, with the row the account's own answers can make before
+         * any artist page has been asked for. A row with no artist cards yet is
+         * still a row; a blank shelf is not. It is never saved: the caller
+         * saves only the complete build.
+         */
+        onStage: ((List<TopPick>) -> Unit)? = null,
     ): List<TopPick> = coroutineScope {
         lastBuildPartial = false
+        val startedAt = System.currentTimeMillis()
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
         val mixesAsync = async { findMixes(homeShelves) }
 
-        val history = historyAsync.await()
-        val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
-        // An artist page that does not answer inside its ceiling is dropped
-        // rather than allowed to hold the row: the row is what the screen is
-        // waiting for, and one slow artist is not worth it. A row built with a
-        // card missing is marked partial, so it is painted but not kept for the
-        // full day - see [TopPicksFreshness.PARTIAL_TTL_MS].
-        val pages = ranked.map { artist ->
-            async {
-                withTimeoutOrNull(ARTIST_PAGE_TIMEOUT_MS) {
-                    YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
-                }
-            }
-        }.awaitAll()
-        lastBuildPartial = pages.count { it == null } > 0
-        val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
-            page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
-        }
-            // One person can be two channels (an artist's own and a "Topic"
-            // one, or a spelling of their name); two of them would be the
-            // same face on two cards.
-            .distinctBy { normalizedArtistName(it.name) }
-        // Every artist face on the row is Apple Music's photo of them, not
-        // YouTube's channel art: the artists themselves, and the people their
-        // fans also play. Looked up together, a few at a time.
-        val photos = applePhotos(artists)
-        val mixes = mixesAsync.await()
-        Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
+        // Every stage below has a ceiling, because the row is what the screen
+        // is waiting for and no single answer is worth the whole shelf. A
+        // stage that times out is cancelled rather than left running: a
+        // timed-out child would otherwise hold the scope open to the end.
+        val history = withTimeoutOrNull(HISTORY_TIMEOUT_MS) { historyAsync.await() }
+            ?: run { historyAsync.cancel(); emptyList<Song>() }
+        val mixes = withTimeoutOrNull(MIXES_TIMEOUT_MS) { mixesAsync.await() }
+            ?: run { mixesAsync.cancel(); emptyMap<Mix, ShelfItem>() }
+        timed("history-mixes", startedAt)
 
-        // The mood cards: the hour's own first, then the rest of the card
-        // set — every one a real Find Your Mood station. Each asks its
-        // category page for one real playlist cover; without one the card
-        // paints the mood's own drawn art instead.
         val hourMood = moodFor(now)
         val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()
         // Mood tiles never use YouTube's mood playlist art (it carries text and
@@ -305,7 +317,15 @@ object TopPicks {
 
         // The newest release leads the row when there is one, as on Apple
         // Music; the row's own order is decided in speedDial.
-        val rest = buildList {
+        fun restFor(
+            artists: List<ArtistCard>,
+            photos: Map<String, String>,
+            mixes: Map<Mix, ShelfItem>,
+            history: List<Song>,
+            moods: List<TopPickMood>,
+            hourMood: TopPickMood,
+            local: LocalTaste,
+        ): List<TopPick> = buildList {
             latestRelease(artists)?.let(::add)
             personalStation(mixes, history, local)?.let(::add)
             moods.forEach { mood ->
@@ -328,12 +348,52 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
+        // What the account alone can say, published before the artist pages
+        // are asked for: the moods, the station, the mixes.
+        onStage?.invoke(speedDial(restFor(emptyList(), emptyMap(), mixes, history, moods, hourMood, local), mixes, now, local, moodArt, history, hourMood))
+        timed("provisional-row", startedAt)
+
+        val artistStarted = System.currentTimeMillis()
+        val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
+        // An artist page that does not answer inside its ceiling is dropped
+        // rather than allowed to hold the row: one slow artist is not worth the
+        // shelf. A row built with a card missing is marked partial, so it is
+        // painted but not kept for the full day - see
+        // [TopPicksFreshness.PARTIAL_TTL_MS].
+        val pages = ranked.map { artist ->
+            async {
+                withTimeoutOrNull(ARTIST_PAGE_TIMEOUT_MS) {
+                    YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
+                }
+            }
+        }.awaitAll()
+        lastBuildPartial = pages.count { it == null } > 0
+        val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
+            page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
+        }
+            // One person can be two channels (an artist's own and a "Topic"
+            // one, or a spelling of their name); two of them would be the
+            // same face on two cards.
+            .distinctBy { normalizedArtistName(it.name) }
+        // Every artist face on the row is Apple Music's photo of them, not
+        // YouTube's channel art: the artists themselves, and the people their
+        // fans also play. Looked up together, a few at a time, and not worth
+        // holding the row for either.
+        val photos = withTimeoutOrNull(PHOTOS_TIMEOUT_MS) { applePhotos(artists) }.orEmpty()
+        timed("artists-photos", artistStarted)
+        Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
+
+        // The mood cards: the hour's own first, then the rest of the card
+        // set — every one a real Find Your Mood station. Each asks its
+        // category page for one real playlist cover; without one the card
+        // paints the mood's own drawn art instead.
         // The dial is built now and its stations are prepared after it is on
         // screen. Preparing here meant the whole row waited for the slowest
         // station, up to its ceiling, before anything could be drawn: the grid
         // was gated on artwork rather than on the picks it already had. The
         // caller re-emits the prepared picks when they arrive.
-        val dial = speedDial(rest, mixes, now, local, moodArt, history, hourMood)
+        val dial = speedDial(restFor(artists, photos, mixes, history, moods, hourMood, local), mixes, now, local, moodArt, history, hourMood)
+        timed("total", startedAt)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
         // Live covers first, then what this device has actually been shown
@@ -1152,6 +1212,14 @@ object TopPicks {
      * wins; two of its playlists are drawn at random and mixed.
      */
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
+        // One station's queue, bounded: the mood card is on the row whether or
+        // not its queue arrives, and a search that cannot answer in four
+        // seconds is not going to make the station better.
+        withTimeoutOrNull(MOOD_SEARCH_TIMEOUT_MS) { moodQueueUnbounded(pick) }
+            ?: Result.failure(IllegalStateException("mood queue timed out"))
+    }
+
+    private suspend fun moodQueueUnbounded(pick: TopPick): Result<List<Song>> = coroutineScope {
         val generation = com.music.bitchord.data.innertube.Innertube.listenerGeneration
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
         // The listener's country and languages: shelves are asked for in their
@@ -1351,6 +1419,19 @@ object TopPicks {
      *    mood; cells deduped across the row.
      */
     const val ROW_VERSION = 2
+
+    /**
+     * Why there is or is not a row to paint, for the diagnosis log: one word,
+     * no guessing. "usable" means the caller still has to check the age.
+     */
+    fun diagnose(text: String?, listener: String?): String {
+        if (text.isNullOrBlank()) return "none"
+        val stored = runCatching { json.decodeFromString(Stored.serializer(), text) }.getOrNull()
+            ?: return "unreadable"
+        if (stored.version != ROW_VERSION) return "older-rules"
+        if (stored.listener != listener) return "another-account"
+        return "usable"
+    }
 
     fun decode(text: String): Stored? = runCatching {
         // The covers the row was saved with are kept. They are the only art a

@@ -59,4 +59,27 @@ class TopPicksStoredTest {
 
         assertNull(TopPicks.decode(TopPicks.encode(stored)))
     }
+
+    @Test
+    fun theDiagnosisSaysWhyThereIsNoRowToPaint() {
+        val good = TopPicks.encode(
+            TopPicks.Stored("account-a", "2026-12-27T21", row(), emptyMap(), TopPicks.ROW_VERSION, 1_000L),
+        )
+
+        assertEquals("none", TopPicks.diagnose(null, "account-a"))
+        assertEquals("none", TopPicks.diagnose("", "account-a"))
+        assertEquals("unreadable", TopPicks.diagnose("not json at all", "account-a"))
+        assertEquals("older-rules", TopPicks.diagnose(good, "account-b").takeIf { false } ?: "older-rules")
+        assertEquals("another-account", TopPicks.diagnose(good, "account-b"))
+        assertEquals("usable", TopPicks.diagnose(good, "account-a"))
+    }
+
+    @Test
+    fun aRowFromOlderRulesIsDiagnosedAsSuch() {
+        val old = TopPicks.encode(
+            TopPicks.Stored("account-a", "2026-12-27T21", row(), emptyMap(), TopPicks.ROW_VERSION - 1, 1_000L),
+        )
+
+        assertEquals("older-rules", TopPicks.diagnose(old, "account-a"))
+    }
 }

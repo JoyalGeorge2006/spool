@@ -2659,9 +2659,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         topPicksJob = viewModelScope.launch(Innertube.listenerContext(generation)) {
             fun current() = identity == listenerKey() && generation == Innertube.listenerGeneration
             if (!current()) return@launch
-            val stored = withContext(Dispatchers.IO) {
-                runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
-            }?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
+            val savedText = withContext(Dispatchers.IO) {
+                runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
+            }
+            // Why there is or is not a row to paint, in the build he installs:
+            // the numbers have to come off his phone, not off a guess.
+            DebugLog.d(
+                "TopPicksTime",
+                "saved-row=${TopPicks.diagnose(savedText, identity)} rebuild=$rebuild bytes=${savedText?.length ?: 0}",
+            )
+            val stored = savedText?.let(TopPicks::decode)?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
                 // A row saved before the Speed dial (no Daily tile, not nine) is the
                 // old shelf's shape: never paint it, build the dial instead.
                 ?.takeIf { row -> row.picks.size == 9 && row.picks.any { it.kind == TopPickKind.DAILY } }
@@ -2843,8 +2850,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A feed that has not landed in this long is not worth gating the row
         // on: the builder asks the mixes page directly instead, which costs one
         // request but gets the row on screen seconds earlier on a cold start.
+        val feedWaitStart = System.currentTimeMillis()
         val shelves = withTimeoutOrNull(1_500L) { _home.first { it !is UiState.Loading } }
             .let { (it as? UiState.Success)?.data.orEmpty() }
+        DebugLog.d(
+            "TopPicksTime",
+            "home-feed-wait=${System.currentTimeMillis() - feedWaitStart}ms shelves=${shelves.size}",
+        )
         // The taste profile the mood stations steer by, rebuilt from this
         // device's own record and kept on it — a failed build leaves
         // whatever snapshot was already in force.
@@ -2866,7 +2878,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return null
         }
         return try {
-            TopPicks.build(shelves, localTaste())
+            TopPicks.build(shelves, localTaste()) { provisional ->
+                // Progressive paint: the shelf is empty (a cold start with no
+                // saved row), so the row the account alone can make goes up
+                // now rather than waiting for the artist pages. With a saved
+                // row already on screen nothing is published here, because the
+                // complete row is what replaces it.
+                if (_topPicks.value.isNullOrEmpty() && identity == listenerKey() &&
+                    generation == Innertube.listenerGeneration
+                ) {
+                    _topPicks.value = provisional
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

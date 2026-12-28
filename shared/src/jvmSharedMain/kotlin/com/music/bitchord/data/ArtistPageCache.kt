@@ -16,6 +16,7 @@ import java.io.File
  *
  * The cache holds the raw browse answer rather than a parsed page: parsing is
  * cheap and the parser's shape changes far more often than the response's.
+ * Pages are kept for three days ([TTL_MS]), per listener ([setListener]).
  *
  * Kept per listener: another account's pages are not ours to show, and the file
  * says which account it was written for.
@@ -24,8 +25,16 @@ import java.io.File
  */
 object ArtistPageCache {
 
-    /** How long a page may be served from disk. */
-    const val TTL_MS: Long = 24L * 60 * 60 * 1000
+    /**
+     * How long a page may be served from disk.
+     *
+     * Three days, not one: an artist's landing page changes when they release
+     * something, and a release showing up on the row three days late is a fair
+     * price for a rebuild never paying for the same three pages. Anything that
+     * must be fresh - the row itself - is kept for a day (see
+     * [TopPicksFreshness]) and rebuilt from these pages.
+     */
+    const val TTL_MS: Long = 3L * 24 * 60 * 60 * 1000
 
     /** How many pages are kept. Three artists a build, plus room to look back. */
     const val MAX_ENTRIES = 24

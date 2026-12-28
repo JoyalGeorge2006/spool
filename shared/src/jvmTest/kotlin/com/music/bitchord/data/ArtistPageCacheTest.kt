@@ -29,7 +29,18 @@ class ArtistPageCacheTest {
     }
 
     @Test
-    fun aPageOlderThanADayIsNotServed() {
+    fun aPageIsKeptForThreeDays() {
+        val file = cacheFile()
+        ArtistPageCache.attach(file)
+        ArtistPageCache.setListener("account-a")
+        ArtistPageCache.store("UC1", "{}", now = now)
+
+        assertEquals("{}", ArtistPageCache.raw("UC1", now = now + 2 * 24 * 60 * 60 * 1000L))
+        assertNull(ArtistPageCache.raw("UC1", now = now + 3 * 24 * 60 * 60 * 1000L))
+    }
+
+    @Test
+    fun aPageOlderThanItsLifetimeIsNotServed() {
         val file = cacheFile()
         ArtistPageCache.attach(file)
         ArtistPageCache.setListener("account-a")
