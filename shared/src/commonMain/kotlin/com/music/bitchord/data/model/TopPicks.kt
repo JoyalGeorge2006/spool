@@ -164,6 +164,15 @@ data class TopPick(
     val exclude: List<String> = emptyList(),
     /** Words that steer a mood station toward the listener's own scene, e.g. "bollywood". */
     val hints: List<String> = emptyList(),
+    /**
+     * A slot the row has reserved for a card that is still being resolved.
+     *
+     * The tile is drawn as an empty slot and nothing is painted in it until the
+     * card it is holding for arrives, so the row never grows a card after the
+     * fact and never moves the ones beside it. A saved row is never pending:
+     * it is a row that was shown.
+     */
+    val pending: Boolean = false,
     /** In-memory snapshot only: the preview and tap share these exact songs. Never persisted. */
     @kotlinx.serialization.Transient val preparedSongs: List<Song> = emptyList(),
 )

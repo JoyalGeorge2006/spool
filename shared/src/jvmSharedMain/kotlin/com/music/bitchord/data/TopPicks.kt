@@ -394,7 +394,17 @@ object TopPicks {
             val found = findMixes(homeShelves())
             timed("mixes", mixesStarted)
             if (found.isEmpty()) {
-                null
+                // No mixes, and the fallback page had none either: the two
+                // reserved slots take their ending rather than staying empty.
+                // A mood station always has a queue to open; a dial card is the
+                // last resort, and neither is provisional.
+                val spare = moods.filter { mood -> filled.none { it.kind == TopPickKind.MOOD && it.mood == mood } }
+                var next = 0
+                filled.map { pick ->
+                    if (!pick.pending) pick
+                    else spare.getOrNull(next++)?.let { mood -> moodStation(mood) }
+                        ?: TopPick(kind = TopPickKind.DAILY)
+                }
             } else {
                 val withMixes = speedDial(
                     restFor(artists, photos, found, history, moods, hourMood, local),
@@ -529,7 +539,13 @@ object TopPicks {
         history: List<Song>,
         hourMood: TopPickMood,
     ): List<TopPick> {
+        // The personal station and the New Release mix are the two cards that
+        // need the account's mixes, and the mixes are the one thing that waits
+        // for the home feed. Their slots are reserved whether or not the mixes
+        // have arrived: the row's first four places are fixed, so filling them
+        // later fills a slot instead of shifting the row.
         val personal = cards.firstOrNull { it.kind == TopPickKind.PERSONAL_STATION }
+            ?: TopPick(kind = TopPickKind.PERSONAL_STATION, pending = true)
         // Discovery always has a tile: with no Discover Mix and no artist radio it
         // is a radio off the track played most, with everything heard left out.
         val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
@@ -551,8 +567,10 @@ object TopPicks {
         // moving.
         val hourTile = moodPick(hourMood, local).copy(images = listOfNotNull(moodArt[hourMood]))
         val release = cards.firstOrNull { it.kind == TopPickKind.LATEST_RELEASE }
-        // Fixed: the three pressed without looking.
-        val lead = listOfNotNull(release, personal, hourTile)
+        val mixCard = cards.firstOrNull { it.kind == TopPickKind.NEW_RELEASE_MIX }
+            ?: TopPick(kind = TopPickKind.NEW_RELEASE_MIX, pending = true)
+        // Fixed: the three pressed without looking, then the mix slot.
+        val lead = listOfNotNull(release, personal, hourTile, mixCard)
         val pinned = com.music.bitchord.data.DialPins.keys.value
             .filter { it.startsWith("MOOD:") }
             .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
@@ -568,10 +586,11 @@ object TopPicks {
             add(TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch))
             add(TopPick(kind = TopPickKind.FRESH, watch = freshWatch))
             add(TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch))
+            // The New Release mix has its own fixed slot above, so it is not
+            // in the rotating pool as well.
             cards.filter {
                 it.kind == TopPickKind.ARTIST_AND_SIMILAR ||
-                    it.kind == TopPickKind.FEATURED_ARTIST ||
-                    it.kind == TopPickKind.NEW_RELEASE_MIX
+                    it.kind == TopPickKind.FEATURED_ARTIST
             }.forEach(::add)
             moodOrder.forEach { mood ->
                 add(moodStation(mood).copy(images = listOfNotNull(moodArt[mood])))
