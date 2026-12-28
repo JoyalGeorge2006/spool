@@ -57,6 +57,26 @@ object ArtistPageCache {
     @Volatile
     private var listener: String? = null
 
+    /** Outcome of the last look-up, per artist, and the totals since start-up. */
+    private val outcomes = HashMap<String, String>()
+    private var hits = 0
+    private var misses = 0
+
+    /** A page served from disk. */
+    const val HIT = "hit"
+
+    /** No file at all: nothing has been kept yet. */
+    const val MISS_NONE = "miss:none"
+
+    /** Kept for another account, so not ours to show. */
+    const val MISS_ACCOUNT = "miss:account"
+
+    /** The file is there but this artist was never kept. */
+    const val MISS_ABSENT = "miss:absent"
+
+    /** Kept, but older than [TTL_MS]. */
+    const val MISS_EXPIRED = "miss:expired"
+
     /** Points the cache at the app's files directory. Called once at start-up. */
     fun attach(file: File) {
         synchronized(lock) { this.file = file }
@@ -70,13 +90,46 @@ object ArtistPageCache {
         synchronized(lock) { this.listener = listener }
     }
 
-    /** The raw browse answer for [browseId], or null when it is not there or is too old. */
+    /**
+     * The raw browse answer for [browseId], or null when it is not there or is
+     * too old.
+     *
+     * Every call records what it found, per artist and in totals, so a timing
+     * log can say which artist stages were served from disk and which paid for
+     * a request. Without that a cached run looks like a faster network. See
+     * [outcomeFor] and [counts].
+     */
     fun raw(browseId: String, now: Long = System.currentTimeMillis()): String? {
-        val stored = read() ?: return null
-        if (stored.listener != listener) return null
-        val entry = stored.entries.lastOrNull { it.browseId == browseId } ?: return null
-        if (!isFresh(entry.at, now)) return null
-        return entry.json
+        val stored = read()
+        val entry = stored
+            ?.takeIf { it.listener == listener }
+            ?.entries
+            ?.lastOrNull { it.browseId == browseId }
+        val outcome = when {
+            stored == null -> MISS_NONE
+            stored.listener != listener -> MISS_ACCOUNT
+            entry == null -> MISS_ABSENT
+            !isFresh(entry.at, now) -> MISS_EXPIRED
+            else -> HIT
+        }
+        note(browseId, outcome)
+        return if (outcome == HIT) entry?.json else null
+    }
+
+    /** What the last [raw] for [browseId] found: [HIT] or one of the misses. */
+    fun outcomeFor(browseId: String): String = synchronized(lock) { outcomes[browseId] ?: "not-asked" }
+
+    /** Hits and misses since the process started, for the timing log's summary line. */
+    fun counts(): Counts = synchronized(lock) { Counts(hits, misses) }
+
+    /** A snapshot of the counters, so a build can report what it alone did. */
+    data class Counts(val hits: Int = 0, val misses: Int = 0)
+
+    private fun note(browseId: String, outcome: String) {
+        synchronized(lock) {
+            outcomes[browseId] = outcome
+            if (outcome == HIT) hits++ else misses++
+        }
     }
 
     /** Remembers [json] as the answer for [browseId]. Never throws. */

@@ -307,15 +307,26 @@ object TopPicks {
             discoveryStation(mixes, artists, history)?.let(::add)
         }
         val artistStarted = System.currentTimeMillis()
+        val cacheBefore = ArtistPageCache.counts()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         val pages = ranked.map { artist ->
             async {
                 val from = System.currentTimeMillis()
+                val id = artist.browseId.orEmpty()
                 val page = YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
-                TopPicksDiag.span("artist", from, detail = artist.browseId.orEmpty())
+                // hit or miss, because a page served from disk answers without
+                // a request and would otherwise read as a faster network.
+                TopPicksDiag.span("artist", from, detail = "$id ${ArtistPageCache.outcomeFor(id)}")
                 page
             }
         }.awaitAll()
+        val cacheAfter = ArtistPageCache.counts()
+        TopPicksDiag.mark(
+            "artist-cache",
+            detail = "build=${cacheAfter.hits - cacheBefore.hits}hit/" +
+                "${cacheAfter.misses - cacheBefore.misses}miss " +
+                "since-launch=${cacheAfter.hits}hit/${cacheAfter.misses}miss",
+        )
         val artists = ranked.zip(pages).mapNotNull { (ref, page) ->
             page?.let { ArtistCard(it.copy(name = it.name ?: ref.name), ref.browseId!!) }
         }

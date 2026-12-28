@@ -1197,8 +1197,8 @@ object YtMusicRepository {
      * shelf.
      */
     suspend fun artistLanding(browseId: String): Result<ArtistPage> {
-        // A page kept from a build inside the last day answers without a
-        // request: the row is rebuilt far more often than an artist's page
+        // A page kept from a build inside the last three days answers without
+        // a request: the row is rebuilt far more often than an artist's page
         // changes. See [ArtistPageCache].
         ArtistPageCache.raw(browseId)?.let { kept ->
             runCatching { InnertubeParser.parseArtistPage(kept) }.getOrNull()?.let { return Result.success(it) }

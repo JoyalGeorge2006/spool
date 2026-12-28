@@ -102,4 +102,37 @@ class ArtistPageCacheTest {
         )
         assertTrue(file.length() > 0)
     }
+
+    @Test
+    fun everyLookUpSaysWhetherItCameOffDisk() {
+        val file = cacheFile()
+        ArtistPageCache.attach(file)
+        ArtistPageCache.setListener("account-a")
+        ArtistPageCache.store("UC1", """{"v":1}""", now = now)
+
+        assertEquals("""{"v":1}""", ArtistPageCache.raw("UC1", now = now + 1))
+        assertEquals(ArtistPageCache.HIT, ArtistPageCache.outcomeFor("UC1"))
+
+        assertNull(ArtistPageCache.raw("UC2", now = now + 1))
+        assertEquals(ArtistPageCache.MISS_ABSENT, ArtistPageCache.outcomeFor("UC2"))
+
+        assertNull(ArtistPageCache.raw("UC1", now = now + ArtistPageCache.TTL_MS))
+        assertEquals(ArtistPageCache.MISS_EXPIRED, ArtistPageCache.outcomeFor("UC1"))
+    }
+
+    @Test
+    fun theCountsSayHowManyPagesCameOffDisk() {
+        val file = cacheFile()
+        ArtistPageCache.attach(file)
+        ArtistPageCache.setListener("account-a")
+        val before = ArtistPageCache.counts()
+
+        ArtistPageCache.store("UC1", """{"v":1}""", now = now)
+        ArtistPageCache.raw("UC1", now = now + 1)
+        ArtistPageCache.raw("UC9", now = now + 1)
+
+        val after = ArtistPageCache.counts()
+        assertEquals(1, after.hits - before.hits)
+        assertEquals(1, after.misses - before.misses)
+    }
 }
