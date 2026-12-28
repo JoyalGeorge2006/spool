@@ -84,10 +84,17 @@ object TopPicks {
      */
     private const val ARTIST_POOL = 10
 
-    /** One stage's span, on the diagnostics clock and on its own log tag. */
-    private fun timed(stage: String, since: Long, detail: String = "") {
-        TopPicksDiag.span(stage, since, detail = detail)
-        Log.d("TopPicksTime", "$stage=${System.currentTimeMillis() - since}ms $detail".trim())
+    /**
+     * One stage's span, on the diagnostics clock and on its own log tag.
+     *
+     * [to] is when the stage actually finished, not when this is called: a
+     * stage stamped at whatever line happens to follow it inherits the time of
+     * every stage between, which is how the photo stage once read as the mixes
+     * stage as well.
+     */
+    private fun timed(stage: String, since: Long, to: Long = System.currentTimeMillis(), detail: String = "") {
+        TopPicksDiag.span(stage, since, to = to, detail = detail)
+        Log.d("TopPicksTime", "$stage=${to - since}ms $detail".trim())
     }
 
     /**
@@ -324,7 +331,6 @@ object TopPicks {
             artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
             discoveryStation(mixes, artists, history)?.let(::add)
         }
-        val artistStarted = System.currentTimeMillis()
         val cacheBefore = ArtistPageCache.counts()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         val pages = ranked.map { artist ->
@@ -357,8 +363,11 @@ object TopPicks {
         // YouTube's channel art: the artists themselves, and the people their
         // fans also play. Looked up together, a few at a time, and not worth
         // holding the row for either.
+        // The photo stage starts after the artist pages, so its span is its own
+        // and does not include the pages that fed it.
+        val photosStarted = System.currentTimeMillis()
         val photos = applePhotos(artists)
-        timed("artists-photos", artistStarted)
+        timed("artists-photos", photosStarted)
         // The mixes are not awaited here: only the mix cards need them, and
         // they are added by [Built.fill] once the feed answers.
         val mixes = emptyMap<Mix, ShelfItem>()
