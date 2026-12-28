@@ -2845,6 +2845,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            // Last, because nothing waits on Apple: a face that missed the
+            // photo deadline fills into the card already drawn for it.
+            val withFaces = built?.faces?.invoke(row)
+            if (withFaces != null && current()) {
+                com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
+                _topPicks.value = withFaces
+                com.music.bitchord.data.TopPicksDiag.span("paint-faces", rowStartedAt)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withFaces, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
+                    }
+                }
+            }
         }
     }
 

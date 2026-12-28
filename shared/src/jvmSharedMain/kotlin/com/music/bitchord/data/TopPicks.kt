@@ -269,7 +269,16 @@ object TopPicks {
      * its mix cards in place, or null when the feed had no mixes and the
      * request it would have taken is not worth making for cards already built.
      */
-    class Built(val picks: List<TopPick>, val fill: suspend () -> List<TopPick>?)
+    class Built(
+        val picks: List<TopPick>,
+        val fill: suspend () -> List<TopPick>?,
+        /**
+         * Faces that missed the deadline, put into the cards already drawn for
+         * them: the row is never rebuilt for this and nothing moves, an artist
+         * card that had no face simply gets one.
+         */
+        val faces: suspend (List<TopPick>) -> List<TopPick>?,
+    )
 
     suspend fun build(
         homeShelves: suspend () -> List<HomeShelf>,
@@ -364,10 +373,12 @@ object TopPicks {
         // fans also play. Looked up together, a few at a time, and not worth
         // holding the row for either.
         // The photo stage starts after the artist pages, so its span is its own
-        // and does not include the pages that fed it.
+        // and does not include the pages that fed it. It runs to a deadline:
+        // the row does not wait on Apple for its own paint.
         val photosStarted = System.currentTimeMillis()
-        val photos = applePhotos(artists)
-        timed("artists-photos", photosStarted)
+        val photos = java.util.concurrent.ConcurrentHashMap<String, String>()
+        applePhotos(artists, photos, PHOTO_STAGE_DEADLINE_MS)
+        timed("artists-photos", photosStarted, detail = "faces=${photos.size}")
         // The mixes are not awaited here: only the mix cards need them, and
         // they are added by [Built.fill] once the feed answers.
         val mixes = emptyMap<Mix, ShelfItem>()
@@ -398,7 +409,7 @@ object TopPicks {
         // Remember what was drawn, not what was fetched: a tile that ended up
         // with a borrowed cover has shown it, and the next build can lend it on.
         DialCovers.remember(filled.flatMap { it.images })
-        Built(filled) {
+        Built(filled, fill = {
             val mixesStarted = System.currentTimeMillis()
             val found = findMixes(homeShelves())
             timed("mixes", mixesStarted)
@@ -428,7 +439,23 @@ object TopPicks {
                 DialCovers.remember(out.flatMap { it.images })
                 out
             }
-        }
+        }, faces = { row ->
+            val more = java.util.concurrent.ConcurrentHashMap<String, String>()
+            applePhotos(artists, more, PHOTO_FILL_DEADLINE_MS)
+            if (more.size <= photos.size) {
+                null
+            } else {
+                row.map { pick ->
+                    when (pick.kind) {
+                        TopPickKind.ARTIST_AND_SIMILAR ->
+                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { andSimilar(it, more) } ?: pick
+                        TopPickKind.FEATURED_ARTIST ->
+                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { featured(it, more) } ?: pick
+                        else -> pick
+                    }
+                }.takeIf { it != row }
+            }
+        })
     }
 
     /**
@@ -978,25 +1005,59 @@ object TopPicks {
     private const val PHOTO_LOOKUPS_AT_ONCE = 4
 
     /**
+     * How long the row may wait on Apple for its faces.
+     *
+     * The photos are decorative and the row's own build is under two seconds on
+     * the phone that reported the problem, so a couple of seconds is the whole
+     * budget: past that the artist cards draw without a face and the faces fill
+     * in when they arrive. Signed out with ten local artists, this stage was
+     * taking sixteen seconds, all of it Apple's.
+     */
+    private const val PHOTO_STAGE_DEADLINE_MS = 2_500L
+
+    /** The later pass, with no one waiting on it. */
+    private const val PHOTO_FILL_DEADLINE_MS = 20_000L
+
+    /**
      * Apple Music photos for [artists] and the people their fans also play, by
      * name; an artist Apple has none of (or none provably theirs) is left out.
      * A card's own artist is checked against the page already in hand; a
      * related one's page is fetched only if their photo isn't known yet.
      */
-    private suspend fun applePhotos(artists: List<ArtistCard>): Map<String, String> = coroutineScope {
+    private suspend fun applePhotos(
+        artists: List<ArtistCard>,
+        into: MutableMap<String, String>,
+        deadlineMillis: Long,
+    ): Map<String, String> = coroutineScope {
         val catalogues = LinkedHashMap<String, suspend () -> Collection<String>>()
-        artists.forEach { artist -> catalogues.putIfAbsent(artist.name) { AppleCatalogue.titlesOf(artist.page) } }
-        artists.forEach { artist ->
-            artist.related.forEach { (name, channel) ->
-                catalogues.putIfAbsent(name) {
-                    YtMusicRepository.artistLanding(channel).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
-                }
+        // Only the faces the row actually draws: each artist's own, and the two
+        // related names that artist card shows as circles (see [andSimilar]).
+        // Every related name used to be looked up, up to twelve of them, for
+        // faces no card ever showed.
+        val drawn = LinkedHashSet<String>()
+        artists.forEachIndexed { index, artist ->
+            drawn.add(artist.name)
+            if (index == 0 || index == 2) artist.relatedNames.take(2).forEach(drawn::add)
+        }
+        drawn.forEach { name ->
+            val own = artists.firstOrNull { it.name == name }
+            val channel = artists.firstNotNullOfOrNull { it.related[name] }
+            catalogues.putIfAbsent(name) {
+                if (own != null) AppleCatalogue.titlesOf(own.page)
+                else channel?.let { YtMusicRepository.artistLanding(it).getOrNull()?.let(AppleCatalogue::titlesOf) }
+                    .orEmpty()
             }
         }
         val limiter = Semaphore(PHOTO_LOOKUPS_AT_ONCE)
-        catalogues.map { (name, catalogue) ->
-            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { name to it } } }
-        }.awaitAll().filterNotNull().toMap()
+        // Whatever lands before the deadline is kept, even when the rest is cut
+        // off: the row uses those faces and the later pass asks for the others.
+        val landed = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val jobs = catalogues.map { (name, catalogue) ->
+            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { landed[name] = it } } }
+        }
+        withTimeoutOrNull(deadlineMillis) { jobs.awaitAll() }
+        into.putAll(landed)
+        into.toMap()
     }
 
     private fun latestRelease(artists: List<ArtistCard>): TopPick? {
