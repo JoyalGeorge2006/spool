@@ -72,15 +72,20 @@ object TopPicksDiag {
         }
     }
 
-    /** A cover drew: `source` is coil's own memory, disk or network. */
-    fun coverDrawn(url: String?, source: String) {
+    /**
+     * A cover drew: `source` is coil's own memory, disk or network, and [kind]
+     * says what the picture is - a card's own art, or an artist's face from
+     * Apple. They are fetched from different places and fail differently, so a
+     * line that does not say which cannot be read.
+     */
+    fun coverDrawn(url: String?, source: String, kind: String = ART) {
         if (url.isNullOrBlank()) return
         synchronized(lock) {
             if (coverAsked.isEmpty() && coverDone.isEmpty()) coverPass++
             coverAsked.add(url)
             if (!coverDone.add(url)) return
             val at = offset()
-            add("cover #$coverPass ${coverName(url)} source=$source @${at}ms")
+            add("cover #$coverPass ${coverName(url)} kind=$kind source=$source @${at}ms")
             if (coverDone.size == 1) add("cover-first #$coverPass source=$source @${at}ms")
             if (coverDone.containsAll(coverAsked)) {
                 add("cover-last #$coverPass covers=${coverDone.size}/${coverAsked.size} source=$source @${at}ms")
@@ -91,14 +96,14 @@ object TopPicksDiag {
     }
 
     /** A cover gave up: the tile keeps its flat tone rather than a hole. */
-    fun coverFailed(url: String?, reason: String) {
+    fun coverFailed(url: String?, reason: String, kind: String = ART) {
         if (url.isNullOrBlank()) return
         synchronized(lock) {
             if (coverAsked.isEmpty() && coverDone.isEmpty()) coverPass++
             coverAsked.add(url)
             if (!coverDone.add(url)) return
             val at = offset()
-            add("cover #$coverPass ${coverName(url)} failed=$reason @${at}ms")
+            add("cover #$coverPass ${coverName(url)} kind=$kind failed=$reason @${at}ms")
             if (coverDone.size == 1) add("cover-first #$coverPass failed=$reason @${at}ms")
             if (coverDone.containsAll(coverAsked)) {
                 add("cover-last #$coverPass covers=${coverDone.size}/${coverAsked.size} @${at}ms")
@@ -113,11 +118,17 @@ object TopPicksDiag {
      * loud, so a signed-out run full of drawn tiles does not read as a cover
      * timing that failed to record.
      */
-    fun coverNone(card: String) {
+    fun coverNone(card: String, kind: String = ART) {
         synchronized(lock) {
-            add("cover none card=$card no-remote-cover @${offset()}ms")
+            add("cover none card=$card kind=$kind no-remote-cover @${offset()}ms")
         }
     }
+
+    /** A card's own artwork. */
+    const val ART = "art"
+
+    /** An artist's face, from Apple. */
+    const val FACE = "face"
 
     /** Enough of a URL to tell two covers apart in the log. */
     private fun coverName(url: String): String {

@@ -2669,6 +2669,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 "switch",
                 if (skipSavedRow) "skip-saved-row=on" else "skip-saved-row=off",
             )
+            // The header, before anything else and on both paths: the saved-row
+            // path returns before the build runs, and a log that does not say
+            // which case it is cannot be read.
+            val taste = runCatching { localTaste() }.getOrNull() ?: TopPicks.LocalTaste()
+            com.music.bitchord.data.TopPicksDiag.mark(
+                "header",
+                "signed-in=${!Innertube.cookie.isNullOrBlank()} " +
+                    "local-artists=${taste.artists.size} local-songs=${taste.songs.size}",
+            )
             // The switch skips three reads, and this is the third: the artist
             // page cache. Writes still land, so the next normal launch reads
             // what this one wrote, and this launch measures a true first build.
@@ -2769,7 +2778,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _topPicksLoading.value = _topPicks.value == null
-            val picks = buildTopPicks(identity, generation)?.takeIf { it.isNotEmpty() }
+            val built = buildTopPicks(identity, generation, taste)
+            val picks = built?.picks?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
             _topPicksLoading.value = false
             if (picks == null) {
@@ -2827,6 +2837,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            // Last, because nobody waits on Apple: a face that arrives now goes
+            // into the card already drawn for it, and one that never arrives
+            // leaves the card as it painted.
+            val withFaces = built?.faces?.invoke(late)
+            if (withFaces != null && current()) {
+                com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
+                _topPicks.value = withFaces
+                com.music.bitchord.data.TopPicksDiag.span("paint-faces", rowStartedAt)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withFaces, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
+                    }
+                }
+            }
         }
     }
 
@@ -2874,7 +2899,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun topPicksSlot(now: LocalDateTime = LocalDateTime.now()): String =
         "${now.toLocalDate()}T%02d".format(now.hour)
 
-    private suspend fun buildTopPicks(identity: String?, generation: Long): List<TopPick>? {
+    private suspend fun buildTopPicks(
+        identity: String?,
+        generation: Long,
+        local: TopPicks.LocalTaste,
+    ): TopPicks.Built? {
         // Home's first page may already hold the account's mixes; give it a
         // moment to land so the builder reads them off it instead of asking.
         // A feed that has not landed in this long is not worth gating the row
@@ -2909,7 +2938,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return null
         }
         return try {
-            TopPicks.build(shelves, localTaste())
+            TopPicks.build(shelves, local)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -260,11 +260,21 @@ object TopPicks {
         val genres: List<String> = emptyList(),
     )
 
+    /**
+     * A row, and the faces still to come.
+     *
+     * [faces] runs the lookups that missed the photo deadline, with no one
+     * waiting on them, and puts them into the cards already drawn for them: the
+     * row is never rebuilt for this and nothing moves, an artist card that had
+     * no face simply gets one.
+     */
+    class Built(val picks: List<TopPick>, val faces: suspend (List<TopPick>) -> List<TopPick>?)
+
     suspend fun build(
         homeShelves: List<HomeShelf>,
         local: LocalTaste,
         now: LocalDateTime = LocalDateTime.now(),
-    ): List<TopPick> = coroutineScope {
+    ): Built = coroutineScope {
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
@@ -276,14 +286,10 @@ object TopPicks {
 
         val history = historyAsync.await()
         timed("history", startedAt)
-        // The header block, before any building: which case this launch is. A
-        // signed-out build with a local history produces artists like any other
-        // and is the one that costs artist pages and photo lookups for nothing.
-        TopPicksDiag.mark(
-            "header",
-            "signed-in=${!com.music.bitchord.data.innertube.Innertube.cookie.isNullOrBlank()} " +
-                "local-artists=${local.artists.size} local-songs=${local.songs.size} history=${history.size}",
-        )
+        // The header is printed by the caller, on both paths, so a saved-row
+        // log says which case it is too. This line adds what only the build
+        // knows: how much history the row was built from.
+        TopPicksDiag.mark("build", "history=${history.size}")
 
         val hourMood = moodFor(now)
         val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()
@@ -359,9 +365,13 @@ object TopPicks {
         // holding the row for either.
         // The photo stage starts after the artist pages, so its span is its own
         // and does not include the pages that fed it.
+        // Faces are decoration and never block the paint: only the ones Apple
+        // has already answered are used here, and the lookups run afterwards,
+        // on the row that is already on screen.
         val photosStarted = System.currentTimeMillis()
-        val photos = applePhotos(artists)
-        timed("artists-photos", photosStarted)
+        val photos = java.util.concurrent.ConcurrentHashMap<String, String>()
+        drawnFaceNames(artists).forEach { name -> AppleArtistPhotos.known(name)?.let { photos[name] = it } }
+        timed("artists-photos", photosStarted, detail = "known=${photos.size}")
         val mixes = mixesAsync.await()
         timed("mixes", startedAt, to = mixesFinishedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
         Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
@@ -391,7 +401,23 @@ object TopPicks {
         // Remember what was drawn, not what was fetched: a tile that ended up
         // with a borrowed cover has shown it, and the next build can lend it on.
         DialCovers.remember(filled.flatMap { it.images })
-        filled
+        Built(filled, faces = { row ->
+            val more = java.util.concurrent.ConcurrentHashMap<String, String>(photos)
+            applePhotos(artists, more, PHOTO_FILL_DEADLINE_MS)
+            if (more.size <= photos.size) {
+                null
+            } else {
+                row.map { pick ->
+                    when (pick.kind) {
+                        TopPickKind.ARTIST_AND_SIMILAR ->
+                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { andSimilar(it, more) } ?: pick
+                        TopPickKind.FEATURED_ARTIST ->
+                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { featured(it, more) } ?: pick
+                        else -> pick
+                    }
+                }.takeIf { it != row }
+            }
+        })
     }
 
     /**
@@ -932,25 +958,68 @@ object TopPicks {
     private const val PHOTO_LOOKUPS_AT_ONCE = 4
 
     /**
+     * How long the row may wait on Apple for its faces.
+     *
+     * The photos are decorative and the row's own build is under two seconds on
+     * the phone that reported the problem, so a couple of seconds is the whole
+     * budget: past that the artist cards draw without a face and the faces fill
+     * in when they arrive. Signed in or out, this stage was taking fourteen to
+     * nineteen seconds, all of it Apple's.
+     */
+    private const val PHOTO_STAGE_DEADLINE_MS = 2_500L
+
+    /** The later pass, with no one waiting on it. */
+    private const val PHOTO_FILL_DEADLINE_MS = 20_000L
+
+    /**
      * Apple Music photos for [artists] and the people their fans also play, by
      * name; an artist Apple has none of (or none provably theirs) is left out.
      * A card's own artist is checked against the page already in hand; a
      * related one's page is fetched only if their photo isn't known yet.
      */
-    private suspend fun applePhotos(artists: List<ArtistCard>): Map<String, String> = coroutineScope {
+    /**
+     * The faces the row can draw: each artist's own, and the two related names
+     * that artist card shows as circles (see [andSimilar]). Every related name
+     * used to be looked up, up to twelve of them, for faces no card ever shows.
+     */
+    private fun drawnFaceNames(artists: List<ArtistCard>): List<String> {
+        val drawn = LinkedHashSet<String>()
+        artists.forEachIndexed { index, artist ->
+            drawn.add(artist.name)
+            if (index == 0 || index == 2) artist.relatedNames.take(2).forEach(drawn::add)
+        }
+        return drawn.toList()
+    }
+
+    private suspend fun applePhotos(
+        artists: List<ArtistCard>,
+        into: MutableMap<String, String>,
+        deadlineMillis: Long,
+    ): Map<String, String> = coroutineScope {
         val catalogues = LinkedHashMap<String, suspend () -> Collection<String>>()
-        artists.forEach { artist -> catalogues.putIfAbsent(artist.name) { AppleCatalogue.titlesOf(artist.page) } }
-        artists.forEach { artist ->
-            artist.related.forEach { (name, channel) ->
-                catalogues.putIfAbsent(name) {
-                    YtMusicRepository.artistLanding(channel).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
-                }
+        // Only the faces the row actually draws: each artist's own, and the two
+        // related names that artist card shows as circles (see [andSimilar]).
+        // Every related name used to be looked up, up to twelve of them, for
+        // faces no card ever showed.
+        drawnFaceNames(artists).forEach { name ->
+            val own = artists.firstOrNull { it.name == name }
+            val channel = artists.firstNotNullOfOrNull { it.related[name] }
+            catalogues.putIfAbsent(name) {
+                if (own != null) AppleCatalogue.titlesOf(own.page)
+                else channel?.let { YtMusicRepository.artistLanding(it).getOrNull()?.let(AppleCatalogue::titlesOf) }
+                    .orEmpty()
             }
         }
         val limiter = Semaphore(PHOTO_LOOKUPS_AT_ONCE)
-        catalogues.map { (name, catalogue) ->
-            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { name to it } } }
-        }.awaitAll().filterNotNull().toMap()
+        // Whatever lands before the deadline is kept, even when the rest is cut
+        // off: the row uses those faces and the later pass asks for the others.
+        val landed = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val jobs = catalogues.map { (name, catalogue) ->
+            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { landed[name] = it } } }
+        }
+        withTimeoutOrNull(deadlineMillis) { jobs.awaitAll() }
+        into.putAll(landed)
+        into.toMap()
     }
 
     private fun latestRelease(artists: List<ArtistCard>): TopPick? {
@@ -1011,8 +1080,9 @@ object TopPicks {
 
     private fun andSimilar(artist: ArtistCard, photos: Map<String, String>): TopPick? {
         val radio = artist.page.radio ?: return null
-        // No Apple photo of the artist, no card: the big circle is the card.
-        val face = photos[artist.name] ?: return null
+        // The card exists without its face: the face is decoration, and it is
+        // filled in when Apple answers, or never.
+        val face = photos[artist.name]
         val related = artist.relatedNames
             .mapNotNull { photos[it] }
             // Two names can share one photo; one face per circle.
@@ -1024,21 +1094,22 @@ object TopPicks {
             title = artist.name,
             artistName = artist.name,
             artistBrowseId = artist.browseId,
-            images = listOf(face) + related,
+            images = listOfNotNull(face) + related,
             watch = radio,
         )
     }
 
     private fun featured(artist: ArtistCard, photos: Map<String, String>): TopPick? {
         val shuffle = artist.page.shuffle ?: artist.page.radio ?: return null
-        val face = photos[artist.name] ?: return null
+        // As with [andSimilar]: no face yet is not no card.
+        val face = photos[artist.name]
         return TopPick(
             kind = TopPickKind.FEATURED_ARTIST,
             title = artist.name,
             subtitle = artist.page.monthlyListenerCount ?: artist.page.subscriberCountText.orEmpty(),
             artistName = artist.name,
             artistBrowseId = artist.browseId,
-            images = listOf(face),
+            images = listOfNotNull(face),
             watch = shuffle,
         )
     }

@@ -74,6 +74,17 @@ object AppleArtistPhotos {
         }
     }
 
+    /**
+     * [artistName]'s photo if Apple has already answered for them in this
+     * process, or from a saved row: no request, ever. The row uses this so a
+     * card can draw with a face it has and paint without the ones it does not.
+     */
+    fun known(artistName: String): String? {
+        val name = artistName.matchKey()
+        if (name.isEmpty()) return null
+        return known[KEY_PREFIX + name]?.ifEmpty { null }
+    }
+
     /** Everything known now, misses included, for [seed] next time. */
     fun snapshot(): Map<String, String> = HashMap(known)
 

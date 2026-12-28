@@ -27,6 +27,22 @@ object AppleCatalogue {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
+     * The title check's own client, with a deadline.
+     *
+     * It used to ride the shared [Http] client, whose connect and read timeouts
+     * are 20 s and 30 s with no overall limit: on a slow Apple answer that one
+     * request held the whole photo stage, and with it the row. A check that
+     * cannot answer in two seconds proved nothing, and not borrowing is the
+     * safe answer.
+     */
+    private val client by lazy {
+        Http.client.newBuilder()
+            .callTimeout(2, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    /**
      * Case, accents and punctuation are not what makes two names different. A
      * `$` standing in for an S is read as one: Apple's KR$NA is YouTube's Krsna.
      */
@@ -59,7 +75,7 @@ object AppleCatalogue {
             .url("https://itunes.apple.com/lookup?id=$artistId&entity=song&limit=200")
             .header("User-Agent", USER_AGENT)
             .build()
-        val body = Http.client.newCall(request).execute()
+        val body = client.newCall(request).execute()
             .use { if (it.isSuccessful) it.body?.string() else null } ?: return false
         val rows = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray ?: return false
         return rows.any { row ->

@@ -603,7 +603,9 @@ private fun TopPickCard(
                         small = pick.images.firstOrNull().croppedAt(ROW_ART_PX).whenArtworkReady(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
-                        onFullLoadedSource = { source -> TopPicksDiag.coverDrawn(pick.images.firstOrNull(), source) },
+                        onFullLoadedSource = { source ->
+                TopPicksDiag.coverDrawn(pick.images.firstOrNull(), source, TopPicksDiag.FACE)
+            },
                     )
                     CardGrain(Modifier.fillMaxSize())
                 }
@@ -2512,9 +2514,9 @@ internal fun ArtistCollageArt(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onSuccess = { state ->
-                    TopPicksDiag.coverDrawn(backdrop, state.result.dataSource.name.lowercase())
+                    TopPicksDiag.coverDrawn(backdrop, state.result.dataSource.name.lowercase(), TopPicksDiag.FACE)
                 },
-                onError = { TopPicksDiag.coverFailed(backdrop, "backdrop") },
+                onError = { TopPicksDiag.coverFailed(backdrop, "backdrop", TopPicksDiag.FACE) },
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -2559,9 +2561,9 @@ internal fun ArtistCollageArt(
                 contentScale = ContentScale.Crop,
                 modifier = circle.background(Color.Black.copy(alpha = 0.18f)),
                 onSuccess = { state ->
-                    TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase())
+                    TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase(), TopPicksDiag.FACE)
                 },
-                onError = { TopPicksDiag.coverFailed(url, "circle") },
+                onError = { TopPicksDiag.coverFailed(url, "circle", TopPicksDiag.FACE) },
             )
         }
     }
