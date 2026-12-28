@@ -8,7 +8,7 @@ name: Spool request counts (test only, nothing published)
 on:
   workflow_dispatch:
   push:
-    branches: [perf/request-count, perf/ship-base, perf/ship-fixes]
+    branches: [perf/request-count, perf/ship-base, perf/ship-fixes, perf/phase1]
 
 permissions:
   contents: read
