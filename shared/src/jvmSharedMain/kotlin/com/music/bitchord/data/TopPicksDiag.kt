@@ -45,6 +45,86 @@ object TopPicksDiag {
     /** Why the saved row was used or skipped. Logged before anything else runs. */
     fun reason(reason: String) = add("saved-row $reason")
 
+    // ---- Covers on the row ----------------------------------------------------
+
+    /**
+     * The row's covers, as they land: one line per cover saying where the bytes
+     * came from, then the first one drawn and the last one *asked for*.
+     *
+     * The last cover means the last that was actually requested, not the last
+     * in the row: covers off screen wait for a scroll and would never arrive,
+     * so counting them would leave the line missing on every run.
+     *
+     * The source matters because the one-launch switch does not empty the image
+     * cache: a cover that arrives fast on a switched run may simply have been
+     * on the phone already, and without `source=` that number cannot be read.
+     */
+    private var coverPass = 0
+    private val coverAsked = LinkedHashSet<String>()
+    private val coverDone = LinkedHashSet<String>()
+
+    /** A cover this row is about to ask for. */
+    fun coverRequested(url: String?) {
+        if (url.isNullOrBlank()) return
+        synchronized(lock) {
+            if (coverAsked.isEmpty() && coverDone.isEmpty()) coverPass++
+            coverAsked.add(url)
+        }
+    }
+
+    /** A cover drew: `source` is coil's own memory, disk or network. */
+    fun coverDrawn(url: String?, source: String) {
+        if (url.isNullOrBlank()) return
+        synchronized(lock) {
+            if (coverAsked.isEmpty() && coverDone.isEmpty()) coverPass++
+            coverAsked.add(url)
+            if (!coverDone.add(url)) return
+            val at = offset()
+            add("cover #$coverPass ${coverName(url)} source=$source @${at}ms")
+            if (coverDone.size == 1) add("cover-first #$coverPass source=$source @${at}ms")
+            if (coverDone.containsAll(coverAsked)) {
+                add("cover-last #$coverPass covers=${coverDone.size}/${coverAsked.size} source=$source @${at}ms")
+                coverAsked.clear()
+                coverDone.clear()
+            }
+        }
+    }
+
+    /** A cover gave up: the tile keeps its flat tone rather than a hole. */
+    fun coverFailed(url: String?, reason: String) {
+        if (url.isNullOrBlank()) return
+        synchronized(lock) {
+            if (coverAsked.isEmpty() && coverDone.isEmpty()) coverPass++
+            coverAsked.add(url)
+            if (!coverDone.add(url)) return
+            val at = offset()
+            add("cover #$coverPass ${coverName(url)} failed=$reason @${at}ms")
+            if (coverDone.size == 1) add("cover-first #$coverPass failed=$reason @${at}ms")
+            if (coverDone.containsAll(coverAsked)) {
+                add("cover-last #$coverPass covers=${coverDone.size}/${coverAsked.size} @${at}ms")
+                coverAsked.clear()
+                coverDone.clear()
+            }
+        }
+    }
+
+    /**
+     * A tile with nothing to fetch: the code-drawn stations and dials. Said out
+     * loud, so a signed-out run full of drawn tiles does not read as a cover
+     * timing that failed to record.
+     */
+    fun coverNone(card: String) {
+        synchronized(lock) {
+            add("cover none card=$card no-remote-cover @${offset()}ms")
+        }
+    }
+
+    /** Enough of a URL to tell two covers apart in the log. */
+    private fun coverName(url: String): String {
+        val tail = url.substringAfterLast('/').substringBefore('?')
+        return if (tail.length <= 14) tail else tail.takeLast(14)
+    }
+
     /** The lines, newest last, for the screen and for a bug report. */
     fun text(): String = synchronized(lock) { lines.joinToString("\n") }
 

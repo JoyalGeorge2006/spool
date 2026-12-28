@@ -54,6 +54,8 @@ fun CoverImage(
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
     onFullLoaded: (() -> Unit)? = null,
+    /** The same moment, with coil's data source: memory, disk or network. */
+    onFullLoadedSource: ((String) -> Unit)? = null,
 ) {
     val context = LocalPlatformContext.current
     // Keyed on the URL, not on the composable's position: a card whose cover
@@ -90,10 +92,14 @@ fun CoverImage(
             model = full,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            onSuccess = {
+            onSuccess = { state ->
                 loaded = true
                 onFullLoaded?.invoke()
+                onFullLoadedSource?.invoke(state.result.dataSource.name.lowercase())
             },
+            // A cover that never arrives is an answer as well: without this the
+            // row's "last cover" line would simply be missing.
+            onError = { onFullLoadedSource?.invoke("none") },
             modifier = Modifier.fillMaxSize(),
         )
     }

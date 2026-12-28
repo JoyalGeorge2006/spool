@@ -265,6 +265,14 @@ object TopPicks {
 
         val history = historyAsync.await()
         timed("history", startedAt)
+        // The header block, before any building: which case this launch is. A
+        // signed-out build with a local history produces artists like any other
+        // and is the one that costs artist pages and photo lookups for nothing.
+        TopPicksDiag.mark(
+            "header",
+            "signed-in=${!com.music.bitchord.data.innertube.Innertube.cookie.isNullOrBlank()} " +
+                "local-artists=${local.artists.size} local-songs=${local.songs.size} history=${history.size}",
+        )
 
         val hourMood = moodFor(now)
         val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()

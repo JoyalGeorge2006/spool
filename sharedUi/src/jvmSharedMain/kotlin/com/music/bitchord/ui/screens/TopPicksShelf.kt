@@ -73,6 +73,7 @@ import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.ArtworkCaptionScrim
 import com.music.bitchord.data.LoadMarks
+import com.music.bitchord.data.TopPicksDiag
 import com.music.bitchord.ui.components.CardArt
 import com.music.bitchord.ui.components.CardGrain
 import com.music.bitchord.ui.components.CardPalette
@@ -427,7 +428,12 @@ private fun CollageCell(
         if (url != null && !gaveUp && enabled) {
             PerfCounters.imageRequests++
             key(attempt) {
-                LaunchedEffect(url, attempt) { if (attempt == 0) covers?.request(url) }
+                LaunchedEffect(url, attempt) {
+                    if (attempt == 0) {
+                        covers?.request(url)
+                        TopPicksDiag.coverRequested(url)
+                    }
+                }
                 // One request, at the size the cell draws. A quarter of a tile
                 // is already small enough that a 64px copy is not a faster
                 // picture, only a second download: four cells were eight
@@ -447,6 +453,7 @@ private fun CollageCell(
                         // also the moment a cover first drew: the page's own
                         // timing hangs off it.
                         covers?.drawn()
+                        TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase())
                         CoverColors.learn(url, state) { colour -> tone = colour }
                         covers?.settled()
                     },
@@ -455,6 +462,7 @@ private fun CollageCell(
                             retryPending = true
                         } else {
                             gaveUp = true
+                            TopPicksDiag.coverFailed(url, "gave-up")
                             covers?.settled()
                         }
                     },
@@ -531,6 +539,10 @@ private fun TopPickCard(
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
+    // A drawn card is not a cover that failed to arrive: say which it is.
+    LaunchedEffect(pick.kind, pick.title) {
+        if (pick.images.isEmpty()) TopPicksDiag.coverNone(pick.kind.name)
+    }
     // BitChord's card: the artwork fills the whole card, edge to edge, and the
     // caption sits on its foot. The eyebrow is the kind's own colour on a drawn
     // card and a let-through white on a photo, so the same three lines read on
@@ -585,11 +597,13 @@ private fun TopPickCard(
                 TopPickKind.FEATURED_ARTIST -> {
                     // The portrait at the size the card draws, with the row-size
                     // copy of it standing in if it is slow — see CoverImage.
+                    LaunchedEffect(pick.images) { TopPicksDiag.coverRequested(pick.images.firstOrNull()) }
                     CoverImage(
                         full = pick.images.firstOrNull().croppedAt(cardPx).whenArtworkReady(),
                         small = pick.images.firstOrNull().croppedAt(ROW_ART_PX).whenArtworkReady(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
+                        onFullLoadedSource = { source -> TopPicksDiag.coverDrawn(pick.images.firstOrNull(), source) },
                     )
                     CardGrain(Modifier.fillMaxSize())
                 }
@@ -693,6 +707,8 @@ private fun moodPalette(mood: TopPickMood?): CardPalette = when (mood) {
  */
 @Composable
 private fun ReleaseArt(url: String?, modifier: Modifier, px: Int = HEADER_ART_PX) {
+    // This card's cover, on the row's cover log.
+    LaunchedEffect(url) { TopPicksDiag.coverRequested(url) }
     // How much of the still the clip has covered. Two faded layers stacked
     // would leave the still showing through the clip's own fade, so the still
     // steps out as the clip comes in.
@@ -714,6 +730,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, px: Int = HEADER_ART_PX
             // The first card cover on screen: the end of "row to covers drawn",
             // and the only honest way to know the art is actually there.
             onFullLoaded = { LoadMarks.emit("topPicks.cover", LoadMarks.since("app.start") ?: 0L) },
+            onFullLoadedSource = { source -> TopPicksDiag.coverDrawn(url, source) },
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1525,7 +1542,12 @@ internal fun StationQueueArt(
         // what shows while a cover is in flight and what stays if none ever
         // comes, so a tile is never an empty box and never a music note.
         MonogramArt(title)
-        LaunchedEffect(url) { if (url != null) covers?.request(url) }
+        LaunchedEffect(url) {
+            if (url != null) {
+                covers?.request(url)
+                TopPicksDiag.coverRequested(url)
+            }
+        }
         if (url != null) {
             PerfCounters.imageRequests++
             // First stage: the 64px copy of the same cover. A few kB, so the
@@ -1536,10 +1558,11 @@ internal fun StationQueueArt(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = {
+                onSuccess = { state ->
                     if (!pixels) {
                         pixels = true
                         covers?.drawn()
+                        TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase())
                     }
                 },
             )
@@ -1567,11 +1590,16 @@ internal fun StationQueueArt(
                     if (!pixels) {
                         pixels = true
                         covers?.drawn()
+                        TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase())
                     }
                     CoverColors.learn(url, state) { colour -> tone = colour }
                     covers?.settled()
                 },
-                onError = { index++; covers?.settled() },
+                onError = {
+                    TopPicksDiag.coverFailed(url, "gave-up")
+                    index++
+                    covers?.settled()
+                },
             )
         }
     }
@@ -2478,10 +2506,15 @@ internal fun ArtistCollageArt(
         val w = maxWidth
         val h = maxHeight
         if (backdrop != null) {
+            LaunchedEffect(backdrop) { TopPicksDiag.coverRequested(backdrop) }
             AsyncImage(
                 model = backdrop.croppedAt(ART_BLUR_PX).whenArtworkReady(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                    TopPicksDiag.coverDrawn(backdrop, state.result.dataSource.name.lowercase())
+                },
+                onError = { TopPicksDiag.coverFailed(backdrop, "backdrop") },
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -2519,11 +2552,16 @@ internal fun ArtistCollageArt(
                 .offset(x = w * cx - diameter / 2, y = h * cy - diameter / 2)
                 .size(diameter)
                 .clip(CircleShape)
+            LaunchedEffect(url) { TopPicksDiag.coverRequested(url) }
             AsyncImage(
                 model = url.croppedAt(if (d > 0.5f) HEADER_ART_PX else CARD_ART_PX).whenArtworkReady(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = circle.background(Color.Black.copy(alpha = 0.18f)),
+                onSuccess = { state ->
+                    TopPicksDiag.coverDrawn(url, state.result.dataSource.name.lowercase())
+                },
+                onError = { TopPicksDiag.coverFailed(url, "circle") },
             )
         }
     }
