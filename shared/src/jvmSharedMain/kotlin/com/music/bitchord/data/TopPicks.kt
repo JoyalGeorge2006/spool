@@ -421,6 +421,37 @@ object TopPicks {
     }
 
     /**
+     * The mood tiles' own art, fetched behind the row.
+     *
+     * A mood station's queue used to be fetched only on the tap, so the tile
+     * could only ever draw its gradient. It is prepared here instead - after
+     * the row is on screen, never in front of it - and the first song's cover
+     * becomes the tile's picture. Only the moods actually on the row, at most
+     * [MOOD_ART_LIMIT] of them, and a tile that already has art keeps it.
+     */
+    suspend fun fillMoodArt(row: List<TopPick>, ceilingMillis: Long = 8_000L): List<TopPick> = coroutineScope {
+        val targets = row.withIndex().filter { (_, pick) -> pick.kind == TopPickKind.MOOD && pick.images.isEmpty() }
+            .take(MOOD_ART_LIMIT)
+        if (targets.isEmpty()) return@coroutineScope row
+        val covers = withTimeoutOrNull(ceilingMillis) {
+            targets.map { (index, pick) ->
+                async {
+                    index to moodQueue(pick).getOrNull().orEmpty()
+                        .firstNotNullOfOrNull { song -> song.thumbnailUrl?.takeIf { it.startsWith("http") } }
+                }
+            }.awaitAll()
+        }.orEmpty().toMap()
+        if (covers.isEmpty()) return@coroutineScope row
+        row.mapIndexed { index, pick ->
+            val cover = covers[index]
+            if (cover != null && pick.images.isEmpty()) pick.copy(images = listOf(cover)) else pick
+        }
+    }
+
+    /** How many mood tiles are prepared behind the row: only the ones on it. */
+    private const val MOOD_ART_LIMIT = 2
+
+    /**
      * No tile is ever a flat icon: a dial with fewer covers than it shows (one
      * for a station or mood, four for a collage) borrows real covers from the
      * charts, mood playlists and mixes that did load, a different slice each.

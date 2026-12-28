@@ -576,14 +576,35 @@ private fun TopPickCard(
             when (pick.kind) {
                 // The two stations keep their test tag: what those tests prove is
                 // that the art is drawn, coloured and the row's 3:4, not how.
+                // A station or dial card draws its own song's cover as soon as
+                // it has one; the gradient is the state before that and the
+                // state when there is nothing to draw, never the finished look.
                 TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION ->
-                    CardArt(
-                        cardPalette(pick.kind, pick.mood),
-                        Modifier.fillMaxSize().testTag("station-art-drawn"),
-                    )
+                    if (pick.images.isEmpty()) {
+                        CardArt(
+                            cardPalette(pick.kind, pick.mood),
+                            Modifier.fillMaxSize().testTag("station-art-drawn"),
+                        )
+                    } else {
+                        DialCollageArt(
+                            pick.images,
+                            Modifier.fillMaxSize(),
+                            title = text.title,
+                            cellPx = cardPx / 2,
+                        )
+                    }
                 TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
                 TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
-                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
+                    if (pick.images.isEmpty()) {
+                        CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
+                    } else {
+                        DialCollageArt(
+                            pick.images,
+                            Modifier.fillMaxSize(),
+                            title = text.title,
+                            cellPx = cardPx / 2,
+                        )
+                    }
                 // A card that shows a photograph keeps it, and takes the same
                 // grain as the drawn ones: one texture across the row.
                 TopPickKind.ARTIST_AND_SIMILAR -> {

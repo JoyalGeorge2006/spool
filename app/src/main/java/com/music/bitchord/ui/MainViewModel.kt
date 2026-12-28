@@ -2837,10 +2837,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            // The mood tiles' own art, fetched behind the row: the tile shows
+            // its gradient from the first frame and its song's cover when the
+            // queue lands, in the same slot.
+            val withMoodArt = runCatching { TopPicks.fillMoodArt(late) }.getOrDefault(late)
+            if (withMoodArt != late && current()) {
+                _topPicks.value = withMoodArt
+                com.music.bitchord.data.TopPicksDiag.span("paint-mood-art", rowStartedAt)
+            }
             // Last, because nobody waits on Apple: a face that arrives now goes
             // into the card already drawn for it, and one that never arrives
             // leaves the card as it painted.
-            val withFaces = built?.faces?.invoke(late)
+            val withFaces = built?.faces?.invoke(withMoodArt)
             if (withFaces != null && current()) {
                 com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
                 _topPicks.value = withFaces
