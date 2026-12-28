@@ -274,7 +274,16 @@ object TopPicks {
         homeShelves: List<HomeShelf>,
         local: LocalTaste,
         now: LocalDateTime = LocalDateTime.now(),
+        /**
+         * Called with the row after each stage that can change it: the places
+         * and moods first, then what history, the artist pages and the mixes
+         * fill in. Every pass is the same nine places, so a pass can only put
+         * something into a place, never move one.
+         */
+        onPass: (suspend (List<TopPick>) -> Unit)? = null,
     ): Built = coroutineScope {
+        val slots = daySlots(now)
+        onPass?.invoke(assembleSlots(slots))
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
         val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
@@ -286,6 +295,7 @@ object TopPicks {
 
         val history = historyAsync.await()
         timed("history", startedAt)
+        onPass?.invoke(assembleSlots(slots, history = history))
         // The header is printed by the caller, on both paths, so a saved-row
         // log says which case it is too. This line adds what only the build
         // knows: how much history the row was built from.
@@ -372,6 +382,9 @@ object TopPicks {
         val photos = java.util.concurrent.ConcurrentHashMap<String, String>()
         drawnFaceNames(artists).forEach { name -> AppleArtistPhotos.known(name)?.let { photos[name] = it } }
         timed("artists-photos", photosStarted, detail = "known=${photos.size}")
+        // The artist pages are in: the release and artist cards can be drawn,
+        // with the YouTube art their pages brought.
+        onPass?.invoke(assembleSlots(slots, artists, photos, history = history))
         val mixes = mixesAsync.await()
         timed("mixes", startedAt, to = mixesFinishedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
         Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
@@ -387,7 +400,7 @@ object TopPicks {
         // caller re-emits the prepared picks when they arrive.
         // The finished row is the first paint's places, filled: same kinds,
         // same order, so nothing the listener is looking at moves.
-        val dial = assembleSlots(daySlots(now), artists, photos, mixes, history, local, moodArt)
+        val dial = assembleSlots(slots, artists, photos, mixes, history, local, moodArt)
         timed("total", startedAt)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.

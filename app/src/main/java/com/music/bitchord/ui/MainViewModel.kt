@@ -2945,7 +2945,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey() || generation != Innertube.listenerGeneration) return null
         }
         return try {
-            TopPicks.build(shelves, local)
+            TopPicks.build(shelves, local) { pass ->
+                // Each pass is published as it arrives, so a card lands in its
+                // own place instead of the row waiting for the last one.
+                if (identity == listenerKey() && generation == Innertube.listenerGeneration) {
+                    _topPicks.value = pass
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
