@@ -17,7 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -267,8 +269,16 @@ object TopPicks {
      * waiting on them, and puts them into the cards already drawn for them: the
      * row is never rebuilt for this and nothing moves, an artist card that had
      * no face simply gets one.
+     *
+     * It is handed the row on screen, because that is the row a face belongs to
+     * by then, and a callback it may publish through each time one lands: a
+     * face is a pass of its own, so the card fills in when Apple answers rather
+     * than when the slowest name does.
      */
-    class Built(val picks: List<TopPick>, val faces: suspend (List<TopPick>) -> List<TopPick>?)
+    class Built(
+        val picks: List<TopPick>,
+        val faces: suspend (List<TopPick>, (suspend (List<TopPick>) -> Unit)?) -> List<TopPick>?,
+    )
 
     suspend fun build(
         homeShelves: List<HomeShelf>,
@@ -283,17 +293,21 @@ object TopPicks {
         onPass: (suspend (List<TopPick>) -> Unit)? = null,
     ): Built = coroutineScope {
         val slots = daySlots(now)
+        // Signed out there is no history and no mixes to have, so their absence
+        // is the row rather than a fault in it. See [incomplete].
+        val signedIn = com.music.bitchord.data.innertube.Innertube.cookie != null
         onPass?.invoke(assembleSlots(slots))
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
-        val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
+        val historyAnswer = async { YtMusicRepository.recentHistory() }
         // Stamped where the mixes actually finish, not where they are read.
         var mixesFinishedAt = 0L
-        val mixesAsync = async {
+        val mixesAnswer = async {
             findMixes(homeShelves).also { mixesFinishedAt = System.currentTimeMillis() }
         }
 
-        val history = historyAsync.await()
+        val historyResult = historyAnswer.await()
+        val history = historyResult.getOrNull().orEmpty()
         timed("history", startedAt)
         onPass?.invoke(assembleSlots(slots, history = history))
         // The header is printed by the caller, on both paths, so a saved-row
@@ -301,46 +315,11 @@ object TopPicks {
         // knows: how much history the row was built from.
         TopPicksDiag.mark("build", "history=${history.size}")
 
-        val hourMood = moodFor(now)
-        val moods = (listOf(hourMood) + MOOD_CARD_SET).distinct()
         // Mood tiles never use YouTube's mood playlist art (it carries text and
         // colour washes). They take real song covers from the mood's own queue,
-        // see prepareStationArtwork.
+        // see [fillMoodArt], which the caller runs after the last pass.
         val moodArt: Map<TopPickMood, String?> = emptyMap()
 
-        // The newest release leads the row when there is one, as on Apple
-        // Music; the row's own order is decided in speedDial.
-        fun restFor(
-            artists: List<ArtistCard>,
-            photos: Map<String, String>,
-            mixes: Map<Mix, ShelfItem>,
-            history: List<Song>,
-            moods: List<TopPickMood>,
-            hourMood: TopPickMood,
-            local: LocalTaste,
-        ): List<TopPick> = buildList {
-            latestRelease(artists)?.let(::add)
-            personalStation(mixes, history, local)?.let(::add)
-            moods.forEach { mood ->
-                val base = if (mood == hourMood) moodPick(mood, local) else moodStation(mood)
-                add(base.copy(images = listOfNotNull(moodArt[mood])))
-            }
-            artists.getOrNull(0)?.let { andSimilar(it, photos) }?.let(::add)
-            artists.getOrNull(1)?.let { featured(it, photos) }?.let(::add)
-            mixes[Mix.NEW_RELEASE]?.let { mix ->
-                add(
-                    TopPick(
-                        kind = TopPickKind.NEW_RELEASE_MIX,
-                        title = mix.title,
-                        subtitle = mix.subtitle,
-                        images = listOfNotNull(mix.thumbnailUrl),
-                        watch = mix.watchTarget(),
-                    ),
-                )
-            }
-            artists.getOrNull(2)?.let { andSimilar(it, photos) }?.let(::add)
-            discoveryStation(mixes, artists, history)?.let(::add)
-        }
         val cacheBefore = ArtistPageCache.counts()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         val pages = ranked.map { artist ->
@@ -385,7 +364,8 @@ object TopPicks {
         // The artist pages are in: the release and artist cards can be drawn,
         // with the YouTube art their pages brought.
         onPass?.invoke(assembleSlots(slots, artists, photos, history = history))
-        val mixes = mixesAsync.await()
+        val mixesResult = mixesAnswer.await()
+        val mixes = mixesResult.getOrDefault(emptyMap())
         timed("mixes", startedAt, to = mixesFinishedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
         Log.d(TAG, "topPicks: history=${history.size} artists=${artists.map { it.name }} mixes=${mixes.keys}")
 
@@ -401,6 +381,11 @@ object TopPicks {
         // The finished row is the first paint's places, filled: same kinds,
         // same order, so nothing the listener is looking at moves.
         val dial = assembleSlots(slots, artists, photos, mixes, history, local, moodArt)
+        // Whether this row lost a card to a failure rather than to the account
+        // not having one. The caller saves a row flagged this way and retries it
+        // on the next foreground, so a page that timed out costs one open rather
+        // than a day of a row that is missing a card.
+        lastBuildPartial = incomplete(pages, historyResult, mixesResult, signedIn)
         timed("total", startedAt)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
@@ -416,24 +401,61 @@ object TopPicks {
         // Remember what was drawn, not what was fetched: a tile that ended up
         // with a borrowed cover has shown it, and the next build can lend it on.
         DialCovers.remember(filled.flatMap { it.images })
-        Built(filled, faces = { row ->
+        Built(filled, faces = { row, onFace ->
             val more = java.util.concurrent.ConcurrentHashMap<String, String>(photos)
-            applePhotos(artists, more, PHOTO_FILL_DEADLINE_MS)
-            if (more.size <= photos.size) {
-                null
-            } else {
-                row.map { pick ->
-                    when (pick.kind) {
-                        TopPickKind.ARTIST_AND_SIMILAR ->
-                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { andSimilar(it, more) } ?: pick
-                        TopPickKind.FEATURED_ARTIST ->
-                            artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { featured(it, more) } ?: pick
-                        else -> pick
-                    }
-                }.takeIf { it != row }
+            // One face landing is one pass: the card it belongs to fills in its
+            // own time, in the place it already holds. Serialised, because the
+            // lookups finish in whatever order the network gives them.
+            val publish = Mutex()
+            fun withFaces(): List<TopPick>? = row.map { pick ->
+                when (pick.kind) {
+                    TopPickKind.ARTIST_AND_SIMILAR ->
+                        artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { andSimilar(it, more) } ?: pick
+                    TopPickKind.FEATURED_ARTIST ->
+                        artists.firstOrNull { it.browseId == pick.artistBrowseId }?.let { featured(it, more) } ?: pick
+                    else -> pick
+                }
+            }.takeIf { it != row }
+            val report = onFace
+            applePhotos(artists, more, PHOTO_STAGE_DEADLINE_MS) {
+                if (report != null) publish.withLock { withFaces()?.let { report(it) } }
             }
+            withFaces()
         })
     }
+
+    /**
+     * The mood tiles' own art, fetched behind the row.
+     *
+     * A mood station's queue used to be fetched only on the tap, so the tile
+     * could only ever draw its gradient. It is prepared here instead - after
+     * the row is on screen and after the last pass, never in front of either -
+     * and the first song's cover becomes the tile's picture. Only the moods
+     * actually on the row, at most [MOOD_ART_LIMIT] of them, and a tile that
+     * already has art keeps it, so nothing that is already drawn changes.
+     */
+    suspend fun fillMoodArt(row: List<TopPick>, ceilingMillis: Long = 8_000L): List<TopPick> = coroutineScope {
+        val targets = row.withIndex()
+            .filter { (_, pick) -> pick.kind == TopPickKind.MOOD && !pick.pending && pick.images.isEmpty() }
+            .take(MOOD_ART_LIMIT)
+        if (targets.isEmpty()) return@coroutineScope row
+        val covers = withTimeoutOrNull(ceilingMillis) {
+            targets.map { (index, pick) ->
+                async {
+                    index to moodQueue(pick).getOrNull().orEmpty()
+                        .firstNotNullOfOrNull { song -> song.thumbnailUrl?.takeIf { it.startsWith("http") } }
+                }
+            }.awaitAll()
+        }.orEmpty().toMap()
+        if (covers.isEmpty()) return@coroutineScope row
+        row.mapIndexed { index, pick ->
+            val cover = covers[index]
+            if (cover != null && pick.images.isEmpty()) pick.copy(images = listOf(cover)) else pick
+        }
+    }
+
+    /** How many mood tiles are prepared behind the row: only the ones on it. */
+    private const val MOOD_ART_LIMIT = 2
 
     /**
      * No tile is ever a flat icon: a dial with fewer covers than it shows (one
@@ -447,6 +469,9 @@ object TopPicks {
         val start = ((offset % pool.size) + pool.size) % pool.size
         val rotated = pool.drop(start) + pool.take(start)
         val filled = picks.mapIndexed { index, pick ->
+            // A reserved place is drawn empty until its own card arrives:
+            // lending it a cover would paint something that is not its card.
+            if (pick.pending) return@mapIndexed pick
             val need = if (pick.kind.isSpeedDialQueue) 4 else 1
             if (pick.images.size >= need) pick else {
                 val own = pick.images
@@ -523,90 +548,6 @@ object TopPicks {
             }
             if (kept == pick.images) pick else pick.copy(images = kept)
         }
-    }
-
-    /**
-     * Home's Speed dial: nine tiles, three of which hold their places.
-     *
-     * First the newest release when there is one, then joyal's Station (the
-     * personal one), then the hour's own mood. Those are the cards pressed
-     * without looking, and Apple's Listen Now gets the same thing right by
-     * computing its order and refreshing it on a schedule instead of
-     * reshuffling every time the page opens: a row that moves every time you
-     * look at it is a row you always have to scan.
-     *
-     * Everything browsable rotates behind them - Discovery Station, the four
-     * daily dials, the artist and release cards, the rest of the moods - on one
-     * rotation per day rather than one per open. Random Daily keeps the last
-     * tile, bottom-right, for the thumb.
-     *
-     * A card whose source isn't available is skipped, so the row never shows a
-     * hole.
-     */
-    private fun speedDial(
-        cards: List<TopPick>,
-        mixes: Map<Mix, ShelfItem>,
-        now: LocalDateTime,
-        local: LocalTaste,
-        moodArt: Map<TopPickMood, String?>,
-        history: List<Song>,
-        hourMood: TopPickMood,
-    ): List<TopPick> {
-        val personal = cards.firstOrNull { it.kind == TopPickKind.PERSONAL_STATION }
-        // Discovery always has a tile: with no Discover Mix and no artist radio it
-        // is a radio off the track played most, with everything heard left out.
-        val discovery = cards.firstOrNull { it.kind == TopPickKind.DISCOVERY_STATION }
-            ?: (local.songs.firstOrNull() ?: history.firstOrNull())?.let { song ->
-                TopPick(
-                    kind = TopPickKind.DISCOVERY_STATION,
-                    watch = WatchTarget(playlistId = "RDAMVM${song.videoId}", videoId = song.videoId),
-                    exclude = history.take(200).map { it.videoId },
-                )
-            }
-        // Signed out or no history yet: the dials still need a queue, so they
-        // fall back to the next best mix or station that loaded.
-        val fallbackWatch = personal?.watch ?: discovery?.watch
-            ?: mixes.values.firstNotNullOfOrNull { it.watchTarget() }
-            ?: cards.firstNotNullOfOrNull { it.watch }
-        val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: fallbackWatch
-        // The hour's mood is its own card: it already changes through the day by
-        // its own logic, so the row feels alive without the cards he reaches for
-        // moving.
-        val hourTile = moodPick(hourMood, local).copy(images = listOfNotNull(moodArt[hourMood]))
-        val release = cards.firstOrNull { it.kind == TopPickKind.LATEST_RELEASE }
-        // Fixed: the three pressed without looking.
-        val lead = listOfNotNull(release, personal, hourTile)
-        val pinned = com.music.bitchord.data.DialPins.keys.value
-            .filter { it.startsWith("MOOD:") }
-            .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
-        val moodOrder = (
-            pinned + listOf(TopPickMood.FOCUS, TopPickMood.CHILL, TopPickMood.PARTY, TopPickMood.SLEEP) +
-                MOOD_CARD_SET + TopPickMood.entries
-            ).distinct().filter { it != hourMood }
-        // Everything browsable, in one rotation per day.
-        val rotating = buildList<TopPick> {
-            // Discovery can be null when there is nothing to build it from; the
-            // row simply has one fewer browsable card then.
-            discovery?.let(::add)
-            add(TopPick(kind = TopPickKind.DAILY, watch = fallbackWatch))
-            add(TopPick(kind = TopPickKind.FRESH, watch = freshWatch))
-            add(TopPick(kind = TopPickKind.REPLAY_DAILY, watch = fallbackWatch))
-            cards.filter {
-                it.kind == TopPickKind.ARTIST_AND_SIMILAR ||
-                    it.kind == TopPickKind.FEATURED_ARTIST ||
-                    it.kind == TopPickKind.NEW_RELEASE_MIX
-            }.forEach(::add)
-            moodOrder.forEach { mood ->
-                add(moodStation(mood).copy(images = listOfNotNull(moodArt[mood])))
-            }
-        }
-        val body = (lead + rotating.shuffled(Random(todaySeed())))
-            .distinctBy { it.kind to it.mood }
-            .filter { it.kind != TopPickKind.RANDOM_DAILY }
-            .take(8)
-        // Random Daily sits bottom-right (row 3, column 3, tile 9): easy to reach
-        // with a thumb.
-        return (body + TopPick(kind = TopPickKind.RANDOM_DAILY, watch = fallbackWatch)).take(9)
     }
 
     /**
@@ -819,6 +760,26 @@ object TopPicks {
     private fun todaySeed(): Long = java.time.LocalDate.now().toEpochDay()
 
     /**
+     * Whether a build lost a card to a failure rather than to the account not
+     * having one.
+     *
+     * An artist page that did not answer is a card missing from the row, and so
+     * is history or the mixes failing on a signed-in account. Signed out there
+     * is no history and no mixes to have, so their absence is the row itself and
+     * rebuilding it would only produce the same row again.
+     *
+     * A row built this way is saved flagged and retried on the next foreground,
+     * see [TopPicksFreshness.RETRY_BACKOFF_MS]: a timeout costs one open, not a
+     * day of a row that is missing a card.
+     */
+    internal fun incomplete(
+        pages: List<ArtistPage?>,
+        history: Result<*>,
+        mixes: Result<*>,
+        signedIn: Boolean,
+    ): Boolean = pages.any { it == null } || (signedIn && (history.isFailure || mixes.isFailure))
+
+    /**
      * One place in the row. Fixed for the day, so the row looks the same on
      * every open today and cannot shift under a card that lands late: a slot's
      * kind and its position never change, only its contents do.
@@ -901,7 +862,12 @@ object TopPicks {
 
     fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
         val hour = moodFor(now)
-        val others = MOOD_CARD_SET.filter { it != hour }
+        // A mood the listener pinned on the dial comes first among the others:
+        // a pin is a promise, and the row this replaced kept it too.
+        val pinned = com.music.bitchord.data.DialPins.keys.value
+            .filter { it.startsWith("MOOD:") }
+            .mapNotNull { key -> TopPickMood.entries.firstOrNull { it.name == key.removePrefix("MOOD:") } }
+        val others = (pinned + MOOD_CARD_SET).distinct().filter { it != hour }
         val rotatable = listOf(
             Slot(TopPickKind.LATEST_RELEASE),
             Slot(TopPickKind.PERSONAL_STATION),
@@ -1076,18 +1042,25 @@ object TopPicks {
     private const val PHOTO_LOOKUPS_AT_ONCE = 4
 
     /**
-     * How long the row may wait on Apple for its faces.
+     * How long one artist's whole photo chain may take: the search that finds
+     * them, the title check that proves it is them, and the picture.
      *
-     * The photos are decorative and the row's own build is under two seconds on
-     * the phone that reported the problem, so a couple of seconds is the whole
-     * budget: past that the artist cards draw without a face and the faces fill
-     * in when they arrive. Signed in or out, this stage was taking fourteen to
-     * nineteen seconds, all of it Apple's.
+     * Each of those requests has its own ceiling, but three in a row under a
+     * slow answer still held a lookup slot for as long as Apple took. A name
+     * that cannot answer inside this proves nothing, and no face is the safe
+     * answer.
      */
-    private const val PHOTO_STAGE_DEADLINE_MS = 2_500L
+    private const val PHOTO_NAME_DEADLINE_MS = 3_000L
 
-    /** The later pass, with no one waiting on it. */
-    private const val PHOTO_FILL_DEADLINE_MS = 20_000L
+    /**
+     * How long the whole face stage may run.
+     *
+     * Nobody waits on it: the artist cards paint with what they have and this
+     * stage fills the faces in behind them, pass by pass. The ceiling is what
+     * stops a slow Apple from keeping a lookup - and its requests - alive long
+     * after the row it decorates is on screen.
+     */
+    private const val PHOTO_STAGE_DEADLINE_MS = 20_000L
 
     /**
      * Apple Music photos for [artists] and the people their fans also play, by
@@ -1113,6 +1086,11 @@ object TopPicks {
         artists: List<ArtistCard>,
         into: MutableMap<String, String>,
         deadlineMillis: Long,
+        /**
+         * Called once per face that lands, so the row can be published as each
+         * one arrives instead of once at the end of the stage.
+         */
+        onLanded: (suspend () -> Unit)? = null,
     ): Map<String, String> = coroutineScope {
         val catalogues = LinkedHashMap<String, suspend () -> Collection<String>>()
         // Only the faces the row actually draws: each artist's own, and the two
@@ -1133,7 +1111,19 @@ object TopPicks {
         // off: the row uses those faces and the later pass asks for the others.
         val landed = java.util.concurrent.ConcurrentHashMap<String, String>()
         val jobs = catalogues.map { (name, catalogue) ->
-            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { landed[name] = it } } }
+            async {
+                // A name's own ceiling over its whole chain: one request that
+                // never answers must not hold its slot for the stage.
+                val photo = limiter.withPermit {
+                    withTimeoutOrNull(PHOTO_NAME_DEADLINE_MS) {
+                        AppleArtistPhotos.photoFor(name, catalogue)
+                    }
+                }
+                if (photo != null) {
+                    landed[name] = photo
+                    onLanded?.invoke()
+                }
+            }
         }
         withTimeoutOrNull(deadlineMillis) { jobs.awaitAll() }
         into.putAll(landed)
@@ -1328,11 +1318,14 @@ object TopPicks {
      * language only the Supermix is placed, as the lead mix, which is where
      * YouTube puts it.
      */
-    private suspend fun findMixes(homeShelves: List<HomeShelf>): Map<Mix, ShelfItem> {
+    private suspend fun findMixes(homeShelves: List<HomeShelf>): Result<Map<Mix, ShelfItem>> {
         val onHome = homeShelves.flatMap { it.items }.filter { it.isMix() }
+        // A feed without the mixes is not a failure; a call that failed is, and
+        // the row it builds is missing the mix cards because of it.
         val mixes = onHome.takeIf { it.isNotEmpty() }
-            ?: YtMusicRepository.mixedForYou().getOrNull().orEmpty().filter { it.isMix() }
-        if (mixes.isEmpty()) return emptyMap()
+            ?: YtMusicRepository.mixedForYou().getOrElse { return Result.failure(it) }
+                .filter { it.isMix() }
+        if (mixes.isEmpty()) return Result.success(emptyMap())
         val found = mutableMapOf<Mix, ShelfItem>()
         mixes.forEach { item ->
             val title = item.title.lowercase(Locale.ROOT)
@@ -1345,7 +1338,7 @@ object TopPicks {
             if (kind != null) found.putIfAbsent(kind, item)
         }
         if (found.isEmpty()) found[Mix.SUPERMIX] = mixes.first()
-        return found
+        return Result.success(found)
     }
 
     private fun ShelfItem.isMix(): Boolean =
@@ -1590,8 +1583,11 @@ object TopPicks {
      *
      * 2: covers chosen by album, artist, chart and palette; one station per
      *    mood; cells deduped across the row.
+     * 3: the row's nine places are fixed for the day and filled in place, and
+     *    the mood and dial tiles draw their own song's cover rather than a
+     *    gradient.
      */
-    const val ROW_VERSION = 2
+    const val ROW_VERSION = 3
 
     /**
      * Why there is or is not a row to paint, for the diagnosis log: one word,

@@ -43,6 +43,27 @@ object TopPicksFreshness {
     ): Boolean = savedAt > 0L && now >= savedAt && now - savedAt < ttlMs
 
     /**
+     * How long after an incomplete row was built the next foreground may try
+     * again.
+     *
+     * An incomplete row is retried when the listener comes back to the app,
+     * because that is when asking the network again is worth it. The backoff is
+     * what stops a launch loop - open, close, open - turning one failure into a
+     * fan-out per second.
+     */
+    const val RETRY_BACKOFF_MS: Long = 60L * 1000
+
+    /**
+     * Whether a row saved at [savedAt] should be rebuilt rather than kept.
+     *
+     * A complete row is rebuilt when its day is over. An incomplete one is
+     * rebuilt as soon as the backoff has passed, and never painted for a day.
+     */
+    fun shouldRebuild(savedAt: Long, now: Long, partial: Boolean): Boolean =
+        !isFresh(savedAt, now, partial = partial) ||
+            (partial && now - savedAt >= RETRY_BACKOFF_MS)
+
+    /**
      * Whether the saved row belongs to the account in front of us.
      *
      * Two accounts on one phone must never see each other's row, so a mismatch

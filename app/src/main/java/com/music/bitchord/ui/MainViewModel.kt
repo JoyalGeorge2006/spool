@@ -2706,9 +2706,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // or the photo stage would measure a warm cache and look faster
             // than a true first build.
             val stored = if (skipSavedRow) null else decoded?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
-                // A row saved before the Speed dial (no Daily tile, not nine) is the
-                // old shelf's shape: never paint it, build the dial instead.
-                ?.takeIf { row -> row.picks.size == 9 && row.picks.any { it.kind == TopPickKind.DAILY } }
+                // The row is nine places. Anything else is another shape, and
+                // the rules that chose it are already checked by ROW_VERSION in
+                // decode(), so a row that is nine places is this build's row.
+                ?.takeIf { row -> row.picks.size == 9 }
             if (!current()) return@launch
             // The taste profile off disk, so a mood tapped before this hour's
             // rebuild still steers by the listener rather than the region.
@@ -2747,8 +2748,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // coverless tile or one hour's passing paid for the whole fan-out
             // again on every launch.
             val savedAt = stored?.at ?: 0L
-            if (!rebuild && stored != null &&
-                TopPicksFreshness.isFresh(savedAt, System.currentTimeMillis(), partial = stored.partial)
+            val now = System.currentTimeMillis()
+            // A row inside its life is painted and the build skipped. An
+            // incomplete row is painted too, but rebuilt once the retry backoff
+            // has passed: a card lost to a timeout costs one open, not a day. Its
+            // places are fixed for the day, so the rebuild fills them rather than
+            // moving anything.
+            val retryPartial = stored?.partial == true && !rebuild &&
+                now - savedAt >= TopPicksFreshness.RETRY_BACKOFF_MS
+            if (!rebuild && stored != null && !retryPartial &&
+                TopPicksFreshness.isFresh(savedAt, now, partial = stored.partial)
             ) {
                 _topPicksLoading.value = false
                 topPicksSlotShown = stored.day
@@ -2785,7 +2794,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.music.bitchord.data.TopPicksDiag.span("paint-slots", rowStartedAt)
             }
             _topPicksLoading.value = _topPicks.value == null
-            val built = buildTopPicks(identity, generation, taste)
+            val built = buildTopPicks(identity, generation, taste, publishPasses = !rowOnScreen)
             val picks = built?.picks?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
             _topPicksLoading.value = false
@@ -2840,14 +2849,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, late, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION)))
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, late, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
                     }
                 }
+                topPicksSavedAt = System.currentTimeMillis()
+            }
+            // The mood tiles' own art, fetched behind the row: the tile draws
+            // its gradient from the first frame and its song's cover when the
+            // queue lands, in the same slot. After the last pass, never inside
+            // the build, so no request behind a mood sits in front of a paint.
+            val withMoodArt = runCatching { TopPicks.fillMoodArt(late) }.getOrDefault(late)
+            if (withMoodArt != late && current()) {
+                com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
+                _topPicks.value = withMoodArt
+                com.music.bitchord.data.TopPicksDiag.span("paint-mood-art", rowStartedAt)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!current()) return@runCatching
+                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withMoodArt, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
+                    }
+                }
+                topPicksSavedAt = System.currentTimeMillis()
             }
             // Last, because nobody waits on Apple: a face that arrives now goes
-            // into the card already drawn for it, and one that never arrives
-            // leaves the card as it painted.
-            val withFaces = built?.faces?.invoke(late)
+            // into the card already drawn for it, one pass at a time, and one
+            // that never arrives leaves the card as it painted.
+            val withFaces = built?.faces?.invoke(withMoodArt, { row ->
+                if (current()) _topPicks.value = row
+            })
             if (withFaces != null && current()) {
                 com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
                 _topPicks.value = withFaces
@@ -2858,6 +2887,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withFaces, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
                     }
                 }
+                topPicksSavedAt = System.currentTimeMillis()
             }
         }
     }
@@ -2898,7 +2928,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTopPicksIfStale() {
         if (topPicksJob?.isActive == true) return
         if (topPicksSlotShown == null) return
-        if (TopPicksFreshness.isFresh(topPicksSavedAt, System.currentTimeMillis(), partial = topPicksPartial)) return
+        // A complete row waits out its day. An incomplete one is retried here,
+        // on the listener coming back to the app, once the backoff has passed:
+        // a build that lost a card to a timeout gets another try on the next
+        // open instead of standing for a day.
+        if (!TopPicksFreshness.shouldRebuild(topPicksSavedAt, System.currentTimeMillis(), topPicksPartial)) return
         loadTopPicks(listenerKey(), rebuild = false)
     }
 
@@ -2910,6 +2944,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         identity: String?,
         generation: Long,
         local: TopPicks.LocalTaste,
+        /**
+         * Publish each pass as it lands. Only while the row being built is the
+         * row on screen: a saved row already up keeps its covers until the new
+         * one is whole, or every tile would swap to a borrowed cover and back.
+         */
+        publishPasses: Boolean = false,
     ): TopPicks.Built? {
         // Home's first page may already hold the account's mixes; give it a
         // moment to land so the builder reads them off it instead of asking.
@@ -2948,7 +2988,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             TopPicks.build(shelves, local) { pass ->
                 // Each pass is published as it arrives, so a card lands in its
                 // own place instead of the row waiting for the last one.
-                if (identity == listenerKey() && generation == Innertube.listenerGeneration) {
+                if (publishPasses && identity == listenerKey() && generation == Innertube.listenerGeneration) {
                     _topPicks.value = pass
                 }
             }
