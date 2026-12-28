@@ -121,6 +121,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // the app knowing. Losing it costs a full HTML shell fetch; keeping it
         // somewhere the app controls is the point of storing it at all.
         Innertube.scopeStoreDir = File(filesDir, "session-scope").apply { mkdirs() }
+        // Artist pages kept between builds; see ArtistPageCache.
+        com.music.bitchord.data.ArtistPageCache.attach(File(filesDir, "artist_pages_v1.json"))
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)

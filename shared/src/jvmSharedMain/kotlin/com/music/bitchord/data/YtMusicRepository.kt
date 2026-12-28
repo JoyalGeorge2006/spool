@@ -1196,8 +1196,19 @@ object YtMusicRepository {
      * it needs the header (photo, Mix and Shuffle) and the first card of each
      * shelf.
      */
-    suspend fun artistLanding(browseId: String): Result<ArtistPage> = call("artistLanding:$browseId") {
-        InnertubeParser.parseArtistPage(Innertube.browse(browseId))
+    suspend fun artistLanding(browseId: String): Result<ArtistPage> {
+        // A page kept from a build inside the last day answers without a
+        // request: the row is rebuilt far more often than an artist's page
+        // changes. See [ArtistPageCache].
+        ArtistPageCache.raw(browseId)?.let { kept ->
+            runCatching { InnertubeParser.parseArtistPage(kept) }.getOrNull()?.let { return Result.success(it) }
+        }
+        return call("artistLanding:$browseId") {
+            val raw = Innertube.browse(browseId)
+            val page = InnertubeParser.parseArtistPage(raw)
+            ArtistPageCache.store(browseId, raw)
+            page
+        }
     }
 
     /**

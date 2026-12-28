@@ -2650,6 +2650,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
         val generation = Innertube.listenerGeneration
+        // The artist pages belong to the account in front of us; another
+        // account reads nothing until it stores its own.
+        com.music.bitchord.data.ArtistPageCache.setListener(identity)
         topPicksJob?.cancel()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
