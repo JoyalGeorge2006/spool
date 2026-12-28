@@ -820,6 +820,60 @@ object TopPicks {
      * dial card is a real tile whose queue arrives later, an artist or mix card
      * is a reserved place until its page or the feed answers.
      */
+    /**
+     * The row, built from its nine places.
+     *
+     * A place whose data has not arrived is a pending pick of that kind: the
+     * tile is drawn and empty, and the same place is filled in when its data
+     * lands. A place's kind and position never change, which is what keeps the
+     * row from moving under the listener as cards arrive.
+     */
+    internal fun assembleSlots(
+        slots: List<Slot>,
+        artists: List<ArtistCard> = emptyList(),
+        photos: Map<String, String> = emptyMap(),
+        mixes: Map<Mix, ShelfItem> = emptyMap(),
+        history: List<Song> = emptyList(),
+        local: LocalTaste = LocalTaste(),
+        moodArt: Map<TopPickMood, String?> = emptyMap(),
+    ): List<TopPick> {
+        val personal = personalStation(mixes, history, local)
+        val discovery = discoveryStation(mixes, artists, history)
+        val fallbackWatch = personal?.watch ?: discovery?.watch
+            ?: mixes.values.firstNotNullOfOrNull { it.watchTarget() }
+        val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: fallbackWatch
+        val release = latestRelease(artists)
+        return slots.map { slot ->
+            when (slot.kind) {
+                TopPickKind.MOOD -> {
+                    val mood = slot.mood ?: TopPickMood.FEEL_GOOD
+                    moodPick(mood, local).copy(images = listOfNotNull(moodArt[mood]))
+                }
+                TopPickKind.LATEST_RELEASE -> release ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.PERSONAL_STATION -> personal ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.NEW_RELEASE_MIX ->
+                    mixes[Mix.NEW_RELEASE]?.let { mix ->
+                        TopPick(
+                            kind = slot.kind,
+                            title = mix.title,
+                            subtitle = mix.subtitle,
+                            images = listOfNotNull(mix.thumbnailUrl),
+                            watch = mix.watchTarget(),
+                        )
+                    } ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.DISCOVERY_STATION -> discovery ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.ARTIST_AND_SIMILAR ->
+                    artists.getOrNull(0)?.let { andSimilar(it, photos) } ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.FEATURED_ARTIST ->
+                    artists.getOrNull(1)?.let { featured(it, photos) } ?: TopPick(kind = slot.kind, pending = true)
+                TopPickKind.DAILY, TopPickKind.REPLAY_DAILY ->
+                    TopPick(kind = slot.kind, watch = fallbackWatch)
+                TopPickKind.FRESH -> TopPick(kind = slot.kind, watch = freshWatch)
+                TopPickKind.RANDOM_DAILY -> TopPick(kind = slot.kind, watch = fallbackWatch)
+            }
+        }
+    }
+
     fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
         val hour = moodFor(now)
         val others = MOOD_CARD_SET.filter { it != hour }
