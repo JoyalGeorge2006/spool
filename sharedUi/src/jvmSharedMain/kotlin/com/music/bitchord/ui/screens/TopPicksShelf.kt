@@ -594,13 +594,27 @@ private fun TopPickCard(
                         )
                     }
                 TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
-                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
+                TopPickKind.REPLAY_DAILY ->
                     if (pick.images.isEmpty()) {
                         CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     } else {
                         DialCollageArt(
                             pick.images,
                             Modifier.fillMaxSize(),
+                            title = text.title,
+                            cellPx = cardPx / 2,
+                        )
+                    }
+                // Random Daily keeps the 2x2 collage it has on the dial, with
+                // the "?" over it: the same card in both places.
+                TopPickKind.RANDOM_DAILY ->
+                    if (pick.images.isEmpty()) {
+                        CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
+                    } else {
+                        DialCollageArt(
+                            pick.images,
+                            Modifier.fillMaxSize(),
+                            question = true,
                             title = text.title,
                             cellPx = cardPx / 2,
                         )
