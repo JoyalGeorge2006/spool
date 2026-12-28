@@ -385,7 +385,9 @@ object TopPicks {
         // station, up to its ceiling, before anything could be drawn: the grid
         // was gated on artwork rather than on the picks it already had. The
         // caller re-emits the prepared picks when they arrive.
-        val dial = speedDial(restFor(artists, photos, mixes, history, moods, hourMood, local), mixes, now, local, moodArt, history, hourMood)
+        // The finished row is the first paint's places, filled: same kinds,
+        // same order, so nothing the listener is looking at moves.
+        val dial = assembleSlots(daySlots(now), artists, photos, mixes, history, local, moodArt)
         timed("total", startedAt)
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
@@ -873,6 +875,16 @@ object TopPicks {
             }
         }
     }
+
+    /**
+     * The row as it can be drawn before a single request returns: the moods it
+     * will show, and a reserved place for every card still to come.
+     *
+     * This is the first paint. Its places are the same ones the finished row
+     * fills, in the same order, which is what lets a card land without the row
+     * moving under the listener.
+     */
+    fun reservedRow(now: LocalDateTime = LocalDateTime.now()): List<TopPick> = assembleSlots(daySlots(now))
 
     fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
         val hour = moodFor(now)
