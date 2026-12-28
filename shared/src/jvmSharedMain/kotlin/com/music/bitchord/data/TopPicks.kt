@@ -787,16 +787,6 @@ object TopPicks {
     data class Slot(val kind: TopPickKind, val mood: TopPickMood? = null)
 
     /**
-     * The row's nine places, chosen from what the phone knows before any
-     * request returns: the hour's mood, one more mood, then the day's order of
-     * the cards that need data, and Random Daily last.
-     *
-     * Every one of these kinds can be decided without the network. What each
-     * one shows is a separate question: a mood card is complete immediately, a
-     * dial card is a real tile whose queue arrives later, an artist or mix card
-     * is a reserved place until its page or the feed answers.
-     */
-    /**
      * The row, built from its nine places.
      *
      * A place whose data has not arrived is a pending pick of that kind: the
@@ -860,6 +850,16 @@ object TopPicks {
      */
     fun reservedRow(now: LocalDateTime = LocalDateTime.now()): List<TopPick> = assembleSlots(daySlots(now))
 
+    /**
+     * The row's nine places, chosen from what the phone knows before any
+     * request returns: the hour's mood, one more mood, then the day's order of
+     * the cards that need data, and Random Daily last.
+     *
+     * Every one of these kinds can be decided without the network. What each
+     * one shows is a separate question: a mood card is complete immediately, a
+     * dial card is a real tile whose queue arrives later, an artist or mix card
+     * is a reserved place until its page or the feed answers.
+     */
     fun daySlots(now: LocalDateTime = LocalDateTime.now()): List<Slot> {
         val hour = moodFor(now)
         // A mood the listener pinned on the dial comes first among the others:
