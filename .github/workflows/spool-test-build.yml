@@ -10,7 +10,7 @@ on:
   # GitHub only lists and dispatches workflows that exist on the default branch,
   # and this one lives on a throwaway branch, so it is started by a push to it.
   push:
-    branches: [perf/ship-fixes]
+    branches: [perf/ship-fixes, perf/phase1]
     paths: [.github/workflows/spool-test-build.yml]
 
 permissions:
@@ -86,8 +86,8 @@ jobs:
         # A test build that reports the same version as the build it replaces
         # cannot be told apart on the phone. Bumped here, at build time, so the
         # branch keeps its own version.
-        s = s.replace('extra["bitchordVersionCode"] = 106', 'extra["bitchordVersionCode"] = 110')
-        s = s.replace('extra["bitchordBetaSuffix"] = "beta7.19"', 'extra["bitchordBetaSuffix"] = "beta7.19-faces"')
+        s = s.replace('extra["bitchordVersionCode"] = 106', 'extra["bitchordVersionCode"] = 112')
+        s = s.replace('extra["bitchordBetaSuffix"] = "beta7.19"', 'extra["bitchordBetaSuffix"] = "beta7.19-fill"')
         p.write_text(s)
         print([l for l in s.splitlines() if 'bitchordVersionCode' in l or 'bitchordBetaSuffix' in l])
         PY
@@ -151,7 +151,7 @@ jobs:
           --title "Spool test build: performance fixes (not a release)" \
           --notes "Test build for sideloading, not a release and not on any store.
 
-        Built from \`${GITHUB_SHA}\` on \`${GITHUB_REF_NAME}\`: the Explore cover cache fix (covers now come off disk instead of being re-fetched every launch), the 15 minute liked-songs sync window, and the five playlist/history actions that used to fail silently.
+        Built from \`${GITHUB_SHA}\` on \`${GITHUB_REF_NAME}\`: Top Picks paints its nine places from the first frame and fills them as the data lands, the artist faces are looked up behind the row with a ceiling on each name and one on the stage, an incomplete row is retried on the next open, and the mood and dial tiles draw their own song's cover.
 
         Signed with the same test key as the earlier test builds, so it installs over the copy already on the phone without uninstalling.
 
