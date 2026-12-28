@@ -537,6 +537,20 @@ private fun TopPickCard(
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
 ) {
+    // A reserved place: the row's frame, drawn empty, while the card it holds a
+    // place for is still being resolved. Nothing provisional is painted here,
+    // so there is nothing to swap out when the card arrives.
+    if (pick.pending) {
+        Box(
+            modifier
+                .aspectRatio(TOP_PICK_RATIO)
+                .clip(TopPickShape)
+                .thumbnailBorder(TopPickShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .testTag("top-pick-card"),
+        )
+        return
+    }
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
     // A drawn card is not a cover that failed to arrive: say which it is.

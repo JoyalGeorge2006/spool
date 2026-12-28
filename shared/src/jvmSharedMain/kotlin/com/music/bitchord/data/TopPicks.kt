@@ -1022,7 +1022,7 @@ object TopPicks {
 
     // ---- Cards --------------------------------------------------------------
 
-    private class ArtistCard(val page: ArtistPage, val browseId: String) {
+    internal class ArtistCard(val page: ArtistPage, val browseId: String) {
         val name: String get() = page.name.orEmpty()
 
         /**
@@ -1295,7 +1295,7 @@ object TopPicks {
 
     // ---- Mixes --------------------------------------------------------------
 
-    private enum class Mix { SUPERMIX, DISCOVER, NEW_RELEASE }
+    internal enum class Mix { SUPERMIX, DISCOVER, NEW_RELEASE }
 
     /**
      * The account's mixes. All of them are `RDTMAK…` playlists, so the id says
