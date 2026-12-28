@@ -86,8 +86,8 @@ jobs:
         # A test build that reports the same version as the build it replaces
         # cannot be told apart on the phone. Bumped here, at build time, so the
         # branch keeps its own version.
-        s = s.replace('extra["bitchordVersionCode"] = 106', 'extra["bitchordVersionCode"] = 107')
-        s = s.replace('extra["bitchordBetaSuffix"] = "beta7.19"', 'extra["bitchordBetaSuffix"] = "beta7.19-poster"')
+        s = s.replace('extra["bitchordVersionCode"] = 108', 'extra["bitchordVersionCode"] = 107')
+        s = s.replace('extra["bitchordBetaSuffix"] = "beta7.19"', 'extra["bitchordBetaSuffix"] = "beta7.19-timing"')
         p.write_text(s)
         print([l for l in s.splitlines() if 'bitchordVersionCode' in l or 'bitchordBetaSuffix' in l])
         PY
