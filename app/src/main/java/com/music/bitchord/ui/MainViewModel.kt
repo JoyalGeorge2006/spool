@@ -2149,6 +2149,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var mixesRequestedFor: String? = null
     private var mixesPrefetchedFor: String? = null
 
+    /**
+     * The first cover of each mix, once its own queue has answered.
+     *
+     * The Radio page draws the mixes it has before any of this arrives: a mix
+     * tile has always shown a blurred wash of its own thumbnail, so the covers
+     * are decoration behind the paint, never a gate on it. Keyed by the mix's
+     * browseId, one to four covers each, the way the Home dials draw theirs.
+     */
+    private val _mixCovers = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val mixCovers: StateFlow<Map<String, List<String>>> = _mixCovers.asStateFlow()
+    private var mixCoversJob: Job? = null
+
     fun loadMixes() {
         mixesRequested = true
         mixesRequestedFor = listenerKey()
@@ -2250,6 +2262,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // land, not a page that cannot load.
         if (state is UiState.Error && _mixes.value is UiState.Success) return
         _mixes.value = state
+        if (state is UiState.Success) prepareMixCovers(state.data)
+    }
+
+    /**
+     * Fetch each mix's first covers behind the page, one mix at a time.
+     *
+     * A mix's queue is the only place its real art is, and the Radio page never
+     * asked for one: the tiles drew a blurred wash of the mix thumbnail
+     * instead. This runs after the page is on screen, never before it, and
+     * publishes each mix as it answers so tiles fill one by one.
+     */
+    private fun prepareMixCovers(mixes: List<KeyedMix>) {
+        val wanted = mixes.mapNotNull { it.item }.filter { it.browseId?.startsWith("VL") == true }
+        if (wanted.isEmpty() || mixCoversJob?.isActive == true) return
+        val generation = Innertube.listenerGeneration
+        mixCoversJob = viewModelScope.launch(Dispatchers.Default + Innertube.listenerContext(generation)) {
+            wanted.forEach { item ->
+                val browseId = item.browseId ?: return@forEach
+                val id = browseId.removePrefix("VL")
+                val songs = YtMusicRepository.playlistAsAudio(id).getOrNull().orEmpty()
+                    .ifEmpty { YtMusicRepository.browseSongs(browseId).getOrNull()?.songs.orEmpty() }
+                val covers = songs
+                    .mapNotNull { it.thumbnailUrl?.takeIf { url -> url.startsWith("http") } }
+                    .distinct()
+                    .take(4)
+                if (covers.isNotEmpty() && generation == Innertube.listenerGeneration) {
+                    _mixCovers.value = _mixCovers.value + (browseId to covers)
+                }
+            }
+        }
     }
 
     fun loadExplore() {

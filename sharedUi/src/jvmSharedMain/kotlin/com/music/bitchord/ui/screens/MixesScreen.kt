@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.LoadMarks
+import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.KeyedMix
@@ -93,6 +94,11 @@ fun MixesScreen(
      * rather than a mix the account returns, so it has no id to open.
      */
     onDeepCuts: (() -> Unit)? = null,
+    /**
+     * Real covers per mix, by the mix's browseId, as their own queues answer.
+     * A mix with none yet draws its blurred wash, so the page never waits.
+     */
+    covers: Map<String, List<String>> = emptyMap(),
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     // The tab's first frame, then its content: timed from the tap, begun in the
@@ -147,7 +153,7 @@ fun MixesScreen(
                     } else {
                         if (sections.stations.isNotEmpty() || onDeepCuts != null) {
                             item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress, onDeepCuts)
+                                StationGrid(sections.stations, onItemClick, onItemLongPress, onDeepCuts, covers)
                             }
                         }
                         if (sections.yours.isNotEmpty()) {
@@ -188,6 +194,7 @@ private fun StationGrid(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     onDeepCuts: (() -> Unit)? = null,
+    covers: Map<String, List<String>> = emptyMap(),
 ) {
     BoxWithConstraints(
         Modifier
@@ -234,6 +241,7 @@ private fun StationGrid(
                             // listener sees, and what "time to the first tile"
                             // is measured to.
                             isFirst = rowIndex == 0 && columnIndex == 0,
+                            covers = item.browseId?.let { covers[it] }.orEmpty(),
                         )
                     }
                     if (inset > 0.dp) Spacer(Modifier.width(inset))
@@ -262,6 +270,8 @@ private fun StationTile(
     modifier: Modifier = Modifier,
     /** The grid's first tile, whose placement and cover are timed. */
     isFirst: Boolean = false,
+    /** Real covers from this mix's own queue; empty until they arrive. */
+    covers: List<String> = emptyList(),
 ) {
     if (isFirst) LoadMarks.emit("radio.tile1", LoadMarks.since("radio.tap") ?: 0L)
     val shape = RoundedCornerShape(TILE_CORNER)
@@ -274,7 +284,25 @@ private fun StationTile(
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
-        if (item.thumbnailUrl == null) {
+        if (covers.isNotEmpty()) {
+            // A real song cover from the mix's own queue, the way a Home dial
+            // draws its own: the mix's wash behind it while it loads, and the
+            // cover over it once it lands. No blur here, this is the picture.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.linearGradient(DEEP_CUTS_WASH)),
+            )
+            AsyncImage(
+                model = covers.first().artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = {
+                    if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (item.thumbnailUrl == null) {
             // A station with no artwork of its own - Deep Cuts is built from
             // this phone's listening, not fetched from the account - draws its
             // own wash, in the same family as the blurred ones beside it, so it
