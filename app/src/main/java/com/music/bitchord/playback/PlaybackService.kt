@@ -1971,7 +1971,9 @@ class PlaybackService : MediaLibraryService() {
             if (!SourceResolver.canSubstituteForYouTube() || !admitted) {
                 val streamUrl = try {
                     runBlocking(about) {
-                        withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
+                        withTimeout(RESOLVE_TIMEOUT_MS) {
+                            StreamResolver.resolve(videoId, extractBudgetMs = PLAY_EXTRACT_MS)
+                        }
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw java.io.IOException("Stream resolution timed out for $videoId", e)
@@ -2029,10 +2031,59 @@ class PlaybackService : MediaLibraryService() {
                     .build()
             }
             val won = runBlocking(about) {
-                resolveWithModulePriority(
-                    videoId = videoId,
-                    target = SourceResolver.targetIn(dataSpec.uri),
-                )
+                val startTarget = SourceResolver.targetIn(dataSpec.uri)
+                // The tap's own race. [resolveWithModulePriority] is the full
+                // path, the module lookup and the client walk, and it is
+                // budgeted in tens of seconds: a cold walk pays a player-JS
+                // solve or a BotGuard mint before any client answers at all
+                // (measured on this app's devices: 8.7s cold, 15-20s when a
+                // token is needed). A listener who has just tapped a row cannot
+                // spend that, so a third leg runs beside it. It is the
+                // extraction failsafe, asked on its own, after a grace long
+                // enough for the ordinary fast answer to arrive first.
+                // Whichever answers first is what plays, and the other keeps
+                // running into the swap-up path, which is what makes starting
+                // on the cheaper copy cost nothing.
+                val full: Deferred<Resolved> =
+                    scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+                        resolveWithModulePriority(videoId, startTarget)
+                    }
+                val starter: Deferred<Resolved?> =
+                    scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
+                        delay(STARTER_GRACE_MS)
+                        runCatching { StreamResolver.quickStart(videoId) }
+                            .getOrNull()
+                            ?.let { url: String -> Resolved.YouTube(url) }
+                    }
+                val quick: Resolved? = withTimeoutOrNull(TAP_BUDGET_MS) {
+                    select<Resolved> {
+                        full.onAwait { it }
+                        // Null is the extractor having nothing to offer, which
+                        // is not an answer: the walk's is still coming.
+                        starter.onAwait { it ?: full.await() }
+                    }
+                }
+                if (quick != null) {
+                    starter.cancel()
+                    quick
+                } else {
+                    // Nothing finished inside the budget. What is in hand is a
+                    // URL the walk has minted and not yet proved, if it got
+                    // that far; starting on it beats the rest of the wait, and
+                    // the walk's own answer still lands for the swap-up.
+                    val provisional = StreamResolver.provisionalUrl(videoId)
+                    if (provisional != null) {
+                        TrackLog.d(
+                            "BitChord",
+                            "starting $videoId on a copy the walk has not proved yet: " +
+                                "nothing finished inside ${TAP_BUDGET_MS}ms",
+                            about = videoId,
+                        )
+                        Resolved.YouTube(provisional)
+                    } else {
+                        full.await()
+                    }
+                }
             }
             when (won) {
                 is Resolved.Module -> {
@@ -5491,8 +5542,12 @@ class PlaybackService : MediaLibraryService() {
         // wrapped rather than thrown from: it is awaited only on the paths
         // that need it, and an async that fails without ever being awaited is
         // an unhandled exception in this service's scope.
+        // Bounded, because this leg is what a listener is waiting on: the walk
+        // gives up at [PLAY_EXTRACT_MS] and the extraction failsafe behind it
+        // takes over, rather than a tap sitting out the catalogue's full thirty
+        // seconds and then the failsafe's as well.
         val fallback = scope.async(Dispatchers.IO + TrackLog.about(videoId)) {
-            runCatching { StreamResolver.resolve(videoId) }
+            runCatching { StreamResolver.resolve(videoId, extractBudgetMs = PLAY_EXTRACT_MS) }
         }
 
         // First past the post. A null because [lookup] won is a module miss; a
@@ -9620,6 +9675,40 @@ class PlaybackService : MediaLibraryService() {
          * waits *longer* under a tighter cap than a looser one.
          */
         const val RESOLVE_TIMEOUT_MS = 120_000L
+
+        /**
+         * How long a tap may wait for its own first answer.
+         *
+         * Not the resolve's ceiling: that stays [RESOLVE_TIMEOUT_MS], which
+         * bounds failure rather than starting. This is the one the listener
+         * feels, and it covers the race between the full resolve and the
+         * extraction failsafe plus room for the failsafe to prove its URL. It
+         * is sized above [STARTER_GRACE_MS] plus the extractor's own ceiling,
+         * so the starter always gets to answer before it expires; when it does
+         * expire, whatever the walk has minted is started on unproved rather
+         * than spending the rest of the wait in silence.
+         */
+        const val TAP_BUDGET_MS = 6_000L
+
+        /**
+         * How long the extraction failsafe waits before joining a tap's race.
+         *
+         * Long enough that the ordinary answer, a warmed URL or a module or a
+         * client that answers on its first request, has already arrived and the
+         * failsafe is never asked; short enough that a cold walk is not given a
+         * second of silence before anything else is tried.
+         */
+        const val STARTER_GRACE_MS = 1_000L
+
+        /**
+         * The client walk's budget when a listener is waiting on it.
+         *
+         * Shorter than the catalogue's own thirty seconds, which is sized for a
+         * cold player-JS solve and a BotGuard mint. Running out does not lose
+         * the track: the extraction failsafe runs immediately behind it, and
+         * the walk's answer is cached for any later open.
+         */
+        const val PLAY_EXTRACT_MS = 12_000L
 
         /**
          * Cap on offering a YouTube track to a higher-ranked source.

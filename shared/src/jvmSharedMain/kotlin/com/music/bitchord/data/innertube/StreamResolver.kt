@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -259,7 +260,7 @@ object StreamResolver {
      * starting a track, and ExoPlayer asks again for every re-open: each seek
      * outside the buffer, and each range the cache fills in.
      */
-    suspend fun resolve(videoId: String): String {
+    suspend fun resolve(videoId: String, extractBudgetMs: Long? = null): String {
         init
 
         recent[videoId]
@@ -271,7 +272,7 @@ object StreamResolver {
         // See [rememberUnplayable] for why this is the fix for "stuck loading".
         unplayableReason(videoId)?.let { throw PermanentlyUnplayableException(it) }
 
-        val stream = coalescedResolve(videoId)
+        val stream = coalescedResolve(videoId, extractBudgetMs)
 
         // The container carries no bitrate field, so this is the only place the
         // real figure is ever known.
@@ -280,6 +281,71 @@ object StreamResolver {
         remember(videoId, stream.url)
         return stream.url
     }
+
+    /**
+     * The extractor's answer, asked on its own and bounded, for a tap that
+     * cannot wait for the client walk.
+     *
+     * The walk is the better path — one request when a client answers, the
+     * original recording — but it is budgeted in tens of seconds: a cold one
+     * pays the player-JS solve, and a track that needs a BotGuard token pays
+     * the mint, before any client has answered. Measured on this app's own
+     * devices: 8.7s cold, 15-20s when a token is needed. A tap cannot spend
+     * that, and does not have to: [newPipeStream] re-derives the same URL from
+     * the watch page in about two seconds when nothing is being shaped.
+     *
+     * So this is the failsafe [resolveUncached] already falls back to, offered
+     * in parallel rather than only after the walk has failed, and proved with
+     * the same ranged read before it is handed over — a quick start on a URL
+     * that 403s is a track that dies at 0ms, which is worse than the wait.
+     *
+     * @return a proved URL, or null when the extractor could not answer inside
+     *   [QUICK_START_MS].
+     */
+    suspend fun quickStart(videoId: String): String? {
+        init
+        recent[videoId]
+            ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }
+            ?.let { return it.url }
+        return withTimeoutOrNull(QUICK_START_MS) {
+            val stream = runCatching { newPipeStream(videoId, ::pickForQuality) }.getOrNull()
+                ?: return@withTimeoutOrNull null
+            val verdict = runCatching { probe(stream.url) }.getOrNull()
+            if (verdict != Probe.OK) {
+                TrackLog.w(TAG, "quick start for $videoId found nothing playable from the extractor: $verdict")
+                return@withTimeoutOrNull null
+            }
+            TrackLog.d(TAG, "quick start for $videoId: the extractor answered at ${stream.kbps}kbps")
+            NerdStats.onStreamPicked(videoId, stream.kbps)
+            remember(videoId, stream.url)
+            stream.url
+        }
+    }
+
+    /**
+     * The copy of [videoId] a walk has already minted but not yet proved, or a
+     * URL resolved for it in the last [URL_TTL_MS] — what a tap has in hand
+     * when its own budget runs out before the walk has finished.
+     *
+     * Only ever a fallback for a listener who is already waiting: an unproved
+     * URL may 403 on its first read, and [PlaybackService][com.music.bitchord.playback.PlaybackService]
+     * recovers from that. Twenty more seconds of silence is the worse answer.
+     */
+    fun provisionalUrl(videoId: String): String? =
+        mintedUnproven[videoId]
+            ?: recent[videoId]
+                ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }
+                ?.url
+
+    /**
+     * URLs minted by a walk that has not yet proved them, by videoId.
+     *
+     * Written from the walk's own thread and read from the play path, which is
+     * the whole point of it: the two are the same instant on different
+     * coroutines. Withdrawn as soon as the probe answers, so an entry is only
+     * ever a URL whose verdict is still out.
+     */
+    private val mintedUnproven = ConcurrentHashMap<String, String>()
 
     /** Per-track loudness, read once and kept for as long as the process runs. */
     private val loudness = ConcurrentHashMap<String, Double>()
@@ -388,13 +454,13 @@ object StreamResolver {
      * single largest producer of lines in the log, and every one of them was
      * previously filed against whatever happened to be playing while the walk
      * ran, which for read-ahead is the track before this one.
-     */    private suspend fun coalescedResolve(videoId: String): Stream {
+     */    private suspend fun coalescedResolve(videoId: String, extractBudgetMs: Long? = null): Stream {
         inFlight[videoId]?.let { return it.await() }
         // Started lazily so that losing the race below costs nothing: the walk
         // that gets discarded has not run a line, so cancelling it fires no
         // requests and leaves no half-finished deferred behind.
         val walk = resolverScope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
-            resolveUncached(videoId)
+            resolveUncached(videoId, extractBudgetMs)
         }
         val running = inFlight.putIfAbsent(videoId, walk)
         if (running != null) {
@@ -424,10 +490,10 @@ object StreamResolver {
 
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + com.music.bitchord.data.LoggedCoroutineFailures)
 
-    private suspend fun resolveUncached(videoId: String): Stream {
+    private suspend fun resolveUncached(videoId: String, extractBudgetMs: Long? = null): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            timed("$videoId InnerTubeX") { innerTubeXWithin(videoId, extractBudgetMs) }
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist
@@ -489,6 +555,33 @@ object StreamResolver {
     }
 
     /**
+     * [innerTubeXStreamAllowingUploads] under the caller's own budget.
+     *
+     * The walk is budgeted in tens of seconds — the library's own ceiling is
+     * thirty, and it is sized for a cold player-JS solve and a BotGuard mint,
+     * not for a tap. A caller with a listener waiting passes something much
+     * shorter; the fallback below this one is the extraction, so running out of
+     * budget costs the walk's better answer rather than the track.
+     *
+     * Null with no budget is the walk's own answer: no client had it.
+     */
+    private suspend fun innerTubeXWithin(videoId: String, budgetMs: Long?): Stream? =
+        if (budgetMs == null) {
+            innerTubeXStreamAllowingUploads(videoId)
+        } else {
+            withTimeoutOrNull(budgetMs) { innerTubeXStreamAllowingUploads(videoId) }
+                .also {
+                    if (it == null) {
+                        TrackLog.w(
+                            TAG,
+                            "InnerTubeX gave nothing for $videoId inside ${budgetMs}ms; " +
+                                "falling back to extraction",
+                        )
+                    }
+                }
+        }
+
+    /**
      * A probed stream from [InnerTubeXResolver], or null to fall through to extraction.
      *
      * A client whose URL fails the probe is skipped and InnerTubeX asked again, up
@@ -512,7 +605,13 @@ object StreamResolver {
                 TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
                 return null
             } ?: return null
+            // Published before the probe so a tap that cannot wait for it has
+            // something in hand — see [provisionalUrl] — and withdrawn the
+            // moment the verdict is in, because a URL that failed its probe is
+            // the one thing a start must never be handed.
+            mintedUnproven[videoId] = found.url
             val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") { probe(found.url) }
+            mintedUnproven.remove(videoId)
             if (verdict == Probe.OK) {
                 TrackLog.d(TAG, "resolved $videoId via InnerTubeX ${found.profileId} @ ${found.kbps}kbps")
                 return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
@@ -586,6 +685,16 @@ object StreamResolver {
         InnerTubeXResolver.headersFor(url) ?: PlayerClient.forStreamUrl(url).mediaHeaders()
 
     private const val INNERTUBEX_ATTEMPTS = 3
+
+    /**
+     * How long [quickStart] may take, measured from the moment its leg starts.
+     *
+     * Sized so a tap's budget can hold the grace before this leg begins *and*
+     * this whole ask with room to spare — see `PlaybackService`'s
+     * `TAP_BUDGET_MS`. An extractor that has not answered inside this is one
+     * the walk should be given the rest of the wait for instead.
+     */
+    private const val QUICK_START_MS = 4_000L
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {

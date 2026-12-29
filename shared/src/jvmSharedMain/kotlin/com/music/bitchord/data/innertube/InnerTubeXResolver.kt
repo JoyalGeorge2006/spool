@@ -40,6 +40,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /** YouTube stream extraction through InnerTubeX's live-benchmarked client catalog and cipher tiers. */
 object InnerTubeXResolver {
@@ -154,8 +155,31 @@ object InnerTubeXResolver {
         }
     }
 
+    /**
+     * InnerTubeX's own view of [Http.client]: the same connection pool, the
+     * same DNS and the same address family — a googlevideo URL is bound to the
+     * connection that minted it, and a separate stack is the documented 403 —
+     * but on the terms the extraction failsafe already runs on. See
+     * `StreamResolver`'s `extractorClient`.
+     *
+     * What it adds is the two things the shared client does not have, and both
+     * are about a request that never answers rather than one that answers
+     * slowly. [Http.client] sets no `callTimeout`, so a response that yields a
+     * byte at a time resets its thirty-second read timeout forever; and its
+     * five-minute keepalive hands out pooled connections the far end has
+     * quietly dropped, which do not fail — they hang, silently, until something
+     * times them out. A tap was spending that silence: a walk that should be
+     * two seconds of requests sat for twenty.
+     */
+    private val extractClient by lazy {
+        Http.client.newBuilder()
+            .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
+            .callTimeout(EXTRACT_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val http = HttpClient(OkHttp) {
-        engine { preconfigured = Http.client }
+        engine { preconfigured = extractClient }
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
         }
@@ -231,6 +255,34 @@ object InnerTubeXResolver {
         skipClients: Set<String> = emptySet(),
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
+        budgetMs: Long? = null,
+    ): Extracted? =
+        if (budgetMs == null) {
+            extractWithin(videoId, maxKbps, skipClients, requireM4a, uploaded)
+        } else {
+            // A caller with a listener waiting does not get the catalogue's
+            // thirty seconds. Cancelling here is a path the extractor already
+            // has: its own request budget ends the walk at that same ceiling,
+            // so a walk that stops early stops where it would have stopped.
+            withTimeoutOrNull(budgetMs) {
+                extractWithin(videoId, maxKbps, skipClients, requireM4a, uploaded)
+            }.also {
+                if (it == null) {
+                    TrackLog.d(TAG, "no stream for $videoId inside the ${budgetMs}ms a tap allows", about = videoId)
+                }
+            }
+        }
+
+    /**
+     * [extract]'s body, with no budget of the caller's: the catalogue's own
+     * thirty seconds are the only ceiling.
+     */
+    private suspend fun extractWithin(
+        videoId: String,
+        maxKbps: Int,
+        skipClients: Set<String>,
+        requireM4a: Boolean,
+        uploaded: Boolean,
     ): Extracted? {
         // A tap in the first seconds after launch used to race the warm-up:
         // the same player config, player-JS solve and BotGuard mint the warm-up
@@ -264,7 +316,13 @@ object InnerTubeXResolver {
         // excluded and the other format asked for. That is the difference
         // between "no client has this" and "no client we asked had this".
         val stream = ask(excludedFor(videoId) + skipClients, quality)
-            ?: ask(skipClients, if (quality == AudioQuality.MP4) AudioQuality.AUTO else AudioQuality.MP4)
+            // Bounded on its own, so the pair cannot cost the catalogue's
+            // thirty seconds twice over. Without a caller's budget that is
+            // sixty seconds of a tap spent on a second look at clients the
+            // first pass had already refused.
+            ?: withTimeoutOrNull(SECOND_ASK_MS) {
+                ask(skipClients, if (quality == AudioQuality.MP4) AudioQuality.AUTO else AudioQuality.MP4)
+            }
                 .also {
                     if (it == null) {
                         TrackLog.w(TAG, "no stream for $videoId from any client, on either format ask", about = videoId)
@@ -348,5 +406,26 @@ object InnerTubeXResolver {
 
     /** How long a tap waits for the warm-up already in flight — see [extract]. */
     private const val WARMUP_WAIT_MS = 1_500L
+
+    /** HTTP/2 pings, so a pooled connection the far end dropped is noticed in seconds. */
+    private const val PING_INTERVAL_SECONDS = 5L
+
+    /**
+     * Whole-call ceiling for one InnerTubeX request.
+     *
+     * A player POST answers in about 120ms when it answers at all, so this is
+     * not a limit on a slow server: it is how long a dead connection is allowed
+     * to look like a slow one.
+     */
+    private const val EXTRACT_CALL_TIMEOUT_SECONDS = 8L
+
+    /**
+     * Ceiling on the second format ask inside one extraction.
+     *
+     * The first ask already has the catalogue's thirty seconds; letting the
+     * second one have thirty of its own made one extraction a sixty-second
+     * proposition, which is longer than any listener waits.
+     */
+    private const val SECOND_ASK_MS = 10_000L
     private const val KEPT_PLAYERS = 3
 }
