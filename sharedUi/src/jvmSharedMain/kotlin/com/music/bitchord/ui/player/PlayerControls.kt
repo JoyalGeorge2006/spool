@@ -2213,6 +2213,20 @@ private fun LosslessOrStats(
                 )
             }
         }
+        // Buffering with nothing measured yet: the first frame has not
+        // arrived. That is a wait, and the badge says so.
+        //
+        // It used to say "Upgrading quality" here whenever lossless was the
+        // ceiling, which described a step that had not begun and hid the one
+        // that was taking the time — the stream resolve. That is how a
+        // twenty-five-second start came to read as a quality decision being
+        // made rather than as a track that had not loaded.
+        isLoading && nerdStats == null -> LosslessLabel(
+            text = "Loading",
+            iconPainter = painterResource(Res.drawable.ic_lossless),
+            animated = false,
+            modifier = modifier,
+        )
         // Still resolving — either the player itself is buffering, or a
         // module is still racing YouTube for this track in the background
         // (see [NerdStats.racingLossless]) even though YouTube already won
@@ -2224,18 +2238,12 @@ private fun LosslessOrStats(
         // so the lookup runs — and can come back lossless — with that switch
         // off. Gating this on it left the badge blank through the wait and
         // then jumped straight to "Hi-Res Lossless".
-        // The [isLoading] half is gated on `nerdStats == null` rather than
-        // `nerdStats?.isLossless != true`: `isLoading` is just
+        // [isLoading] alone is not enough to earn this label: it is just
         // `STATE_BUFFERING`, which a seek trips for a track whose quality
         // question was already settled — swallowing back into cache still
-        // rebuffers. Gating on `!= true` read that rebuffer as "resolving"
-        // again and flashed "Upgrading Quality" over a track already known
-        // to be, say, Hi-Quality with no lossless copy anywhere. Once
-        // [nerdStats] exists there is something measured to show instead, so
-        // only a genuinely unmeasured track — or a real race via
-        // [stillRacing] — earns this label.
-        (stillRacing && nerdStats?.isLossless != true) ||
-            (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
+        // rebuffers. Once [nerdStats] exists there is something measured to
+        // show instead, so only a real race via [stillRacing] earns it.
+        (stillRacing && nerdStats?.isLossless != true) -> LosslessLabel(
             text = stringResource(Res.string.upgrading_quality),
             iconPainter = painterResource(Res.drawable.ic_lossless),
             // Held static for as long as the search runs: a wait, not a
