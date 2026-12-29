@@ -48,6 +48,7 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.*
+import com.music.bitchord.ui.components.CoverTile
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
@@ -252,16 +253,17 @@ private fun StationGrid(
 }
 
 /**
- * One named mix, as a station: its artwork blurred down to colour alone, the
- * BitChord mark in the middle, and its name along the foot.
+ * One named mix, as a station: a real song cover from its own queue over the
+ * mix's own wash, the BitChord mark in the middle, and its name along the foot.
  *
- * The blur is had twice over. The artwork is loaded tiny, so stretching it to
- * the tile already loses every edge — which is the whole effect on Android
- * below 12, where [blur] draws nothing. On 12 and up the blur on top smooths
- * the stretched pixels into a wash. It is scaled past the tile so the blur's
- * soft rim falls outside the clip.
+ * The wash is what shows while the queue behind the mix is still being asked:
+ * the mix's own artwork loaded tiny, so stretching it to the tile already
+ * loses every edge — which is the whole effect on Android below 12, where
+ * [blur] draws nothing. On 12 and up the blur on top smooths the stretched
+ * pixels further. It is scaled past the tile so the blur's soft rim falls
+ * outside the clip. The tile itself is [CoverTile], the one Home's cards are
+ * drawn with, so the treatment cannot drift between the two screens again.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StationTile(
     item: ShelfItem,
@@ -274,100 +276,104 @@ private fun StationTile(
     covers: List<String> = emptyList(),
 ) {
     if (isFirst) LoadMarks.emit("radio.tile1", LoadMarks.since("radio.tap") ?: 0L)
-    val shape = RoundedCornerShape(TILE_CORNER)
-    Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(shape)
-            .thumbnailBorder(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress),
-    ) {
-        if (covers.isNotEmpty()) {
-            // A real song cover from the mix's own queue, the way a Home dial
-            // draws its own: the mix's wash behind it while it loads, and the
-            // cover over it once it lands. No blur here, this is the picture.
+    // The same tile Home's cards are drawn with: the mix's own wash underneath,
+    // a real song cover from its own queue over it, and the name on the foot.
+    // A mix with no cover yet, or none ever, keeps the wash.
+    CoverTile(
+        modifier = modifier,
+        onClick = onClick,
+        onLongClick = onLongPress,
+        wash = {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Brush.linearGradient(DEEP_CUTS_WASH)),
             )
-            AsyncImage(
-                model = covers.first().artworkAt(CARD_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onSuccess = {
-                    if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else if (item.thumbnailUrl == null) {
-            // A station with no artwork of its own - Deep Cuts is built from
-            // this phone's listening, not fetched from the account - draws its
-            // own wash, in the same family as the blurred ones beside it, so it
-            // reads as one more of them rather than a different kind of tile.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(DEEP_CUTS_WASH)),
-            )
-        } else {
-            AsyncImage(
-                model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onSuccess = {
-                    if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = TILE_BLUR_OVERSCAN
-                        scaleY = TILE_BLUR_OVERSCAN
-                    }
-                    .blur(TILE_BLUR_RADIUS),
-            )
-        }
-        // A light veil, so a pale wash still carries the white mark and name.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
-        )
-        // The mark is centred in the room the name leaves above it, not in the
-        // whole tile, so it sits in the middle of what is actually empty.
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
+            // While the queue behind a mix is still being asked, the mix's own
+            // account artwork stands in, blurred: the tile reads as itself
+            // rather than as a colour. Scaled past the tile so the blur's soft
+            // rim falls outside the clip.
+            if (covers.isEmpty() && item.thumbnailUrl != null) {
+                AsyncImage(
+                    model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
                     contentDescription = null,
-                    tint = Color.White,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = {
+                        if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
+                    },
                     modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = TILE_BLUR_OVERSCAN
+                            scaleY = TILE_BLUR_OVERSCAN
+                        }
+                        .blur(TILE_BLUR_RADIUS),
                 )
             }
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 9.dp),
+        },
+        cover = {
+            if (covers.isNotEmpty()) {
+                // A real song cover from the mix's own queue, the way a Home
+                // dial draws its own: the mix's wash behind it while it loads,
+                // and the cover over it once it lands. No blur here, this is
+                // the picture.
+                AsyncImage(
+                    model = covers.first().artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = {
+                        if (isFirst) LoadMarks.emit("radio.art1", LoadMarks.since("radio.tap") ?: 0L)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        },
+        // A light veil, so a pale cover still carries the white mark and name.
+        // Radio's mark sits in the middle of the tile, not on its foot, so the
+        // foot scrim Home's cards carry would darken half a tile to no purpose.
+        scrim = false,
+        veil = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
             )
-        }
-    }
+        },
+        caption = {
+            // The mark is centred in the room the name leaves above it, not in
+            // the whole tile, so it sits in the middle of what is actually empty.
+            Column(Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_logo),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth(TILE_LOGO_FRACTION)
+                            .aspectRatio(LOGO_ASPECT),
+                    )
+                }
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 9.dp),
+                )
+            }
+        },
+    )
 }
 
 /**
@@ -565,7 +571,6 @@ private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_C
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
 private val TILE_SPACING = 12.dp
-private val TILE_CORNER = 12.dp
 private val WIDE_GRID_WIDTH = 600.dp
 
 /**

@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.BlendMode
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.ArtworkCaptionScrim
+import com.music.bitchord.ui.components.CoverTile
 import com.music.bitchord.data.LoadMarks
 import com.music.bitchord.data.TopPicksDiag
 import com.music.bitchord.ui.components.CardArt
@@ -605,48 +606,30 @@ private fun TopPickCard(
     // a lazy list is placed while detached during a scroll, and Haze asks it for
     // its screen position at that moment. A source with no consumer bought
     // nothing but that crash.
-    Box(
-        modifier = modifier
-            .aspectRatio(TOP_PICK_RATIO)
-            .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
-            .contextClick(longPress)
-            // One tag for every kind: the scrim test measures the card's own
-            // bounds rather than guessing where its foot is.
-            .testTag("top-pick-card"),
-    ) {
-        // One treatment for every card. The eyebrow used to carry four different
-        // colours by kind, which made one row read as four rows; it is the same
-        // let-through white on all of them now, and the logo badge is gone from
-        // every kind rather than sitting on six of ten.
-        Box(Modifier.fillMaxSize()) {
+    // The same tile Radio's mixes are drawn with: one treatment for every
+    // card, and one place it lives. What each kind puts behind its cover is
+    // the kind's own business; the cover over it, the scrim and the caption
+    // on the foot are not.
+    CoverTile(
+        modifier = modifier.testTag("top-pick-card"),
+        ratio = TOP_PICK_RATIO,
+        onClick = { onClick(pick, text.title) },
+        onLongClick = longPress,
+        wash = {
             when (pick.kind) {
-                // The two stations keep their test tag: what those tests prove is
-                // that the art is drawn, coloured and the row's 3:4, not how.
-                // A station draws its own song's cover over its own gradient:
-                // the gradient is what shows while the cover is in flight and
-                // what stays if none ever comes, which is the loading state and
-                // the nothing-available state and nothing else. The tag stays,
-                // because what it proves is that the card's art is drawn and
-                // the row's 3:4, not how.
+                // The two stations keep their test tag: what those tests prove
+                // is that the art is drawn, coloured and the row's 3:4, not how.
                 TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION -> {
                     Box(Modifier.fillMaxSize().testTag("station-art-drawn")) {
                         CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
-                        CardCover(pick.images.firstOrNull(), cardPx)
                     }
                 }
-                // The same for a mood or a dial card: one real cover from its
-                // own queue, over the card's own gradient. No collage anywhere
-                // in Top Picks, Random Daily included.
+                // A mood or a dial card: its own gradient, with one real cover
+                // from its own queue over it. No collage anywhere in Top Picks,
+                // Random Daily included.
                 TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
-                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY -> {
-                    Box(Modifier.fillMaxSize()) {
-                        CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
-                        CardCover(pick.images.firstOrNull(), cardPx)
-                    }
-                }
+                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                 // A card that shows a photograph keeps it, and takes the same
                 // grain as the drawn ones: one texture across the row.
                 TopPickKind.ARTIST_AND_SIMILAR -> {
@@ -667,8 +650,8 @@ private fun TopPickCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                         onFullLoadedSource = { source ->
-                TopPicksDiag.coverDrawn(pick.images.firstOrNull(), source, TopPicksDiag.FACE)
-            },
+                            TopPicksDiag.coverDrawn(pick.images.firstOrNull(), source, TopPicksDiag.FACE)
+                        },
                     )
                     CardGrain(Modifier.fillMaxSize())
                 }
@@ -682,10 +665,22 @@ private fun TopPickCard(
                     CardGrain(Modifier.fillMaxSize())
                 }
             }
-        }
-        ArtworkCaptionScrim(modifier = Modifier.matchParentSize())
-        CardCaption(text, Modifier.align(Alignment.BottomStart))
-    }
+        },
+        // A drawn card's cover is the one song it is playing; a photograph
+        // already is its own cover, and a release is drawn whole above.
+        cover = {
+            when (pick.kind) {
+                TopPickKind.PERSONAL_STATION, TopPickKind.DISCOVERY_STATION,
+                TopPickKind.MOOD, TopPickKind.DAILY, TopPickKind.FRESH,
+                TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
+                    CardCover(pick.images.firstOrNull(), cardPx)
+                else -> Unit
+            }
+        },
+        caption = {
+            CardCaption(text, Modifier.align(Alignment.BottomStart))
+        },
+    )
 }
 
 @Composable
