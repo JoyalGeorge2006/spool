@@ -78,7 +78,10 @@ jobs:
       # instead of dying at the 60-min job cap; the exit code is preserved.
       run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" :shared:jvmTest :sharedUi:testDebugUnitTest --no-daemon
     - name: Unit tests (app)
-      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" :app:testDevDebugUnitTest --no-daemon
+      # gradle.properties pins the Kotlin daemon at 1 GB and runs the compiler
+      # out of process, so the app's compile ran out of heap whatever the
+      # gradle daemon was given. That daemon's memory is a project property.
+      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Pkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" :app:testDevDebugUnitTest --no-daemon
     - name: Upload test reports
       if: always()
       uses: actions/upload-artifact@v4
