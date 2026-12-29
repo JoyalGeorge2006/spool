@@ -2765,22 +2765,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 topPicksPartial = stored.partial
                 // A tile the saved row has no art for is filled in behind the
                 // paint, without rebuilding the row it belongs to.
-                if (stored.picks.any { it.images.isEmpty() }) {
-                    val filled = fillLateStations(stored.picks) { current() }
+                fun saveRow(row: List<TopPick>) {
                     // Saved with the timestamp it already had, so filling a
                     // missing tile does not push the rebuild a day out.
+                    runCatching {
+                        file.writeText(
+                            TopPicks.encode(
+                                TopPicks.Stored(
+                                    identity, stored.day, row,
+                                    AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, savedAt, stored.partial,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                if (stored.picks.any { it.images.isEmpty() }) {
+                    val filled = fillLateStations(stored.picks) { current() }
                     if (filled !== stored.picks && current()) {
-                        withContext(Dispatchers.IO) {
-                            runCatching {
-                                file.writeText(
-                                    TopPicks.encode(
-                                        TopPicks.Stored(
-                                            identity, stored.day, filled,
-                                            AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, savedAt, stored.partial,
-                                        ),
-                                    ),
-                                )
-                            }
+                        withContext(Dispatchers.IO) { saveRow(filled) }
+                    }
+                    // The mood tiles are the one thing this path used to leave
+                    // empty: stations are prepared here, but a mood's art was
+                    // only ever fetched during a build, so a saved row kept a
+                    // bare gradient until it was rebuilt, up to a day later.
+                    if (TopPicks.moodTilesMissingArt(filled)) {
+                        val withMoodArt = runCatching { TopPicks.fillMoodArt(filled) }.getOrDefault(filled)
+                        if (withMoodArt !== filled && current()) {
+                            _topPicks.value = withMoodArt
+                            com.music.bitchord.data.TopPicksDiag.span("paint-mood-art-saved", rowStartedAt)
+                            withContext(Dispatchers.IO) { saveRow(withMoodArt) }
                         }
                     }
                 }

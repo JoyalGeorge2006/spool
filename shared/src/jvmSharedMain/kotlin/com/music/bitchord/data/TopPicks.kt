@@ -436,7 +436,7 @@ object TopPicks {
      */
     suspend fun fillMoodArt(row: List<TopPick>, ceilingMillis: Long = 8_000L): List<TopPick> = coroutineScope {
         val targets = row.withIndex()
-            .filter { (_, pick) -> pick.kind == TopPickKind.MOOD && !pick.pending && pick.images.isEmpty() }
+            .filter { (_, pick) -> pick.missingMoodArt() }
             .take(MOOD_ART_LIMIT)
         if (targets.isEmpty()) return@coroutineScope row
         val covers = withTimeoutOrNull(ceilingMillis) {
@@ -450,6 +450,19 @@ object TopPicks {
             if (cover != null && pick.images.isEmpty()) pick.copy(images = listOf(cover)) else pick
         }
     }
+
+    /**
+     * A mood tile that is still a bare gradient: drawn, and with no cover.
+     *
+     * The one tile a saved row can keep empty for its whole life, because its
+     * art is only ever fetched during a build. The caller fills it behind the
+     * paint, on the saved row as well as on a fresh one.
+     */
+    private fun TopPick.missingMoodArt(): Boolean =
+        kind == TopPickKind.MOOD && !pending && images.isEmpty()
+
+    /** Whether [row] has a mood tile still waiting on its cover. */
+    fun moodTilesMissingArt(row: List<TopPick>): Boolean = row.any { it.missingMoodArt() }
 
     /** How many mood tiles are prepared behind the row: only the ones on it. */
     private const val MOOD_ART_LIMIT = 2
