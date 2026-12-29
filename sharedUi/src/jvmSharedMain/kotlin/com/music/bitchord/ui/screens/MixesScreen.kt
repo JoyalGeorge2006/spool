@@ -36,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.LoadMarks
@@ -209,27 +210,33 @@ private fun StationGrid(
         }
         val tiles = buildList {
             items.forEach { item -> add(item to { onItemClick(item) }) }
-            // Last, not first: the sixth slot is the empty one he circled, and
-            // putting it there leaves the five he already knows where they are.
+            // Last, not first: it keeps the mixes he already knows where they are.
             if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
         }
+        // One column's width, worked out once, so a short last row can be
+        // centred instead of ending on an empty cell. The account returns only
+        // the mixes it has - four of the six named ones is normal - and the
+        // empty cell that used to sit beside them read as a mix that failed to
+        // load. Five tiles on a phone are three and two, centred.
+        val tile = (maxWidth - TILE_SPACING * (columns - 1)) / columns
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
             tiles.chunked(columns).forEachIndexed { rowIndex, row ->
+                val inset = gridRowInset(columns, row.size, tile)
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
+                    if (inset > 0.dp) Spacer(Modifier.width(inset))
                     row.forEachIndexed { columnIndex, (item, click) ->
                         StationTile(
                             item = item,
                             onClick = click,
                             onLongPress = onItemLongPress?.let { { it(item) } },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(tile),
                             // The grid's top-left tile: the first station a
                             // listener sees, and what "time to the first tile"
                             // is measured to.
                             isFirst = rowIndex == 0 && columnIndex == 0,
                         )
                     }
-                    // Keeps a short last row's tiles the same size as the rest.
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    if (inset > 0.dp) Spacer(Modifier.width(inset))
                 }
             }
         }
@@ -532,6 +539,21 @@ private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE
 private val TILE_SPACING = 12.dp
 private val TILE_CORNER = 12.dp
 private val WIDE_GRID_WIDTH = 600.dp
+
+/**
+ * The space to leave at each end of a row that does not fill the grid, so its
+ * tiles sit centred rather than against one edge with an empty cell beside
+ * them.
+ *
+ * A full row gets none. The missing cells are shared equally by the two ends,
+ * and each missing cell is worth one tile plus the gap that would have followed
+ * it.
+ */
+internal fun gridRowInset(columns: Int, rowSize: Int, tile: Dp, spacing: Dp = TILE_SPACING): Dp {
+    val missing = (columns - rowSize).coerceAtLeast(0)
+    if (missing == 0) return 0.dp
+    return (tile + spacing) * missing / 2
+}
 
 /**
  * Small enough that stretching it to a tile leaves only colour, and the ladder's
