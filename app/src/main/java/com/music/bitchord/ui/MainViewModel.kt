@@ -2648,13 +2648,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * last row stays up, so Home never waits on it; within the hour an open
      * makes no requests for it at all. [rebuild] builds one regardless.
      */
+    /**
+     * The row this account saved.
+     *
+     * One file per listener: two accounts on one phone must never see each
+     * other's row, and the second one should not pay a cold build with nine
+     * empty frames because the file belongs to the first. The listener key is
+     * hashed because it is not a file name.
+     */
+    private fun topPicksFile(identity: String?): File =
+        File(getApplication<Application>().filesDir, topPicksRowFileName(identity))
+
+    /**
+     * The row from before there was one file per account, when it is this
+     * account's.
+     *
+     * Adopted on the first read so the update does not cost the listener a
+     * cold build on the open that installs it. Another account's row is left
+     * where it is and not read.
+     */
+    private fun adoptLegacyRow(identity: String?): String? {
+        val legacy = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
+        if (!legacy.exists()) return null
+        val text = runCatching { legacy.readText() }.getOrNull() ?: return null
+        if (TopPicks.decode(text)?.listener != identity) return null
+        runCatching { topPicksFile(identity).writeText(text) }
+        return text
+    }
+
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
         val generation = Innertube.listenerGeneration
         // The artist pages belong to the account in front of us; another
         // account reads nothing until it stores its own.
         com.music.bitchord.data.ArtistPageCache.setListener(identity)
         topPicksJob?.cancel()
-        val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
+        val file = topPicksFile(identity)
         val slot = topPicksSlot()
         val rowStartedAt = System.currentTimeMillis()
         topPicksJob = viewModelScope.launch(Innertube.listenerContext(generation)) {
@@ -2683,7 +2711,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // what this one wrote, and this launch measures a true first build.
             com.music.bitchord.data.ArtistPageCache.bypassReads(skipSavedRow)
             val savedText = withContext(Dispatchers.IO) {
-                runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()
+                runCatching {
+                    file.takeIf { it.exists() }?.readText() ?: adoptLegacyRow(identity)
+                }.getOrNull()
             }
             // Why there is or is not a row to paint, before anything else runs.
             val decoded = savedText?.let(TopPicks::decode)
@@ -5293,3 +5323,13 @@ internal fun lyricsLookupKey(
     order: List<LyricsSource>,
     prioritizeSyllableSync: Boolean,
 ): List<Any> = listOf(videoId, sources, order, prioritizeSyllableSync)
+
+/**
+ * The file name of one account's saved row.
+ *
+ * One per listener, so two accounts on a phone never share a row and neither
+ * pays a cold build because the other signed in last. Hashed, because a
+ * listener key is not a file name.
+ */
+internal fun topPicksRowFileName(identity: String?): String =
+    "top_picks_" + (identity?.takeIf { it.isNotBlank() } ?: "signed-out").hashCode().toUInt().toString(16) + ".json"
