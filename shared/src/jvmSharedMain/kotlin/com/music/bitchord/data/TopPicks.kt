@@ -322,14 +322,46 @@ object TopPicks {
 
         val cacheBefore = ArtistPageCache.counts()
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
-        val pages = ranked.map { artist ->
+        // A card is drawn the moment its own artist page answers, in the place
+        // it already holds, instead of waiting for the slowest of the three.
+        // Each page has its own ceiling: a browse that never answers used to
+        // hold every artist card until the HTTP read timeout.
+        val cards = arrayOfNulls<ArtistCard>(ranked.size)
+        val publishLock = Mutex()
+        val publish = onPass
+        val pages = ranked.mapIndexed { index, artist ->
             async {
                 val from = System.currentTimeMillis()
                 val id = artist.browseId.orEmpty()
-                val page = YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
+                val page = withTimeoutOrNull(ARTIST_PAGE_DEADLINE_MS) {
+                    YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
+                }
                 // hit or miss, because a page served from disk answers without
                 // a request and would otherwise read as a faster network.
-                TopPicksDiag.span("artist", from, detail = "$id ${ArtistPageCache.outcomeFor(id)}")
+                TopPicksDiag.span(
+                    "artist",
+                    from,
+                    detail = "$id ${ArtistPageCache.outcomeFor(id)}" + if (page == null) " timed-out" else "",
+                )
+                if (page != null) {
+                    cards[index] = ArtistCard(page.copy(name = page.name ?: artist.name), artist.browseId!!)
+                    // The two places that own an artist card are the first two
+                    // artists; a pass with one of them fills that place. The
+                    // release card waits for all three pages, as he asked, so
+                    // the pass is built with it held back.
+                    if (index < 2 && publish != null) {
+                        publishLock.withLock {
+                            publish(
+                                assembleSlots(
+                                    slots,
+                                    cards.toList(),
+                                    history = history,
+                                    releaseAllowed = false,
+                                ),
+                            )
+                        }
+                    }
+                }
                 page
             }
         }.awaitAll()
@@ -806,19 +838,31 @@ object TopPicks {
      */
     internal fun assembleSlots(
         slots: List<Slot>,
-        artists: List<ArtistCard> = emptyList(),
+        /**
+         * One card per artist place, highest ranked first. A null is a place
+         * whose artist page has not answered yet: the place stays reserved, and
+         * the ones behind it do not slide forward into it.
+         */
+        artists: List<ArtistCard?> = emptyList(),
         photos: Map<String, String> = emptyMap(),
         mixes: Map<Mix, ShelfItem> = emptyMap(),
         history: List<Song> = emptyList(),
         local: LocalTaste = LocalTaste(),
         moodArt: Map<TopPickMood, String?> = emptyMap(),
+        /**
+         * Whether the release card may be drawn. A pass that lands before all
+         * three artist pages are in holds it back: the release is chosen from
+         * every page, and he asked that it never paint provisionally.
+         */
+        releaseAllowed: Boolean = true,
     ): List<TopPick> {
+        val drawn = artists.filterNotNull()
         val personal = personalStation(mixes, history, local)
-        val discovery = discoveryStation(mixes, artists, history)
+        val discovery = discoveryStation(mixes, drawn, history)
         val fallbackWatch = personal?.watch ?: discovery?.watch
             ?: mixes.values.firstNotNullOfOrNull { it.watchTarget() }
         val freshWatch = mixes[Mix.DISCOVER]?.watchTarget() ?: fallbackWatch
-        val release = latestRelease(artists)
+        val release = latestRelease(drawn).takeIf { releaseAllowed }
         return slots.map { slot ->
             when (slot.kind) {
                 TopPickKind.MOOD -> {
@@ -1075,6 +1119,16 @@ object TopPicks {
      * that cannot answer inside this proves nothing, and no face is the safe
      * answer.
      */
+    /**
+     * How long one artist's landing page may take.
+     *
+     * The row's artist, mix and release cards are built from these pages, and a
+     * browse that never answers used to hold all of them until the HTTP read
+     * timeout. A page that misses this proves nothing, so no card for that
+     * artist this build, and the row is flagged incomplete and retried.
+     */
+    private const val ARTIST_PAGE_DEADLINE_MS = 3_000L
+
     private const val PHOTO_NAME_DEADLINE_MS = 3_000L
 
     /**
