@@ -441,10 +441,7 @@ object TopPicks {
         if (targets.isEmpty()) return@coroutineScope row
         val covers = withTimeoutOrNull(ceilingMillis) {
             targets.map { (index, pick) ->
-                async {
-                    index to moodQueue(pick).getOrNull().orEmpty()
-                        .firstNotNullOfOrNull { song -> song.thumbnailUrl?.takeIf { it.startsWith("http") } }
-                }
+                async { index to moodCover(pick) }
             }.awaitAll()
         }.orEmpty().toMap()
         if (covers.isEmpty()) return@coroutineScope row
@@ -1393,6 +1390,75 @@ object TopPicks {
      * Indian", "Pop romance", …). A shelf naming the listener's own scene
      * wins; two of its playlists are drawn at random and mixed.
      */
+    /**
+     * The shelf a mood draws its playlists from, and whether it is one in the
+     * listener's own languages.
+     *
+     * Shared by the queue and by the tile's picture: both pick the same shelf,
+     * so a mood's tile shows a cover from the mood's own queue rather than from
+     * somewhere else in the catalogue.
+     */
+    private data class MoodShelf(val shelf: HomeShelf?, val inLanguage: Boolean)
+
+    private fun moodShelf(
+        shelves: List<HomeShelf>,
+        mood: TopPickMood,
+        hints: List<String>,
+        langs: List<MusicRegion.Language>,
+    ): MoodShelf {
+        val candidates = shelves.filter { shelf -> moodPlaylists(shelf, emptyList()).isNotEmpty() }
+        val score = { shelf: HomeShelf ->
+            Taste.shelfScore(shelf.title, mood, hints) + MusicRegion.shelfBonus(shelf.title, mood, langs)
+        }
+        val best = candidates.maxOfOrNull(score)
+        val bestShelves = best?.let { b -> candidates.filter { score(it) == b } }.orEmpty()
+        // A language shelf exists when the best one names a chosen language
+        // (or, with no language to serve, whatever scored best will do).
+        val languageShelf = if (langs.isEmpty()) bestShelves.firstOrNull()
+        else bestShelves.firstOrNull { MusicRegion.languageMatches(it.title, langs) > 0 }
+        return MoodShelf(languageShelf ?: bestShelves.randomOrNull(), languageShelf != null)
+    }
+
+    /**
+     * A shelf's playlists, the ones naming the listener's languages first, and
+     * no more than eight of them: past that a mood is drawing from a list it
+     * will never play.
+     */
+    internal fun moodPlaylists(shelf: HomeShelf, langs: List<MusicRegion.Language>): List<ShelfItem> =
+        shelf.items.filter { it.browseId?.startsWith("VL") == true }
+            .take(8).shuffled()
+            .sortedByDescending { MusicRegion.languageMatches(it.title, langs) }
+
+    /**
+     * One picture for a mood tile: the first cover of one of the mood's own
+     * playlists.
+     *
+     * The tile needs a cover and nothing else, so it asks one playlist for its
+     * queue rather than building the whole mood queue - a category page and up
+     * to three playlist queues - which is what used to time out inside the
+     * tile's ceiling and leave it a bare gradient. A tap still builds the full
+     * queue; this is only what the tile draws.
+     */
+    private suspend fun moodCover(pick: TopPick): String? = coroutineScope {
+        val mood = pick.mood ?: return@coroutineScope null
+        val from = System.currentTimeMillis()
+        val langs = MusicRegion.steeringLanguages()
+        val shelves = YtMusicRepository.moodGenreShelves(
+            TopPickMood.CATEGORY_BROWSE_ID,
+            mood.params,
+            MusicRegion.country,
+        ).getOrNull().orEmpty()
+        val shelf = moodShelf(shelves, mood, pick.hints, langs).shelf
+        val playlist = shelf?.let { moodPlaylists(it, langs).firstOrNull() }
+        val cover = playlist?.browseId?.let { id ->
+            val songs = YtMusicRepository.playlistAsAudio(id.removePrefix("VL")).getOrNull().orEmpty()
+                .ifEmpty { YtMusicRepository.browseSongs(id).getOrNull()?.songs.orEmpty() }
+            songs.firstNotNullOfOrNull { song -> song.thumbnailUrl?.takeIf { it.startsWith("http") } }
+        }
+        TopPicksDiag.span("mood-cover", from, detail = "${mood.name} ${if (cover == null) "none" else "art"}")
+        cover
+    }
+
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> {
         val from = System.currentTimeMillis()
         val result = moodQueueUnbounded(pick)
@@ -1410,25 +1476,12 @@ object TopPicks {
         val langs = MusicRegion.steeringLanguages()
         val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params, region)
             .getOrElse { return@coroutineScope Result.failure(it) }
-        val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
-        val candidates = shelves.filter { playlists(it).isNotEmpty() }
-        val score = { shelf: HomeShelf ->
-            Taste.shelfScore(shelf.title, mood, pick.hints) + MusicRegion.shelfBonus(shelf.title, mood, langs)
-        }
-        val best = candidates.maxOfOrNull(score)
-        val bestShelves = best?.let { b -> candidates.filter { score(it) == b } }.orEmpty()
-        // A language shelf exists when the best one names a chosen language
-        // (or, with no language to serve, whatever scored best will do).
-        val languageShelf = if (langs.isEmpty()) bestShelves.firstOrNull()
-        else bestShelves.firstOrNull { MusicRegion.languageMatches(it.title, langs) > 0 }
-        val searched = if (languageShelf == null && langs.isNotEmpty()) languageSearchQueue(mood, langs) else emptyList()
+        val chosenShelf = moodShelf(shelves, mood, pick.hints, langs)
+        val searched = if (!chosenShelf.inLanguage && langs.isNotEmpty()) languageSearchQueue(mood, langs) else emptyList()
         val fetched = if (searched.isNotEmpty()) searched else {
-            val shelf = (languageShelf ?: bestShelves.randomOrNull())
+            val shelf = chosenShelf.shelf
                 ?: return@coroutineScope Result.failure(IllegalStateException("no playlists for $mood"))
-            // Playlists that name the listener's language first, the rest after.
-            val ordered = playlists(shelf).take(8).shuffled()
-                .sortedByDescending { MusicRegion.languageMatches(it.title, langs) }
-            val chosen = ordered.take(MOOD_PLAYLISTS)
+            val chosen = moodPlaylists(shelf, langs).take(MOOD_PLAYLISTS)
             chosen.map { item ->
                 async {
                     val playlistId = item.browseId!!.removePrefix("VL")
