@@ -70,10 +70,15 @@ jobs:
         free -h
         java -version 2>&1
         java -XX:+PrintFlagsFinal -version 2>&1 | grep -E 'MaxHeapSize|MaxRAM' || true
-    - name: Unit tests (shared JVM + app dev unit tests)
+    - name: Unit tests (shared JVM + shared UI)
+      # Two invocations, not one: the app module's compile needs more heap than
+      # the shared lanes, and one JVM carrying all three ran out of it. Each
+      # step is its own JVM, so neither can starve the other.
       # timeout bounds a hung test VM at 25 min so artifacts still upload
       # instead of dying at the 60-min job cap; the exit code is preserved.
-      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" :shared:jvmTest :sharedUi:testDebugUnitTest :app:testDevDebugUnitTest --no-daemon
+      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" :shared:jvmTest :sharedUi:testDebugUnitTest --no-daemon
+    - name: Unit tests (app)
+      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" :app:testDevDebugUnitTest --no-daemon
     - name: Upload test reports
       if: always()
       uses: actions/upload-artifact@v4
