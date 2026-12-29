@@ -73,7 +73,7 @@ jobs:
     - name: Unit tests (shared JVM + app dev unit tests)
       # timeout bounds a hung test VM at 25 min so artifacts still upload
       # instead of dying at the 60-min job cap; the exit code is preserved.
-      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle :shared:jvmTest :sharedUi:testDebugUnitTest :app:testDevDebugUnitTest --no-daemon
+      run: timeout 1500 ./gradlew --init-script /tmp/platform.gradle -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" :shared:jvmTest :sharedUi:testDebugUnitTest :app:testDevDebugUnitTest --no-daemon
     - name: Upload test reports
       if: always()
       uses: actions/upload-artifact@v4
