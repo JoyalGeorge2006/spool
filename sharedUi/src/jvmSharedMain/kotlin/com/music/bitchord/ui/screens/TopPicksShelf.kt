@@ -184,6 +184,16 @@ private const val PREFETCH_COVERS = 6
  * one cell of their collage asks for. The collage's circles are sized from the
  * measured card and are left to load on their own rather than guessed at.
  */
+/**
+ * The identity of one card in the row.
+ *
+ * The place, not the card: a place's kind and position are fixed for the day,
+ * and what it holds changes as data lands. Keying on the title instead meant
+ * every pass that filled a card threw that card away and built a new one, which
+ * restarted its cover request.
+ */
+internal fun topPickKey(index: Int, pick: TopPick): String = "$index:${pick.kind}"
+
 internal fun prefetchUrlsFor(pick: TopPick, cardPx: Int): List<String> = when (pick.kind) {
     TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX ->
         listOfNotNull(pick.images.firstOrNull().croppedAt(cardPx))
@@ -234,20 +244,26 @@ internal fun TopPicksShelf(
             // compose. Same request either way, so a card that follows finds
             // its cover already in flight rather than starting one.
             val prefetchContext = coil3.compose.LocalPlatformContext.current
-            LaunchedEffect(picks, cardPx) {
-                if (cardPx <= 0) return@LaunchedEffect
-                val loader = coil3.SingletonImageLoader.get(prefetchContext)
-                picks.asSequence()
+            // Keyed on the URLs, not on the row: the row is published again
+            // every time a card fills, and warming the same six covers again on
+            // each of those passes bought nothing.
+            val prefetch = remember(picks, cardPx) {
+                if (cardPx <= 0) emptyList() else picks.asSequence()
                     .flatMap { prefetchUrlsFor(it, cardPx).asSequence() }
                     .distinct()
                     .take(PREFETCH_COVERS)
-                    .forEach { url ->
-                        loader.enqueue(
-                            coil3.request.ImageRequest.Builder(prefetchContext)
-                                .data(url)
-                                .build(),
-                        )
-                    }
+                    .toList()
+            }
+            LaunchedEffect(prefetch) {
+                if (prefetch.isEmpty()) return@LaunchedEffect
+                val loader = coil3.SingletonImageLoader.get(prefetchContext)
+                prefetch.forEach { url ->
+                    loader.enqueue(
+                        coil3.request.ImageRequest.Builder(prefetchContext)
+                            .data(url)
+                            .build(),
+                    )
+                }
             }
             PausedWhileScrolling(rowState) {
                 ShelfRow(
@@ -255,7 +271,7 @@ internal fun TopPicksShelf(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     state = rowState,
                 ) {
-                    itemsIndexed(picks, key = { index, pick -> "$index:${pick.kind}:${pick.title}" }) { index, pick ->
+                    itemsIndexed(picks, key = { index, pick -> topPickKey(index, pick) }) { index, pick ->
                         CompositionLocalProvider(
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,
