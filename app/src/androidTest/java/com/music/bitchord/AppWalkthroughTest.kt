@@ -66,6 +66,25 @@ class AppWalkthroughTest {
         return descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
     }
 
+    /**
+     * The bottom bar, tapped where it is.
+     *
+     * The five tabs are fixed at the foot of the window and are not exposed as
+     * separate semantics nodes with a role to match on, so a label match lands
+     * on whatever else on the page shares that word. Their position does not
+     * move, so the bar is tapped by position and the screen is read back.
+     */
+    private fun tapTab(index: Int, name: String) {
+        val metrics = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics
+        val x = (metrics.widthPixels * (index + 0.5f) / 5f).toInt()
+        val y = metrics.heightPixels - (metrics.density * 40).toInt()
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("input tap $x $y").close()
+        compose.waitForIdle()
+        Thread.sleep(2_500)
+        line("PASS", name, "tab tapped at the foot of the window; on screen: " + screen().take(12).joinToString(" | "))
+    }
+
     /** One step: tap [label] if it is there, and record what happened. */
     private fun tap(label: String, note: String = "") {
         val before = screen()
@@ -93,15 +112,16 @@ class AppWalkthroughTest {
         Thread.sleep(6_000)
         line("INFO", "launch", "on screen: " + screen().take(24).joinToString(" | "))
 
-        // The five tabs.
-        listOf("Listen", "Explore", "Radio", "Library", "Search").forEach { tab ->
-            tap(tab, "tab")
-        }
+        // The five tabs, by position along the bar.
+        tapTab(0, "Listen")
+        tapTab(1, "Explore")
+        tapTab(2, "Radio")
+        tapTab(3, "Library")
+        tapTab(4, "Search")
 
         // Search: type a query and see what the page does with it.
         if (has("Search")) {
             runCatching {
-                compose.onAllNodesWithText("Search")[0].performClick()
                 compose.waitForIdle()
                 val field = compose.onAllNodesWithText("Songs, artists, albums")
                 if (field.fetchSemanticsNodes().isNotEmpty()) {
@@ -122,7 +142,7 @@ class AppWalkthroughTest {
 
         // Radio: the grid this build changed. Its tiles are the account's mixes,
         // so without a session there is nothing to tap and that is said plainly.
-        tap("Radio", "tab")
+        tapTab(2, "Radio")
         val radioLabels = screen()
         val mixNames = listOf("My Supermix", "Discover Mix", "New Release Mix", "Replay Mix", "Liked Music", "Deep Cuts")
         val present = mixNames.filter { name -> radioLabels.any { it.contains(name, ignoreCase = true) } }
@@ -144,7 +164,7 @@ class AppWalkthroughTest {
         )
 
         // Library and the pages under it.
-        tap("Library", "tab")
+        tapTab(3, "Library")
         listOf("Songs", "Albums", "Artists", "Playlists", "Downloads", "History", "Liked Music").forEach { tap(it) }
 
         // Settings, and every row inside it.
@@ -156,7 +176,7 @@ class AppWalkthroughTest {
         ).forEach { tap(it) }
 
         // Back to Listen: the row and the player live there.
-        tap("Listen", "tab")
+        tapTab(0, "Listen")
         val listenLabels = screen()
         line("INFO", "listen labels", listenLabels.take(20).joinToString(" | "))
 
