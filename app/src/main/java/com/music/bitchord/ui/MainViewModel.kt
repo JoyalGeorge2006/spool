@@ -2894,6 +2894,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_topPicks.value == null) _topPicks.value = emptyList()
                 return@launch
             }
+            // Apple's faces start here, the moment the built row exists, and
+            // run beside the stations and the mood art instead of after them.
+            // They were the last thing in a chain that nobody was waiting on
+            // and that could be a thirty-second station pass and an eight-second
+            // mood pass long, which is how a face arrived a minute after the row
+            // it belongs to. A face is merged into whatever the row is by then,
+            // so a pass that lands later is never undone by one that started
+            // earlier.
+            built?.faces?.let { faces ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    val faceRow = try {
+                        faces(picks) { row ->
+                            withContext(Dispatchers.Main.immediate) {
+                                if (current()) _topPicks.value = mergeFaces(_topPicks.value.orEmpty(), row)
+                            }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (faceRow == null || !current()) return@launch
+                    withContext(Dispatchers.Main.immediate) {
+                        _topPicks.value = mergeFaces(_topPicks.value.orEmpty(), faceRow)
+                        com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
+                        com.music.bitchord.data.TopPicksDiag.span("paint-faces", rowStartedAt)
+                    }
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (!current()) return@runCatching
+                            val row = _topPicks.value.orEmpty()
+                            file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, row, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
+                        }
+                    }
+                }
+            }
             // With a row already on screen, the built row is not published
             // until it is whole: publishing it here would swap every tile to a
             // borrowed cover and then swap it back, which is the flicker.
@@ -2975,23 +3011,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 topPicksSavedAt = System.currentTimeMillis()
             }
-            // Last, because nobody waits on Apple: a face that arrives now goes
-            // into the card already drawn for it, one pass at a time, and one
-            // that never arrives leaves the card as it painted.
-            val withFaces = built?.faces?.invoke(withMoodArt, { row ->
-                if (current()) _topPicks.value = row
-            })
-            if (withFaces != null && current()) {
-                com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
-                _topPicks.value = withFaces
-                com.music.bitchord.data.TopPicksDiag.span("paint-faces", rowStartedAt)
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        if (!current()) return@runCatching
-                        file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, withFaces, AppleArtistPhotos.snapshot(), TopPicks.ROW_VERSION, System.currentTimeMillis(), TopPicks.lastBuildPartial)))
-                    }
-                }
-                topPicksSavedAt = System.currentTimeMillis()
+        }
+    }
+
+    /**
+     * A face that lands goes into the cards that draw faces, and nothing else
+     * is touched.
+     *
+     * The face pass is built from the row as it was when it started, so it
+     * cannot be published over a row that has since had its stations prepared:
+     * only the two kinds whose picture is a face are taken from it.
+     */
+    private fun mergeFaces(row: List<TopPick>, faceRow: List<TopPick>): List<TopPick> {
+        if (row.isEmpty()) return faceRow
+        return row.mapIndexed { index, pick ->
+            val face = faceRow.getOrNull(index) ?: return@mapIndexed pick
+            when (pick.kind) {
+                TopPickKind.ARTIST_AND_SIMILAR, TopPickKind.FEATURED_ARTIST -> face
+                else -> pick
             }
         }
     }
