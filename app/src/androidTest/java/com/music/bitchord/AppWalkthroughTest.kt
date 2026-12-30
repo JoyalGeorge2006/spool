@@ -223,6 +223,7 @@ class AppWalkthroughTest {
     /** Opens a tab and proves it opened: the heading names it, or the page changed. */
     private fun tapTab(name: String): String? {
         repeat(2) { attempt ->
+            if (abandoned) return null
             // A sheet left open by an earlier tap covers the bar with a scrim.
             if (attempt > 0) clearSheet()
             val beforeKey = pageKey()
@@ -264,26 +265,35 @@ class AppWalkthroughTest {
         return null
     }
 
+    /** Set once the app has left the foreground: nothing after that can be trusted. */
+    private var abandoned = false
+
     /**
-     * Back to the page the sweep is on, without leaving the app if it can be
-     * helped. Repeated, because one control can open a page and its sheet, and
-     * a sheet left up puts a scrim over everything: the page is still drawn
-     * underneath, so the next control reads as dead when it is only covered.
+     * Back to the page the sweep is on.
+     *
+     * The tab is tapped again first, which is how the app itself clears a
+     * pushed page — the tab handler drops every route over it. Back is only
+     * for a sheet the tab cannot reach, and it is never pressed twice: on the
+     * app's own root it leaves for the launcher, and once that has happened
+     * this composition is stale and every later tap reads as a dead control.
      */
-    private fun back(page: String) {
-        repeat(3) {
-            if (heading().contains(page, ignoreCase = true)) return
-            automation().executeShellCommand("input keyevent 4").close()
-            settle(1_400)
-            if (!focusLine().contains(context.packageName)) {
-                line("FAILED", "$page: back", "the app left the foreground; focus now: " + focusLine())
-                automation().executeShellCommand(
-                    "am start -n ${context.packageName}/com.music.bitchord.MainActivity",
-                ).close()
-                settle(6_000)
-                return
-            }
+    private fun returnTo(page: String) {
+        if (heading().contains(page, ignoreCase = true)) return
+        if (tapTabQuietly(page)) return
+        automation().executeShellCommand("input keyevent 4").close()
+        settle(1_400)
+        if (!focusLine().contains(context.packageName)) {
+            line("FAILED", "$page: return", "the app left the foreground; focus now: " + focusLine())
+            abandoned = true
         }
+    }
+
+    /** The tab's own tap, without the proof step: used only to get back. */
+    private fun tapTabQuietly(page: String): Boolean {
+        if (page !in barLabels) return false
+        if (!clickLabel(page, preferBottom = true)) return false
+        settle(2_500)
+        return heading().contains(page, ignoreCase = true)
     }
 
     /**
@@ -293,7 +303,12 @@ class AppWalkthroughTest {
     private fun sweep(page: String, limit: Int = 24) {
         val tried = LinkedHashSet<String>()
         repeat(limit) {
-            if (!heading().contains(page, ignoreCase = true)) back(page)
+            if (abandoned) {
+                line("NOT EXERCISED", "$page: remaining controls", "the app left the foreground mid-sweep")
+                return
+            }
+            if (!heading().contains(page, ignoreCase = true)) returnTo(page)
+            if (abandoned) return
             val next = hits().map { it.second }
                 .firstOrNull { it !in tried && it !in barLabels && it !in accountControls } ?: return@repeat
             tried += next
@@ -310,7 +325,7 @@ class AppWalkthroughTest {
             )
             if (opened && after.isNotEmpty() && !after.equals(page, ignoreCase = true)) {
                 line("INFO", "$page: $next content", screen().take(14).joinToString(" | "))
-                back(page)
+                returnTo(page)
             }
         }
     }
@@ -385,6 +400,7 @@ class AppWalkthroughTest {
         line("INFO", "Listen tab", "already open; heading=" + heading())
         sweep("Listen")
 
+        if (abandoned) line("NOT EXERCISED", "the rest of the sweep", "the app left the foreground")
         val explore = tapTab("Explore")
         if (explore != null) {
             line("PASS", "Explore tab", "opened by $explore; heading=" + heading())
