@@ -673,16 +673,23 @@ private fun TopPickCard(
                 TopPickKind.REPLAY_DAILY, TopPickKind.RANDOM_DAILY ->
                     CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                 // A card that shows a photograph keeps it, and takes the same
-                // grain as the drawn ones: one texture across the row.
+                // grain as the drawn ones: one texture across the row. Its own
+                // wash is under the photograph, so the image area is a picture
+                // or a wash and never a hole: an artist card waiting on its
+                // face used to be a black rectangle for as long as the face
+                // took, which on a slow network is most of a minute.
                 TopPickKind.ARTIST_AND_SIMILAR -> {
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     ArtistCollageArt(pick.images, Modifier.fillMaxSize())
                     CardGrain(Modifier.fillMaxSize())
                 }
                 TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     ReleaseArt(pick.images.firstOrNull(), Modifier.fillMaxSize(), px = cardPx)
                     CardGrain(Modifier.fillMaxSize())
                 }
                 TopPickKind.FEATURED_ARTIST -> {
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     // The portrait at the size the card draws, with the row-size
                     // copy of it standing in if it is slow — see CoverImage.
                     LaunchedEffect(pick.images) { TopPicksDiag.coverRequested(pick.images.firstOrNull()) }
@@ -698,6 +705,7 @@ private fun TopPickCard(
                     CardGrain(Modifier.fillMaxSize())
                 }
                 else -> {
+                    CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize())
                     DialCollageArt(
                         pick.images,
                         Modifier.fillMaxSize(),
