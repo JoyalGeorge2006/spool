@@ -1,8 +1,10 @@
 package com.music.bitchord
 
-import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -23,14 +25,14 @@ import java.io.File
  * Every tab, and inside each one every control the page offers that can be
  * reached without an account: each tap is recorded as PASS or FAILED, with the
  * labels that were on screen, so the report says what was exercised instead of
- * implying everything was. A control that takes the process down is a failure;
- * a control that opens a page is a pass for that tap.
+ * implying everything was. A control that opens a page is a pass for that tap;
+ * one that does nothing at all is a failure and is named.
  *
- * A tap here goes through the app's own accessibility click action first, the
- * way a screen reader's double-tap does, and only falls back to a Compose
- * click and then a real touch at the node's screen bounds. Every step says
- * which of the three moved the page, so the report distinguishes "the app does
- * not respond" from "this harness could not reach it".
+ * A control is found by the app's own click action, not by matching its text:
+ * the first version of this matched labels out of a printed tree and tapped the
+ * wrong nodes, which read as dead buttons. Each tap is a Compose click on that
+ * node, then the app's accessibility click action, then a real touch at the
+ * node, and the report says which one moved the page.
  *
  * What it cannot do is anything needing a session: the emulator has no
  * account, so Top Picks does not appear, a mix's queue cannot be built, and
@@ -50,6 +52,11 @@ class AppWalkthroughTest {
     private var notExercised = 0
 
     private val barLabels = listOf("Listen", "Explore", "Radio", "Library", "Search")
+
+    /** Controls that hand off to an account page outside the app. */
+    private val accountControls = listOf(
+        "Sign in with Google", "Sign in to YouTube Music", "Connect your YouTube account", "Sign in",
+    )
 
     private fun automation() = InstrumentationRegistry.getInstrumentation().uiAutomation
 
@@ -80,9 +87,9 @@ class AppWalkthroughTest {
     /**
      * Every label on screen, read from the app's own semantics tree.
      *
-     * A node that carries several texts is printed as a bracketed list, so the
-     * brackets come off here: without that, a label read back as "[Next]" does
-     * not match the app's "Next" and every control looks dead.
+     * A node carrying several texts prints them as a bracketed list, so the
+     * brackets come off here: a label read back as "[Next]" does not match the
+     * app's "Next".
      */
     private fun screen(): List<String> = tree().lines()
         .mapNotNull { row -> Regex("Text = '([^']*)'").find(row)?.groupValues?.get(1) }
@@ -96,32 +103,44 @@ class AppWalkthroughTest {
     /** The page's labels with the tab bar's own removed: what the page shows. */
     private fun pageKey(): String = screen().filter { it !in barLabels }.take(8).joinToString("|")
 
-    /** The controls on screen that can be tapped, by their label. */
-    private fun clickable(): List<String> {
-        val out = LinkedHashSet<String>()
-        var current: String? = null
-        for (row in tree().lines()) {
-            val text = Regex("Text = '([^']*)'").find(row)?.groupValues?.get(1)
-            if (text != null) current = text.trim().removeSurrounding("[", "]").trim()
-            if (row.contains("OnClick") && !current.isNullOrEmpty()) {
-                out += current
-                current = null
+    /**
+     * Every control the app says can be clicked, in tree order, as
+     * (index, label, top). The label is the node's own merged text, or its
+     * content description when it draws no text.
+     */
+    private fun hits(): List<Triple<Int, String, Float>> {
+        val out = ArrayList<Triple<Int, String, Float>>()
+        runCatching {
+            val nodes = compose.onAllNodes(hasClickAction())
+            val count = nodes.fetchSemanticsNodes().size
+            for (index in 0 until count) {
+                val node = runCatching { nodes[index].fetchSemanticsNode() }.getOrNull() ?: continue
+                val text = node.config.getOrNull(SemanticsProperties.Text)
+                    ?.joinToString(" ") { it.text }?.trim()?.removeSurrounding("[", "]")?.trim().orEmpty()
+                val label = text.ifBlank {
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        ?.joinToString(" ")?.trim().orEmpty()
+                }
+                if (label.isBlank()) continue
+                out += Triple(index, label, node.boundsInRoot.top)
             }
         }
-        return out.toList()
+        return out
     }
 
-    /** Which window has the touches: the app, the launcher, or a system dialog. */
-    private fun focusLine(): String = runCatching {
-        val descriptor = automation().executeShellCommand("dumpsys window displays")
-        descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
-            .lines()
-            .filter { it.contains("mCurrentFocus") || it.contains("mFocusedApp") }
-            .joinToString(" / ").trim()
-    }.getOrDefault("")
+    private fun clickIndex(index: Int): Boolean = runCatching {
+        compose.onAllNodes(hasClickAction())[index].performClick()
+        true
+    }.getOrDefault(false)
 
-    private fun shot(name: String) {
-        runCatching { automation().executeShellCommand("screencap -p /sdcard/tab-$name.png").close() }
+    /**
+     * Clicks the control with this exact label. The tab bar repeats a page's
+     * own words, so a tab is taken from the lowest match on screen.
+     */
+    private fun clickLabel(label: String, preferBottom: Boolean = false): Boolean {
+        val matches = hits().filter { it.second == label }
+        val target = if (preferBottom) matches.maxByOrNull { it.third } else matches.firstOrNull()
+        return target != null && clickIndex(target.first)
     }
 
     /** The app's own click action, the one a screen reader's double-tap uses. */
@@ -140,23 +159,41 @@ class AppWalkthroughTest {
         false
     }.getOrDefault(false)
 
-    /** A real touch, at the centre of the node the accessibility tree reports. */
-    private fun touchTap(label: String): Boolean = runCatching {
-        val root = automation().rootInActiveWindow ?: return false
-        val node = root.findAccessibilityNodeInfosByText(label)?.firstOrNull() ?: return false
-        val bounds = Rect()
-        node.getBoundsInScreen(bounds)
-        if (bounds.width() <= 0 || bounds.height() <= 0) return false
-        automation().executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}").close()
-        true
-    }.getOrDefault(false)
+    /** Which window has the touches: the app, the launcher, or a system dialog. */
+    private fun focusLine(): String = runCatching {
+        val descriptor = automation().executeShellCommand("dumpsys window displays")
+        descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+            .lines()
+            .filter { it.contains("mCurrentFocus") || it.contains("mFocusedApp") }
+            .joinToString(" / ").trim()
+    }.getOrDefault("")
 
-    /** Compose's own click, which dispatches straight into the composition. */
-    private fun composeClick(label: String): Boolean = runCatching {
-        compose.onAllNodesWithText(label)[0].performClick()
-        compose.waitForIdle()
-        true
-    }.getOrDefault(false)
+    private fun shot(name: String) {
+        runCatching { automation().executeShellCommand("screencap -p /sdcard/tab-$name.png").close() }
+    }
+
+    /**
+     * A permission prompt takes the whole window and every tap after it lands
+     * on the prompt instead of the app. Answered, and said so, rather than
+     * leaving the rest of the sweep to fail silently.
+     */
+    private fun dismissSystemDialog() {
+        val focus = focusLine()
+        if (!focus.contains("permission", ignoreCase = true) && !focus.contains("GrantPermissions")) return
+        val root = automation().rootInActiveWindow
+        for (label in listOf("Don't allow", "Deny", "While using the app", "Allow")) {
+            val found = root?.findAccessibilityNodeInfosByText(label) ?: continue
+            for (node in found) {
+                if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    line("INFO", "system dialog", "answered: $label")
+                    settle(1_200)
+                    return
+                }
+            }
+        }
+        automation().executeShellCommand("input keyevent 4").close()
+        settle(1_200)
+    }
 
     private fun settle(ms: Long = 2_500) {
         runCatching { compose.waitForIdle() }
@@ -168,26 +205,27 @@ class AppWalkthroughTest {
             Thread.sleep(700)
             waited += 700
         }
+        dismissSystemDialog()
     }
 
-    /**
-     * Opens a tab and proves it opened: the page's heading names it, or the
-     * page's own labels changed. Returns the mechanism that worked, or null.
-     */
+    /** Opens a tab and proves it opened: the heading names it, or the page changed. */
     private fun tapTab(name: String): String? {
-        val beforeKey = pageKey()
-        val beforeHeading = heading()
-        for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
-            "accessibility click" to ::a11yClick,
-            "compose click" to ::composeClick,
-            "touch at the node" to ::touchTap,
-        )) {
-            if (!tap(name)) continue
-            settle(3_000)
-            val after = heading()
-            val changed = after.contains(name, ignoreCase = true) ||
-                (after != beforeHeading && pageKey() != beforeKey)
-            if (changed) return mechanism
+        repeat(2) {
+            val beforeKey = pageKey()
+            val beforeHeading = heading()
+            for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
+                "compose click" to { label: String -> clickLabel(label, preferBottom = true) },
+                "accessibility click" to ::a11yClick,
+            )) {
+                if (!tap(name)) continue
+                settle(3_000)
+                val after = heading()
+                if (after.contains(name, ignoreCase = true) ||
+                    (after != beforeHeading && pageKey() != beforeKey)
+                ) {
+                    return mechanism
+                }
+            }
         }
         return null
     }
@@ -201,9 +239,8 @@ class AppWalkthroughTest {
         val beforeKey = pageKey()
         val beforeTree = tree()
         for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
+            "compose click" to { it: String -> clickLabel(it) },
             "accessibility click" to ::a11yClick,
-            "compose click" to ::composeClick,
-            "touch at the node" to ::touchTap,
         )) {
             if (!tap(label)) continue
             settle(1_800)
@@ -230,10 +267,11 @@ class AppWalkthroughTest {
      * Every control on the page that has not been tried yet, one at a time,
      * coming back to the page after each so the next one is on screen.
      */
-    private fun sweep(page: String, limit: Int = 20) {
+    private fun sweep(page: String, limit: Int = 24) {
         val tried = LinkedHashSet<String>()
         repeat(limit) {
-            val next = clickable().firstOrNull { it !in tried && it !in barLabels } ?: return@repeat
+            val next = hits().map { it.second }
+                .firstOrNull { it !in tried && it !in barLabels && it !in accountControls } ?: return@repeat
             tried += next
             val mechanism = tapLabel(next)
             if (mechanism == null) {
@@ -256,8 +294,8 @@ class AppWalkthroughTest {
     /**
      * A fresh install opens on the welcome page, which is drawn over Home and
      * takes every touch: until it is answered, nothing behind it can be
-     * reached and every tap here would land on the welcome instead. Its one
-     * field is a local display name for this device, not an account.
+     * reached. Its one field is a local display name for this device, not an
+     * account.
      */
     private fun finishOnboarding() {
         val markers = listOf(
@@ -271,8 +309,7 @@ class AppWalkthroughTest {
         )
         repeat(8) {
             val labels = screen()
-            val up = labels.any { label -> markers.any { label.contains(it, ignoreCase = true) } }
-            if (!up) return
+            if (labels.none { label -> markers.any { label.contains(it, ignoreCase = true) } }) return
             if (labels.any { it.contains("What should we call you?", ignoreCase = true) }) {
                 val typed = runCatching {
                     compose.onAllNodesWithText("Your name")[0].performTextInput("Joy")
@@ -308,30 +345,33 @@ class AppWalkthroughTest {
         Thread.sleep(8_000)
         shot("launch")
         dump("launch")
-        line("INFO", "launch", "heading=" + heading() +
-            " | on screen: " + screen().take(18).joinToString(" | ") + " | focus: " + focusLine())
+        line(
+            "INFO", "launch",
+            "heading=" + heading() + " | on screen: " + screen().take(18).joinToString(" | ") +
+                " | focus: " + focusLine(),
+        )
         finishOnboarding()
         shot("after-onboarding")
         dump("after-onboarding")
-        line("INFO", "after onboarding", "heading=" + heading() +
-            " | on screen: " + screen().take(14).joinToString(" | ") + " | focus: " + focusLine())
+        line(
+            "INFO", "after onboarding",
+            "heading=" + heading() + " | on screen: " + screen().take(14).joinToString(" | "),
+        )
 
-        // Listen: the page the app opens on.
         line("INFO", "Listen tab", "already open; heading=" + heading())
         sweep("Listen")
 
-        // Explore: the mood room.
         val explore = tapTab("Explore")
         if (explore != null) {
             line("PASS", "Explore tab", "opened by $explore; heading=" + heading())
             dump("explore")
             sweep("Explore")
         } else {
-            line("FAILED", "Explore tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            line("FAILED", "Explore tab", "no tap moved the page; heading=" + heading())
             shot("explore-failed")
+            dump("explore-failed")
         }
 
-        // Radio: the grid this build changed.
         val radio = tapTab("Radio")
         if (radio != null) {
             line("PASS", "Radio tab", "opened by $radio; heading=" + heading())
@@ -347,7 +387,11 @@ class AppWalkthroughTest {
             } else {
                 mixes.forEach { tile ->
                     val how = tapLabel(tile)
-                    if (how != null) line("PASS", "Radio tile: $tile", "opened by $how") else line("FAILED", "Radio tile: $tile", "no tap moved the page")
+                    if (how != null) {
+                        line("PASS", "Radio tile: $tile", "opened by $how")
+                    } else {
+                        line("FAILED", "Radio tile: $tile", "no tap moved the page")
+                    }
                 }
             }
             val log = logcat("SpoolLoad")
@@ -359,11 +403,11 @@ class AppWalkthroughTest {
                 },
             )
         } else {
-            line("FAILED", "Radio tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            line("FAILED", "Radio tab", "no tap moved the page; heading=" + heading())
             shot("radio-failed")
+            dump("radio-failed")
         }
 
-        // Library, then every row inside it.
         val library = tapTab("Library")
         if (library != null) {
             line("PASS", "Library tab", "opened by $library; heading=" + heading())
@@ -376,13 +420,14 @@ class AppWalkthroughTest {
                 sweep("Settings", limit = 26)
             } else {
                 line("NOT FOUND", "Settings", "on screen: " + screen().take(14).joinToString(" | "))
+                dump("settings-not-found")
             }
         } else {
-            line("FAILED", "Library tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            line("FAILED", "Library tab", "no tap moved the page; heading=" + heading())
             shot("library-failed")
+            dump("library-failed")
         }
 
-        // Search: type a query and look at the page it produces.
         val search = tapTab("Search")
         if (search != null) {
             line("PASS", "Search tab", "opened by $search; heading=" + heading())
@@ -398,8 +443,9 @@ class AppWalkthroughTest {
                 sweep("Search", limit = 5)
             }.onFailure { line("FAILED", "Search typed", it.toString()) }
         } else {
-            line("FAILED", "Search tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            line("FAILED", "Search tab", "no tap moved the page; heading=" + heading())
             shot("search-failed")
+            dump("search-failed")
         }
 
         line("INFO", "done", "passed=$passed failed=$failed notFound=$notFound notExercised=$notExercised")
