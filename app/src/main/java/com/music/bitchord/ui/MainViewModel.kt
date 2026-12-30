@@ -2226,7 +2226,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * A visit whose earlier load failed asks again, as Explore does.
      */
     fun onMixesShown() {
-        if (!_signedIn.value) return
+        if (!_signedIn.value) {
+            // Said out loud, because "the Radio page has no mixes" and "the
+            // Radio page never asked" look the same from the outside, and the
+            // diagnostics are the only place that difference is visible.
+            com.music.bitchord.data.LoadMarks.note("radio.mixes", "skipped: signed out")
+            return
+        }
         if (!mixesRequested || mixesRequestedFor != listenerKey() || _mixes.value is UiState.Error) {
             loadMixes()
         }
