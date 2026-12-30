@@ -308,6 +308,7 @@ object TopPicks {
         onPass?.invoke(assembleSlots(slots))
         lastBuildPartial = false
         val startedAt = System.currentTimeMillis()
+        val netBefore = Http.Counters.snapshot()
         val historyAnswer = async { YtMusicRepository.recentHistory() }
         // Stamped where the mixes actually finish, not where they are read.
         var mixesFinishedAt = 0L
@@ -451,6 +452,15 @@ object TopPicks {
         // than a day of a row that is missing a card.
         lastBuildPartial = incomplete(pages, historyResult, mixesResult, signedIn)
         timed("total", startedAt)
+        // What the row cost, in requests and bytes, counted by the one client
+        // every request goes through. The window is the build's own: anything
+        // else the app fetched while it ran - a track streaming, a face from
+        // Apple - is in these numbers too, which is why the line says so.
+        val net = Http.Counters.snapshot() - netBefore
+        TopPicksDiag.mark(
+            "net",
+            "requests=${net.requests} bytes=${net.bytes} failed=${net.failures} (whole app, build window)",
+        )
         // Borrowed covers are real song and playlist art only. Mix thumbnails
         // (My Supermix and the like) carry text and are never borrowed.
         // Live covers first, then what this device has actually been shown

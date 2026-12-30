@@ -108,6 +108,58 @@ object Http {
     // ---- End temporary instrumentation ----------------------------------
 
     /**
+     * What this app's network did: requests, the bytes they declared, and the
+     * ones that failed.
+     *
+     * Counted always. A number that only exists while someone remembered to
+     * flip a switch is the number nobody has when the row is slow on the
+     * phone that has the problem. The cost is one atomic increment per request
+     * and the response's own content length: no body wrapping, no logging, so
+     * it can stay on in a release build.
+     */
+    object Counters {
+        private val requests = AtomicLong()
+        private val bytes = AtomicLong()
+        private val failures = AtomicLong()
+
+        data class Snapshot(val requests: Long, val bytes: Long, val failures: Long) {
+            operator fun minus(other: Snapshot) =
+                Snapshot(requests - other.requests, bytes - other.bytes, failures - other.failures)
+        }
+
+        fun snapshot() = Snapshot(requests.get(), bytes.get(), failures.get())
+
+        fun request() {
+            requests.incrementAndGet()
+        }
+
+        fun received(bytesRead: Long) {
+            if (bytesRead > 0) bytes.addAndGet(bytesRead)
+        }
+
+        fun failed() {
+            failures.incrementAndGet()
+        }
+    }
+
+    private val counterInterceptor = okhttp3.Interceptor { chain ->
+        Counters.request()
+        val response = try {
+            chain.proceed(chain.request())
+        } catch (e: java.io.IOException) {
+            Counters.failed()
+            throw e
+        }
+        // The declared length is free; a chunked body that declares none is
+        // counted as no bytes rather than wrapped, because wrapping every body
+        // to count it is what made the old instrumentation too expensive to
+        // leave on.
+        Counters.received(response.body?.contentLength() ?: -1L)
+        if (!response.isSuccessful) Counters.failed()
+        response
+    }
+
+    /**
      * Adds the WebDAV Basic credential to requests aimed at the configured
      * server, so both PROPFIND listings and ExoPlayer's media fetches (which
      * share this client via OkHttpDataSource) authenticate the same way.
@@ -136,6 +188,7 @@ object Http {
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+        .addInterceptor(counterInterceptor)
         .addInterceptor(webDavInterceptor)
         .apply { if (USAGE_LOGGING_ENABLED) addNetworkInterceptor(usageInterceptor) }
         .build()
