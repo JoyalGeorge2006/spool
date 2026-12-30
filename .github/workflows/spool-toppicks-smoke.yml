@@ -77,6 +77,10 @@ jobs:
         ( adb logcat -v time > /tmp/logcat.txt 2>&1 & )
         timeout 600 adb shell am instrument -w -r -e class com.music.bitchord.TopPicksSmokeTest "$RUNNER" > proof/instrument.txt 2>&1 || true
         grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt || true
+        # The whole-app pass: every screen and control that does not need an account.
+        timeout 1800 adb shell am instrument -w -r -e class com.music.bitchord.AppWalkthroughTest "$RUNNER" > proof/walk.txt 2>&1 || true
+        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/walk.txt >> proof/apks.txt || true
+        adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/walk-report.txt proof/walk-report.txt >> proof/pull.txt 2>&1 || true
         adb shell "run-as app.spool.music.dev cat /sdcard/Android/data/app.spool.music.dev/files/diag/startup.txt" > proof/startup.txt 2>&1 || true
         adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/ proof/diag/ >> proof/pull.txt 2>&1 || true
         adb shell screencap -p /sdcard/final.png > /dev/null 2>&1 || true
