@@ -77,10 +77,16 @@ class AppWalkthroughTest {
         runCatching { diag("tree-$name.txt").writeText(tree()) }
     }
 
-    /** Every label on screen, read from the app's own semantics tree. */
+    /**
+     * Every label on screen, read from the app's own semantics tree.
+     *
+     * A node that carries several texts is printed as a bracketed list, so the
+     * brackets come off here: without that, a label read back as "[Next]" does
+     * not match the app's "Next" and every control looks dead.
+     */
     private fun screen(): List<String> = tree().lines()
-        .mapNotNull { row -> Regex("Text = '([^']+)'").find(row)?.groupValues?.get(1) }
-        .map { it.trim() }
+        .mapNotNull { row -> Regex("Text = '([^']*)'").find(row)?.groupValues?.get(1) }
+        .map { it.trim().removeSurrounding("[", "]").trim() }
         .filter { it.isNotEmpty() }
         .distinct()
 
@@ -95,8 +101,8 @@ class AppWalkthroughTest {
         val out = LinkedHashSet<String>()
         var current: String? = null
         for (row in tree().lines()) {
-            val text = Regex("Text = '([^']+)'").find(row)?.groupValues?.get(1)
-            if (text != null) current = text.trim()
+            val text = Regex("Text = '([^']*)'").find(row)?.groupValues?.get(1)
+            if (text != null) current = text.trim().removeSurrounding("[", "]").trim()
             if (row.contains("OnClick") && !current.isNullOrEmpty()) {
                 out += current
                 current = null
@@ -155,6 +161,13 @@ class AppWalkthroughTest {
     private fun settle(ms: Long = 2_500) {
         runCatching { compose.waitForIdle() }
         Thread.sleep(ms)
+        // A screen mid-transition can read back with no labels at all; give it
+        // a moment rather than treating that as "the tap did nothing".
+        var waited = 0L
+        while (tree().isBlank() && waited < 6_000) {
+            Thread.sleep(700)
+            waited += 700
+        }
     }
 
     /**
@@ -247,11 +260,20 @@ class AppWalkthroughTest {
      * field is a local display name for this device, not an account.
      */
     private fun finishOnboarding() {
+        val markers = listOf(
+            "What should we call you?",
+            "Millions of songs",
+            "stream on spool",
+            "Friends see this when you Listen Together",
+        )
+        val buttons = listOf(
+            "Next", "Continue", "Get started", "Start listening", "Done", "Skip", "Not now", "Maybe later",
+        )
         repeat(8) {
             val labels = screen()
-            val asked = labels.any { it.contains("What should we call you?", ignoreCase = true) }
-            if (!asked && labels.firstOrNull() == "Listen" && heading() == "Listen") return
-            if (asked) {
+            val up = labels.any { label -> markers.any { label.contains(it, ignoreCase = true) } }
+            if (!up) return
+            if (labels.any { it.contains("What should we call you?", ignoreCase = true) }) {
                 val typed = runCatching {
                     compose.onAllNodesWithText("Your name")[0].performTextInput("Joy")
                 }.isSuccess || runCatching {
@@ -263,14 +285,13 @@ class AppWalkthroughTest {
                 settle(1_500)
                 line("INFO", "onboarding name", "typed=$typed; on screen: " + screen().take(6).joinToString(" | "))
             }
-            val button = listOf("Next", "Continue", "Get started", "Start listening", "Done", "Skip", "Not now")
-                .firstOrNull { name -> labels.any { it.equals(name, ignoreCase = true) } }
+            val button = buttons.firstOrNull { name -> labels.any { it.equals(name, ignoreCase = true) } }
             if (button == null) {
-                line("INFO", "onboarding", "no button to answer; on screen: " + labels.take(10).joinToString(" | "))
+                line("INFO", "onboarding", "no button to answer; on screen: " + labels.take(12).joinToString(" | "))
                 return
             }
             val how = tapLabel(button)
-            line("INFO", "onboarding", "$button -> $how; on screen: " + screen().take(8).joinToString(" | "))
+            line("INFO", "onboarding", "$button -> $how; on screen: " + screen().take(10).joinToString(" | "))
             if (how == null) return
             settle(2_500)
         }
