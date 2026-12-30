@@ -511,6 +511,27 @@ private fun CollageCell(
 /** What a card says: the small coloured line, the title, and an optional line under it. */
 internal class CardText(val eyebrow: String, val title: String, val subtitle: String)
 
+/**
+ * What a place says while the row is still resolving it.
+ *
+ * A pending place carries its kind and nothing else: no artist, no release, no
+ * mix. Every kind it can be still has a name of its own, so the card says that
+ * name rather than drawing nothing; a kind that already knows its name - the
+ * stations, a mood - keeps the one it would draw anyway.
+ */
+@Composable
+internal fun pendingCardText(pick: TopPick, listenerName: String?): CardText = when (pick.kind) {
+    TopPickKind.LATEST_RELEASE ->
+        CardText(eyebrow = "", title = stringResource(Res.string.top_pick_new_release), subtitle = "")
+    TopPickKind.NEW_RELEASE_MIX ->
+        CardText(eyebrow = "", title = stringResource(Res.string.top_pick_new_release_mix), subtitle = "")
+    TopPickKind.ARTIST_AND_SIMILAR ->
+        CardText(eyebrow = "", title = stringResource(Res.string.top_pick_similar_artists), subtitle = "")
+    TopPickKind.FEATURED_ARTIST ->
+        CardText(eyebrow = "", title = stringResource(Res.string.top_pick_featured_artist), subtitle = "")
+    else -> cardText(pick, listenerName)
+}
+
 @Composable
 internal fun cardText(pick: TopPick, listenerName: String?): CardText {
     val artist = pick.artistName.orEmpty()
@@ -592,17 +613,19 @@ private fun TopPickCard(
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
 ) {
-    // A reserved place: the row's frame, drawn empty, while the card it holds a
-    // place for is still being resolved. Nothing provisional is painted here,
-    // so there is nothing to swap out when the card arrives.
+    // A reserved place still draws. Its own palette wash from the first frame,
+    // and the name of the thing it is holding a place for, so a place waiting on
+    // its artist page reads as a card on its way rather than as a hole in the
+    // row. An empty rounded rectangle is what it used to be, and an empty
+    // rectangle is not a card.
     if (pick.pending) {
-        Box(
-            modifier
-                .aspectRatio(TOP_PICK_RATIO)
-                .clip(TopPickShape)
-                .thumbnailBorder(TopPickShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .testTag("top-pick-card"),
+        CoverTile(
+            modifier = modifier.testTag("top-pick-card"),
+            ratio = TOP_PICK_RATIO,
+            wash = { CardArt(cardPalette(pick.kind, pick.mood), Modifier.fillMaxSize()) },
+            caption = {
+                CardCaption(pendingCardText(pick, listenerName), Modifier.align(Alignment.BottomStart))
+            },
         )
         return
     }

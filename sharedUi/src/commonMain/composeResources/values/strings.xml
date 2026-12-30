@@ -229,6 +229,13 @@
     <string name="top_pick_your_station">Your Station</string>
     <string name="top_pick_discovery_station">Discovery Station</string>
     <string name="top_pick_new_from">New from %1$s</string>
+    <!-- The name a place carries while the row is still resolving it: a card
+         that has its place but not yet its artist or its release still says
+         what it is, rather than drawing an empty box. -->
+    <string name="top_pick_new_release">New release</string>
+    <string name="top_pick_new_release_mix">New Release Mix</string>
+    <string name="top_pick_similar_artists">Similar artists</string>
+    <string name="top_pick_featured_artist">Featured artist</string>
     <string name="mood_energy">Energy</string>
     <string name="mood_energy_line">High-voltage tracks to keep you moving.</string>
     <string name="mood_relax">Relax</string>
