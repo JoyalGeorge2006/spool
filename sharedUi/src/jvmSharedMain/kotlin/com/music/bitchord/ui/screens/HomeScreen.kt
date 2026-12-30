@@ -211,6 +211,8 @@ fun HomeScreen(
     listenerName: String? = null,
     onTopPickClick: ((TopPick, String) -> Unit)? = null,
     onTopPickLongPress: ((TopPick) -> Unit)? = null,
+    /** The places the Top Picks row can see, so their stations are prepared on approach. */
+    onTopPickApproach: ((List<Int>) -> Unit)? = null,
     /** A Find Your Mood tile, and its name. The shelf is only drawn when this is set. */
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
     /** The For you chip: plays the listener's own station, with the chip's label. */
@@ -341,6 +343,7 @@ fun HomeScreen(
                             listenerName = listenerName,
                             onClick = onTopPickClick,
                             onLongPress = onTopPickLongPress,
+                            onApproach = onTopPickApproach ?: {},
                         )
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton()

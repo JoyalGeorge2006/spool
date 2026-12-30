@@ -51,6 +51,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.gestures.ScrollableState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import com.music.bitchord.ui.AppUi
 import androidx.compose.ui.Alignment
@@ -214,6 +215,14 @@ internal fun TopPicksShelf(
     /** The card, and the title it was showing — the station's name for the queue. */
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
+    /**
+     * The places the row can see and the ones just behind them, as it scrolls.
+     *
+     * The caller prepares those stations. A card is asked for on approach, not
+     * on arrival: asking when it appears is what left a card blank for the
+     * length of its own queue request the moment it was scrolled to.
+     */
+    onApproach: (List<Int>) -> Unit = {},
 ) {
     val rowState = rememberLazyListState()
     // Two marks for the row's own part of a launch, on the same clock the rest
@@ -232,6 +241,16 @@ internal fun TopPicksShelf(
     LaunchedEffect(rowState, hasClip) {
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
+    }
+    // What the row can see, plus the two places behind it, reported once per
+    // change: the row that is coming is prepared before it arrives.
+    LaunchedEffect(rowState, picks.size) {
+        snapshotFlow {
+            val info = rowState.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull()?.index ?: return@snapshotFlow emptyList<Int>()
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@snapshotFlow emptyList<Int>()
+            ((first - 1)..(last + 2)).filter { it >= 0 && it < picks.size }
+        }.distinctUntilChanged().collect { onApproach(it) }
     }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you))

@@ -628,6 +628,13 @@ object TopPicks {
         "${pick.kind.name}:${pick.mood?.name ?: pick.watch?.playlistId ?: pick.title}"
 
     /**
+     * The [stationKey]s of the places at [indexes], for a caller that knows which
+     * cards are on screen rather than which stations exist.
+     */
+    fun prepareKeysFor(row: List<TopPick>, indexes: Collection<Int>): Set<String> =
+        indexes.filter { it in row.indices }.mapTo(mutableSetOf()) { stationKey(row[it]) }
+
+    /**
      * At most the two personal/discovery metadata queues, in parallel, bounded per request.
      *
      * [ceilingMillis] is how long one station may hold up the row. The caller
@@ -653,6 +660,15 @@ object TopPicks {
          * once per build at most, and only from the saved row to the built one.
          */
         onlyFillEmpty: Boolean = false,
+        /**
+         * The places to prepare, by [stationKey]: the cards on screen and the
+         * ones about to be, never the whole row.
+         *
+         * Preparing every station at once spent a queue request per card, most
+         * of them for places nobody had scrolled to. Null prepares the row
+         * (the saved-row fill path, which has no scroll position to go by).
+         */
+        keys: Set<String>? = null,
     ): List<TopPick> = coroutineScope {
         val fresh = picks.map { pick ->
             preparedCovers[stationKey(pick)]
@@ -674,6 +690,7 @@ object TopPicks {
                 // each, for a picture nothing draws.
                 pick.kind == TopPickKind.MOOD -> pick
                 !pick.isPreparedStation || pick.preparedSongs.isNotEmpty() -> pick
+                keys != null && stationKey(pick) !in keys -> pick
                 // A station that misses the ceiling keeps whatever cover the
                 // row already lent it. Dropping to an empty tile is what left
                 // nine grey squares on a slow connection.

@@ -2852,7 +2852,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 if (stored.picks.any { it.images.isEmpty() }) {
-                    val filled = fillLateStations(stored.picks) { current() }
+                    val filled = fillLateStations(stored.picks, keys = null) { current() }
                     if (filled !== stored.picks && current()) {
                         withContext(Dispatchers.IO) { saveRow(filled) }
                     }
@@ -2911,9 +2911,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the same emit the stored path uses fills them in — then the row
             // is saved again, so the next cold start opens with their covers
             // already in hand rather than re-resolving them.
+            // Only the places the row can actually show are prepared with it:
+            // the cards at rest and the one behind them. Everything further
+            // along is asked for as it is approached, by the row itself.
+            val atRest = TopPicks.prepareKeysFor(picks, 0 until TOP_PICKS_AT_REST)
+            topPicksPreparedKeys = atRest.toMutableSet()
             val prepared = TopPicks.prepareStations(
                 picks,
                 onProgress = if (rowOnScreen) null else { snapshot -> if (current()) _topPicks.value = snapshot },
+                keys = atRest,
             )
             if (!current()) return@launch
             if (prepared != picks || rowOnScreen) {
@@ -2929,7 +2935,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // A station that missed the ceiling above keeps going here, with no
             // ceiling, and its tile fills the moment its own art lands instead
             // of staying grey until the next hour's build.
-            val late = fillLateStations(prepared) { current() }
+            val late = fillLateStations(prepared, atRest) { current() }
             if (late != prepared && current()) {
                 withContext(Dispatchers.IO) {
                     runCatching {
@@ -2984,12 +2990,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * time a station settles, so a tile fills in place. A row that is already
      * covered costs one pass with no requests.
      */
-    private suspend fun fillLateStations(row: List<TopPick>, current: () -> Boolean): List<TopPick> {
+    private suspend fun fillLateStations(
+        row: List<TopPick>,
+        keys: Set<String>,
+        current: () -> Boolean,
+    ): List<TopPick> {
         val late = TopPicks.prepareStations(
             row,
             ceilingMillis = 30_000L,
             onProgress = { snapshot -> if (current()) _topPicks.value = snapshot },
             onlyFillEmpty = true,
+            keys = keys,
         )
         if (!current()) return row
         if (late != row) _topPicks.value = late
@@ -2998,6 +3009,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The hour the row on screen was built in, e.g. `2026-10-21T15`. */
     private var topPicksSlotShown: String? = null
+
+    /**
+     * How many places are prepared with the row, before it is on screen: the
+     * cards at rest on a phone, and the one behind them.
+     */
+    private val TOP_PICKS_AT_REST = 3
+
+    /** The places this row has already asked for a queue, so none is asked twice. */
+    private var topPicksPreparedKeys: MutableSet<String> = mutableSetOf()
+
+    /**
+     * Prepare the stations for the places the row is showing or about to show.
+     *
+     * The row calls this as it scrolls. A place is asked for on approach, not on
+     * arrival, so a card that comes into view already has its queue in flight
+     * instead of sitting blank until a request that only started when it
+     * appeared comes back. A place is asked for once.
+     */
+    fun prepareTopPickPlaces(indexes: List<Int>) {
+        val row = _topPicks.value ?: return
+        if (indexes.isEmpty()) return
+        val missing = TopPicks.prepareKeysFor(row, indexes) - topPicksPreparedKeys
+        if (missing.isEmpty()) return
+        topPicksPreparedKeys += missing
+        viewModelScope.launch(Dispatchers.Default) {
+            val prepared = runCatching {
+                TopPicks.prepareStations(
+                    row,
+                    ceilingMillis = 30_000L,
+                    onlyFillEmpty = true,
+                    keys = missing,
+                )
+            }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main.immediate) {
+                // Merge into the row as it is now, by place: a pass that landed
+                // while this one was in flight is not overwritten by it.
+                val now = _topPicks.value ?: return@withContext
+                if (now.size != row.size) return@withContext
+                var changed = false
+                val merged = now.mapIndexed { index, pick ->
+                    val next = prepared.getOrNull(index)
+                    if (next != null && next !== pick && next.images.isNotEmpty()) {
+                        changed = true
+                        next
+                    } else {
+                        pick
+                    }
+                }
+                if (changed) {
+                    _topPicks.value = merged
+                    com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
+                }
+            }
+        }
+    }
 
     /** When the row on screen was saved, in epoch milliseconds; 0 when none is. */
     private var topPicksSavedAt: Long = 0L

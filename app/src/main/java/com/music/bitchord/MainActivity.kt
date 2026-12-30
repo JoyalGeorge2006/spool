@@ -3883,6 +3883,7 @@ private fun BitChordApp(
                                 // paletteMode: this call sits outside that block.
                                 materialYouCovers = AppSettings.paletteMode.collectAsStateWithLifecycle().value ==
                                     com.music.bitchord.data.settings.PaletteMode.MATERIAL_YOU,
+                                onTopPickApproach = viewModel::prepareTopPickPlaces,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
