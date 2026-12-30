@@ -208,9 +208,23 @@ class AppWalkthroughTest {
         dismissSystemDialog()
     }
 
+    /** Closes anything left open over the page, and comes back if that left the app. */
+    private fun clearSheet() {
+        automation().executeShellCommand("input keyevent 4").close()
+        settle(1_400)
+        if (!focusLine().contains(context.packageName)) {
+            automation().executeShellCommand(
+                "am start -n ${context.packageName}/com.music.bitchord.MainActivity",
+            ).close()
+            settle(6_000)
+        }
+    }
+
     /** Opens a tab and proves it opened: the heading names it, or the page changed. */
     private fun tapTab(name: String): String? {
-        repeat(2) {
+        repeat(2) { attempt ->
+            // A sheet left open by an earlier tap covers the bar with a scrim.
+            if (attempt > 0) clearSheet()
             val beforeKey = pageKey()
             val beforeHeading = heading()
             for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
@@ -250,16 +264,25 @@ class AppWalkthroughTest {
         return null
     }
 
-    /** Back to the page the sweep is on, without leaving the app if it can be helped. */
+    /**
+     * Back to the page the sweep is on, without leaving the app if it can be
+     * helped. Repeated, because one control can open a page and its sheet, and
+     * a sheet left up puts a scrim over everything: the page is still drawn
+     * underneath, so the next control reads as dead when it is only covered.
+     */
     private fun back(page: String) {
-        automation().executeShellCommand("input keyevent 4").close()
-        settle(1_500)
-        if (!focusLine().contains(context.packageName)) {
-            line("FAILED", "$page: back", "the app left the foreground; focus now: " + focusLine())
-            automation().executeShellCommand(
-                "am start -n ${context.packageName}/com.music.bitchord.MainActivity",
-            ).close()
-            settle(6_000)
+        repeat(3) {
+            if (heading().contains(page, ignoreCase = true)) return
+            automation().executeShellCommand("input keyevent 4").close()
+            settle(1_400)
+            if (!focusLine().contains(context.packageName)) {
+                line("FAILED", "$page: back", "the app left the foreground; focus now: " + focusLine())
+                automation().executeShellCommand(
+                    "am start -n ${context.packageName}/com.music.bitchord.MainActivity",
+                ).close()
+                settle(6_000)
+                return
+            }
         }
     }
 
@@ -270,6 +293,7 @@ class AppWalkthroughTest {
     private fun sweep(page: String, limit: Int = 24) {
         val tried = LinkedHashSet<String>()
         repeat(limit) {
+            if (!heading().contains(page, ignoreCase = true)) back(page)
             val next = hits().map { it.second }
                 .firstOrNull { it !in tried && it !in barLabels && it !in accountControls } ?: return@repeat
             tried += next
