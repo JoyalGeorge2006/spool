@@ -77,7 +77,9 @@ class AppWalkthroughTest {
     private fun tapTab(index: Int, name: String) {
         val metrics = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics
         val x = (metrics.widthPixels * (index + 0.5f) / 5f).toInt()
-        val y = metrics.heightPixels - (metrics.density * 40).toInt()
+        // The floating bar sits just above the system's own gesture area, at
+        // about nine tenths of the window's height, not at its last pixels.
+        val y = (metrics.heightPixels * 0.92f).toInt()
         InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("input tap $x $y").close()
         compose.waitForIdle()
