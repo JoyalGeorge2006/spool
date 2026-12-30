@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -106,9 +107,11 @@ class AppWalkthroughTest {
 
     /** Which window has the touches: the app, the launcher, or a system dialog. */
     private fun focusLine(): String = runCatching {
-        val descriptor = automation().executeShellCommand("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+        val descriptor = automation().executeShellCommand("dumpsys window displays")
         descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
-            .lines().filter { it.isNotBlank() }.joinToString(" / ").trim()
+            .lines()
+            .filter { it.contains("mCurrentFocus") || it.contains("mFocusedApp") }
+            .joinToString(" / ").trim()
     }.getOrDefault("")
 
     private fun shot(name: String) {
@@ -237,6 +240,42 @@ class AppWalkthroughTest {
         }
     }
 
+    /**
+     * A fresh install opens on the welcome page, which is drawn over Home and
+     * takes every touch: until it is answered, nothing behind it can be
+     * reached and every tap here would land on the welcome instead. Its one
+     * field is a local display name for this device, not an account.
+     */
+    private fun finishOnboarding() {
+        repeat(8) {
+            val labels = screen()
+            val asked = labels.any { it.contains("What should we call you?", ignoreCase = true) }
+            if (!asked && labels.firstOrNull() == "Listen" && heading() == "Listen") return
+            if (asked) {
+                val typed = runCatching {
+                    compose.onAllNodesWithText("Your name")[0].performTextInput("Joy")
+                }.isSuccess || runCatching {
+                    compose.onAllNodesWithText("Your name")[0].performClick()
+                    settle(800)
+                    InstrumentationRegistry.getInstrumentation().sendStringSync("Joy")
+                    true
+                }.getOrDefault(false)
+                settle(1_500)
+                line("INFO", "onboarding name", "typed=$typed; on screen: " + screen().take(6).joinToString(" | "))
+            }
+            val button = listOf("Next", "Continue", "Get started", "Start listening", "Done", "Skip", "Not now")
+                .firstOrNull { name -> labels.any { it.equals(name, ignoreCase = true) } }
+            if (button == null) {
+                line("INFO", "onboarding", "no button to answer; on screen: " + labels.take(10).joinToString(" | "))
+                return
+            }
+            val how = tapLabel(button)
+            line("INFO", "onboarding", "$button -> $how; on screen: " + screen().take(8).joinToString(" | "))
+            if (how == null) return
+            settle(2_500)
+        }
+    }
+
     private fun logcat(tag: String): String {
         val descriptor: ParcelFileDescriptor = automation().executeShellCommand("logcat -d -s $tag")
         return descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
@@ -248,8 +287,13 @@ class AppWalkthroughTest {
         Thread.sleep(8_000)
         shot("launch")
         dump("launch")
-        line("INFO", "launch", "focus: " + focusLine() + " | heading=" + heading() +
-            " | on screen: " + screen().take(18).joinToString(" | "))
+        line("INFO", "launch", "heading=" + heading() +
+            " | on screen: " + screen().take(18).joinToString(" | ") + " | focus: " + focusLine())
+        finishOnboarding()
+        shot("after-onboarding")
+        dump("after-onboarding")
+        line("INFO", "after onboarding", "heading=" + heading() +
+            " | on screen: " + screen().take(14).joinToString(" | ") + " | focus: " + focusLine())
 
         // Listen: the page the app opens on.
         line("INFO", "Listen tab", "already open; heading=" + heading())

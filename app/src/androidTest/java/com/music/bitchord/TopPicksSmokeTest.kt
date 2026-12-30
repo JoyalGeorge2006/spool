@@ -42,6 +42,21 @@ class TopPicksSmokeTest {
         Thread.sleep(2_000)
     }
 
+    /** Everything the active window says, text and content descriptions alike. */
+    private fun visible(): Set<String> = runCatching {
+        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+            ?: return emptySet()
+        val out = LinkedHashSet<String>()
+        fun walk(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 40) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out += it }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out += it }
+            for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        out
+    }.getOrDefault(emptySet())
+
     @Test
     fun theAppLaunchesAndItsTwoChangedScreensSurvive() {
         val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
@@ -50,10 +65,17 @@ class TopPicksSmokeTest {
             scenario.onActivity { activity ->
                 assertTrue("the app must still be running after launch", !activity.isFinishing)
             }
+            val home = visible()
             tapTab("Radio")
             scenario.onActivity { activity ->
                 assertTrue("Radio must not take the app down", !activity.isFinishing)
             }
+            val radio = visible()
+            assertTrue(
+                "the Radio tab must change what is on screen, not just survive the tap; " +
+                    "before: " + home.take(12) + " after: " + radio.take(12),
+                radio.isNotEmpty() && radio != home,
+            )
             tapTab("Listen")
             scenario.onActivity { activity ->
                 assertTrue("Listen must not take the app down", !activity.isFinishing)

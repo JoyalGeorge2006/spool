@@ -88,10 +88,12 @@ jobs:
         RUNNER=$(adb shell pm list instrumentation | sed -n 's/^instrumentation:\([^ ]*\) .*/\1/p' | grep -i spool | head -1)
         echo "runner=$RUNNER" >> proof/apks.txt
         ( adb logcat -v time > /tmp/logcat.txt 2>&1 & )
-        timeout 600 adb shell am instrument -w -r -e class com.music.bitchord.TopPicksSmokeTest "$RUNNER" > proof/instrument.txt 2>&1 || true
-        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt 2>/dev/null || true
+        # The walkthrough answers the welcome page a fresh install opens on, so it
+        # goes first: the smoke test's taps are only real once that page is gone.
         timeout 1800 adb shell am instrument -w -r -e class com.music.bitchord.AppWalkthroughTest "$RUNNER" > proof/walk.txt 2>&1 || true
         grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/walk.txt >> proof/apks.txt 2>/dev/null || true
+        timeout 600 adb shell am instrument -w -r -e class com.music.bitchord.TopPicksSmokeTest "$RUNNER" > proof/instrument.txt 2>&1 || true
+        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt 2>/dev/null || true
         adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/ proof/diag/ >> proof/pull.txt 2>&1 || true
         cp proof/diag/walk-report.txt proof/walk-report.txt 2>/dev/null || true
         adb shell screencap -p /sdcard/final.png > /dev/null 2>&1 || true
@@ -100,6 +102,11 @@ jobs:
           adb pull "/sdcard/$f" "proof/$f" >> proof/pull.txt 2>&1 || true
         done
         adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' > proof/focus.txt 2>&1 || true
+        # The exact file the emulator installed, so the build offered to him is
+        # the build that was run, not a second build of the same commit.
+        cp "$APK" proof/ 2>/dev/null || true
+        sha256sum "$APK" 2>/dev/null | awk '{print $1}' > proof/apk.sha256 || true
+        stat -c '%s' "$APK" 2>/dev/null > proof/apk.bytes || true
         grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|has died|am_crash|SpoolLoad" /tmp/logcat.txt | tail -200 > proof/logcat-interesting.txt 2>/dev/null || true
         grep -E "radio.mixes" /tmp/logcat.txt | tail -20 > proof/radio-mixes-line.txt 2>/dev/null || true
         echo "--- proof contents"; ls -la proof
