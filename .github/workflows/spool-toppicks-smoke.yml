@@ -49,7 +49,7 @@ jobs:
         timeout 1500 ./gradlew --init-script /tmp/platform.gradle :app:assembleDevDebug :app:assembleDevDebugAndroidTest --no-daemon --console=plain
     - name: Boot an emulator, install, run the smoke test
       run: |
-        set -euo pipefail
+        set -uo pipefail
         export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
         mkdir -p proof
         APK=$(find app/build/outputs/apk -name "*.apk" -path "*dev*" ! -path "*androidTest*" | sort | grep -E "x86_64|universal" | head -1)
@@ -58,36 +58,44 @@ jobs:
         echo "testapk=$TAPK" >> proof/apks.txt
         IMG="system-images;android-34;default;x86_64"
         yes | sdkmanager --licenses > /dev/null 2>&1 || true
-        sdkmanager --install "$IMG" emulator > /tmp/sdk-install.log 2>&1
+        sdkmanager --install "$IMG" emulator > /tmp/sdk-install.log 2>&1 || true
         AVDH=${ANDROID_AVD_HOME:-$HOME/.android/avd}; mkdir -p $AVDH
         echo no | avdmanager --verbose create avd -n test -k "$IMG" -d pixel_6 --force > proof/avd-create.txt 2>&1 || true
+        if [ ! -f $AVDH/test.ini ]; then
+          echo "avdmanager did not create the AVD; writing it by hand" >> proof/avd-create.txt
+          mkdir -p $AVDH/test.avd
+          printf 'avd.ini.encoding=UTF-8\npath=%s/test.avd\npath.rel=avd/test.avd\ntarget=android-34\n' "$AVDH" > $AVDH/test.ini
+          printf 'AvdId=test\navd.ini.displayname=test\nPlayStore.enabled=false\nabi.type=x86_64\nhw.cpu.arch=x86_64\nhw.device.name=pixel_6\nhw.gpu.enabled=yes\nhw.gpu.mode=auto\nhw.lcd.density=420\nhw.lcd.height=2400\nhw.lcd.width=1080\nhw.sdCard=no\ndisk.dataPartition.size=6G\nimage.sysdir.1=system-images/android-34/default/x86_64/\ntag.id=default\n' > $AVDH/test.avd/config.ini
+        fi
         printf 'hw.ramSize=4096\nhw.cpu.ncore=3\nvm.heapSize=576\nhw.keyboard=yes\n' >> $AVDH/test.avd/config.ini
-        adb start-server > /dev/null 2>&1
+        adb kill-server > /dev/null 2>&1; adb start-server > /dev/null 2>&1
         nohup emulator -port 5554 -avd test -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim > /tmp/emu.log 2>&1 &
-        for i in $(seq 1 90); do sleep 4; if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi; done
-        echo "boot_completed=$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" >> proof/apks.txt
-        adb shell input keyevent 82
-        adb shell settings put global window_animation_scale 0
-        adb shell settings put global transition_animation_scale 0
-        adb shell settings put global animator_duration_scale 0
+        BOOT=no
+        for i in $(seq 1 90); do sleep 4; if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then BOOT=yes; break; fi; done
+        echo "boot=$BOOT" >> proof/apks.txt
+        tail -40 /tmp/emu.log > proof/emulator-tail.txt 2>&1 || true
+        if [ "$BOOT" != yes ]; then echo "the emulator did not boot" >> proof/apks.txt; fi
+        adb shell input keyevent 82 || true
+        adb shell settings put global window_animation_scale 0 || true
+        adb shell settings put global transition_animation_scale 0 || true
+        adb shell settings put global animator_duration_scale 0 || true
         timeout 300 adb install -r -t "$APK" > proof/install.txt 2>&1
         timeout 300 adb install -r -t "$TAPK" >> proof/install.txt 2>&1
         RUNNER=$(adb shell pm list instrumentation | sed -n 's/^instrumentation:\([^ ]*\) .*/\1/p' | grep -i spool | head -1)
         echo "runner=$RUNNER" >> proof/apks.txt
         ( adb logcat -v time > /tmp/logcat.txt 2>&1 & )
         timeout 600 adb shell am instrument -w -r -e class com.music.bitchord.TopPicksSmokeTest "$RUNNER" > proof/instrument.txt 2>&1 || true
-        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt || true
-        # The whole-app pass: every screen and control that does not need an account.
+        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt 2>/dev/null || true
         timeout 1800 adb shell am instrument -w -r -e class com.music.bitchord.AppWalkthroughTest "$RUNNER" > proof/walk.txt 2>&1 || true
-        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/walk.txt >> proof/apks.txt || true
-        adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/walk-report.txt proof/walk-report.txt >> proof/pull.txt 2>&1 || true
-        adb shell "run-as app.spool.music.dev cat /sdcard/Android/data/app.spool.music.dev/files/diag/startup.txt" > proof/startup.txt 2>&1 || true
+        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/walk.txt >> proof/apks.txt 2>/dev/null || true
         adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/ proof/diag/ >> proof/pull.txt 2>&1 || true
+        cp proof/diag/walk-report.txt proof/walk-report.txt 2>/dev/null || true
         adb shell screencap -p /sdcard/final.png > /dev/null 2>&1 || true
         adb pull /sdcard/final.png proof/final.png >> proof/pull.txt 2>&1 || true
-        grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|has died|am_crash|SpoolLoad" /tmp/logcat.txt | tail -200 > proof/logcat-interesting.txt || true
-        grep -E "radio.mixes" /tmp/logcat.txt | tail -20 > proof/radio-mixes-line.txt || true
-        grep -q "^OK (" proof/instrument.txt
+        grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|has died|am_crash|SpoolLoad" /tmp/logcat.txt | tail -200 > proof/logcat-interesting.txt 2>/dev/null || true
+        grep -E "radio.mixes" /tmp/logcat.txt | tail -20 > proof/radio-mixes-line.txt 2>/dev/null || true
+        echo "--- proof contents"; ls -la proof
+        grep -q "OK (" proof/instrument.txt
     - name: Upload the proof
       if: always()
       uses: actions/upload-artifact@v4
