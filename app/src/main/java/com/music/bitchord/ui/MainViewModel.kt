@@ -3089,6 +3089,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** How many songs the Replay Mix carries. A station's worth, not the whole chart. */
     private val REPLAY_MIX_SONGS = 50
 
+    /**
+     * How much history a Replay Mix needs before it is a mix at all. Below
+     * this the dial is hidden rather than shown with three songs behind it.
+     */
+    private val REPLAY_MIX_MINIMUM_SONGS = 10
+
     /** The places this row has already asked for a queue, so none is asked twice. */
     private var topPicksPreparedKeys: MutableSet<String> = mutableSetOf()
 
@@ -3226,17 +3232,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The songs the Replay Mix plays: this phone's most played this month.
+     * The songs the Replay Mix plays: this phone's most played, all time.
      *
-     * Read from the same record the Library's Replay page reads, so the mix is
-     * what he actually plays and not what an account says he plays. Empty when
-     * there is no record yet, which is what keeps the tile off a fresh install.
+     * All time, not this month: Home's Replay Daily is today's rotation, and a
+     * mix that only ever held the last thirty days would be that dial with a
+     * longer name. Read from the same record the Library's Replay page reads,
+     * so the mix is what he actually plays and not what an account says he
+     * plays. Empty when the record is too thin to be a mix, which is what keeps
+     * the tile off a fresh install rather than showing an empty dial.
      */
     suspend fun replayMixSongs(): List<Song> = try {
         withContext(Dispatchers.IO) {
-            ListeningStats.summary(ReplayPeriod.THIS_MONTH).songs
+            ListeningStats.summary(ReplayPeriod.ALL_TIME).songs
                 .take(REPLAY_MIX_SONGS)
                 .map { it.song }
+                .takeIf { it.size >= REPLAY_MIX_MINIMUM_SONGS }
+                .orEmpty()
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
