@@ -2861,7 +2861,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // only ever fetched during a build, so a saved row kept a
                     // bare gradient until it was rebuilt, up to a day later.
                     if (TopPicks.moodTilesMissingArt(filled)) {
-                        val withMoodArt = runCatching { TopPicks.fillMoodArt(filled) }.getOrDefault(filled)
+                        val withMoodArt = withContext(Dispatchers.Default) {
+                            runCatching { TopPicks.fillMoodArt(filled) }.getOrDefault(filled)
+                        }
                         if (withMoodArt !== filled && current()) {
                             _topPicks.value = withMoodArt
                             com.music.bitchord.data.TopPicksDiag.span("paint-mood-art-saved", rowStartedAt)
@@ -2879,7 +2881,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.music.bitchord.data.TopPicksDiag.span("paint-slots", rowStartedAt)
             }
             _topPicksLoading.value = _topPicks.value == null
-            val built = buildTopPicks(identity, generation, taste, publishPasses = !rowOnScreen)
+            // The build is parsing, ranking and decoding: work, not drawing. It
+            // runs off the main thread, and only the publish comes back to it,
+            // so a build landing mid-scroll cannot hold a frame.
+            val built = withContext(Dispatchers.Default) {
+                buildTopPicks(identity, generation, taste, publishPasses = !rowOnScreen)
+            }
             val picks = built?.picks?.takeIf { it.isNotEmpty() }
             if (!current()) return@launch
             _topPicksLoading.value = false
@@ -2916,11 +2923,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // along is asked for as it is approached, by the row itself.
             val atRest = TopPicks.prepareKeysFor(picks, 0 until TOP_PICKS_AT_REST)
             topPicksPreparedKeys = atRest.toMutableSet()
-            val prepared = TopPicks.prepareStations(
-                picks,
-                onProgress = if (rowOnScreen) null else { snapshot -> if (current()) _topPicks.value = snapshot },
-                keys = atRest,
-            )
+            val prepared = withContext(Dispatchers.Default) {
+                TopPicks.prepareStations(
+                    picks,
+                    onProgress = if (rowOnScreen) null else { snapshot ->
+                        withContext(Dispatchers.Main.immediate) { if (current()) _topPicks.value = snapshot }
+                    },
+                    keys = atRest,
+                )
+            }
             if (!current()) return@launch
             if (prepared != picks || rowOnScreen) {
                 com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
@@ -2949,7 +2960,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // its gradient from the first frame and its song's cover when the
             // queue lands, in the same slot. After the last pass, never inside
             // the build, so no request behind a mood sits in front of a paint.
-            val withMoodArt = runCatching { TopPicks.fillMoodArt(late) }.getOrDefault(late)
+            val withMoodArt = withContext(Dispatchers.Default) {
+                runCatching { TopPicks.fillMoodArt(late) }.getOrDefault(late)
+            }
             if (withMoodArt != late && current()) {
                 com.music.bitchord.ui.screens.PerfCounters.rowPublishes++
                 _topPicks.value = withMoodArt
@@ -2995,13 +3008,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keys: Set<String>,
         current: () -> Boolean,
     ): List<TopPick> {
-        val late = TopPicks.prepareStations(
-            row,
-            ceilingMillis = 30_000L,
-            onProgress = { snapshot -> if (current()) _topPicks.value = snapshot },
-            onlyFillEmpty = true,
-            keys = keys,
-        )
+        val late = withContext(Dispatchers.Default) {
+            TopPicks.prepareStations(
+                row,
+                ceilingMillis = 30_000L,
+                onProgress = { snapshot ->
+                    withContext(Dispatchers.Main.immediate) { if (current()) _topPicks.value = snapshot }
+                },
+                onlyFillEmpty = true,
+                keys = keys,
+            )
+        }
         if (!current()) return row
         if (late != row) _topPicks.value = late
         return late
@@ -3138,9 +3155,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return try {
             TopPicks.build(shelves, local) { pass ->
                 // Each pass is published as it arrives, so a card lands in its
-                // own place instead of the row waiting for the last one.
+                // own place instead of the row waiting for the last one. The
+                // build is off the main thread; the publish is not.
                 if (publishPasses && identity == listenerKey() && generation == Innertube.listenerGeneration) {
-                    _topPicks.value = pass
+                    withContext(Dispatchers.Main.immediate) { _topPicks.value = pass }
                 }
             }
         } catch (e: CancellationException) {

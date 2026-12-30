@@ -649,7 +649,7 @@ object TopPicks {
          * published tile by tile rather than all at once at the end, so the
          * tiles that answered first are the ones that show first.
          */
-        onProgress: ((List<TopPick>) -> Unit)? = null,
+        onProgress: (suspend (List<TopPick>) -> Unit)? = null,
         /**
          * Publish a tile only when it had no art and now has some.
          *
