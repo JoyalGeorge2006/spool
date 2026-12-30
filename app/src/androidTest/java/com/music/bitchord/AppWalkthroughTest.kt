@@ -337,11 +337,17 @@ class AppWalkthroughTest {
      * account.
      */
     private fun finishOnboarding() {
+        // The welcome is more than one page: the name, then the languages it
+        // offers, and whatever it asks after them. Every page it has needs its
+        // own marker here, or the sweep starts with one of them still up and
+        // reads the controls underneath it as dead.
         val markers = listOf(
             "What should we call you?",
             "Millions of songs",
             "stream on spool",
             "Friends see this when you Listen Together",
+            "What do you listen to?",
+            "Pick your languages",
         )
         val buttons = listOf(
             "Next", "Continue", "Get started", "Start listening", "Done", "Skip", "Not now", "Maybe later",
