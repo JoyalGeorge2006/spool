@@ -673,7 +673,7 @@ object TopPicks {
      * The [stationKey]s of the places at [indexes], for a caller that knows which
      * cards are on screen rather than which stations exist.
      */
-    fun prepareKeysFor(row: List<TopPick>, indexes: Collection<Int>): Set<String> =
+    fun prepareKeysFor(row: List<TopPick>, indexes: Iterable<Int>): Set<String> =
         indexes.filter { it in row.indices }.mapTo(mutableSetOf()) { stationKey(row[it]) }
 
     /**

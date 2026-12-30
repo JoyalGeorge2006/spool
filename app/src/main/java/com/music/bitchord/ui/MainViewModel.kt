@@ -3005,7 +3005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun fillLateStations(
         row: List<TopPick>,
-        keys: Set<String>,
+        keys: Set<String>?,
         current: () -> Boolean,
     ): List<TopPick> {
         val late = withContext(Dispatchers.Default) {
