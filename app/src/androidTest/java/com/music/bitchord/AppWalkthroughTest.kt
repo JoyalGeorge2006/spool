@@ -2,11 +2,11 @@ package com.music.bitchord
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
+import androidx.test.platform.app.InstrumentationRegistry
+import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -57,7 +57,14 @@ class AppWalkthroughTest {
     }
 
     private fun has(label: String): Boolean =
-        compose.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+
+    /** The app's own log lines, which is where the phone writes its diagnostics. */
+    private fun logcat(tag: String): String {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val descriptor: ParcelFileDescriptor = automation.executeShellCommand("logcat -d -s $tag")
+        return descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+    }
 
     /** One step: tap [label] if it is there, and record what happened. */
     private fun tap(label: String, note: String = "") {
@@ -67,7 +74,10 @@ class AppWalkthroughTest {
             return
         }
         val ok = runCatching {
-            compose.onNodeWithText(label, substring = true).performClick()
+            // The last match is the bar's own label: the same word is often also
+            // a page heading, and the heading is not what a person taps.
+            val nodes = compose.onAllNodesWithText(label)
+            nodes[nodes.fetchSemanticsNodes().size - 1].performClick()
             compose.waitForIdle()
         }.isSuccess
         if (!ok) {
@@ -91,11 +101,16 @@ class AppWalkthroughTest {
         // Search: type a query and see what the page does with it.
         if (has("Search")) {
             runCatching {
-                compose.onNodeWithText("Search").performClick()
+                compose.onAllNodesWithText("Search")[0].performClick()
                 compose.waitForIdle()
-                val field = compose.onAllNodesWithText("Songs, artists, albums", substring = true)
+                val field = compose.onAllNodesWithText("Songs, artists, albums")
                 if (field.fetchSemanticsNodes().isNotEmpty()) {
-                    field[0].performTextInput("arijit")
+                    field[0].performClick()
+                    compose.waitForIdle()
+                    Thread.sleep(800)
+                    // The field opens a page rather than taking text itself, so
+                    // the query is typed the way the keyboard would send it.
+                    InstrumentationRegistry.getInstrumentation().sendStringSync("arijit")
                     compose.waitForIdle()
                     Thread.sleep(3_000)
                     line("PASS", "search typed", "on screen: " + screen().take(12).joinToString(" | "))
@@ -116,6 +131,17 @@ class AppWalkthroughTest {
         } else {
             present.forEach { tap(it, "mix tile") }
         }
+
+        // The diagnostics line this build added: the mixes page's own answer,
+        // title by title, as the phone writes it.
+        val log = logcat("SpoolLoad")
+        line(
+            if (log.contains("radio.mixes")) "PASS" else "FAILED",
+            "radio.mixes log line",
+            log.split('\n').filter { it.contains("radio.mixes") }.joinToString(" / ").ifEmpty {
+                "not in the log; last lines: " + log.split('\n').filter { it.isNotBlank() }.takeLast(4).joinToString(" / ")
+            },
+        )
 
         // Library and the pages under it.
         tap("Library", "tab")
