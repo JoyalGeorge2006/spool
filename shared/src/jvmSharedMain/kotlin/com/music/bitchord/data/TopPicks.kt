@@ -14,6 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -85,6 +86,14 @@ object TopPicks {
      * time it is built without leaving the listener's own taste.
      */
     private const val ARTIST_POOL = 10
+
+    /**
+     * How many artist pages are warmed from the phone's own chart while history
+     * is still in flight. Two of the three the row draws: enough that the pages
+     * it is waiting for are already on their way, few enough that a page the
+     * ranking then does not pick is a small waste rather than a third of them.
+     */
+    private const val PREWARM_PAGES = 2
 
     /**
      * One stage's span, on the diagnostics clock and on its own log tag.
@@ -306,6 +315,37 @@ object TopPicks {
             findMixes(homeShelves).also { mixesFinishedAt = System.currentTimeMillis() }
         }
 
+        // The artist pages are the longest wait in the build, and they used to
+        // start only once history had landed. History is a request; the phone
+        // already knows its own artists from its own chart, so the pages for
+        // the artists it would pick from those start now, in parallel with
+        // history, and the ranking settles onto whichever artists history
+        // ranks when it arrives. A page is fetched once per artist either way:
+        // the jobs are kept by browse id, so an artist who is in both rankings
+        // is one request.
+        val pageJobs = mutableMapOf<String, Deferred<ArtistPage?>>()
+        fun pageFor(ref: ArtistRef): Deferred<ArtistPage?> = pageJobs.getOrPut(ref.browseId!!) {
+            async {
+                val from = System.currentTimeMillis()
+                val id = ref.browseId!!
+                val page = withTimeoutOrNull(ARTIST_PAGE_DEADLINE_MS) {
+                    YtMusicRepository.artistLanding(id).getOrNull()
+                }
+                // hit or miss, because a page served from disk answers without
+                // a request and would otherwise read as a faster network.
+                TopPicksDiag.span(
+                    "artist",
+                    from,
+                    detail = "$id ${ArtistPageCache.outcomeFor(id)}" + if (page == null) " timed-out" else "",
+                )
+                page
+            }
+        }
+        val localRanked = weightedSample(rankFromLocal(local.artists).take(ARTIST_POOL), ARTISTS)
+        // The first two, not all three: an artist the phone's own chart does not
+        // share with history is a page fetched for a card that will not be drawn.
+        localRanked.take(PREWARM_PAGES).forEach { pageFor(it) }
+
         val historyResult = historyAnswer.await()
         val history = historyResult.getOrNull().orEmpty()
         timed("history", startedAt)
@@ -321,6 +361,9 @@ object TopPicks {
         val moodArt: Map<TopPickMood, String?> = emptyMap()
 
         val cacheBefore = ArtistPageCache.counts()
+        // The ranking history settles on. The pages for it are already in
+        // flight where the phone's own ranking agreed with it, and start here
+        // where it did not.
         val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
         // A card is drawn the moment its own artist page answers, in the place
         // it already holds, instead of waiting for the slowest of the three.
@@ -331,18 +374,7 @@ object TopPicks {
         val publish = onPass
         val pages = ranked.mapIndexed { index, artist ->
             async {
-                val from = System.currentTimeMillis()
-                val id = artist.browseId.orEmpty()
-                val page = withTimeoutOrNull(ARTIST_PAGE_DEADLINE_MS) {
-                    YtMusicRepository.artistLanding(artist.browseId!!).getOrNull()
-                }
-                // hit or miss, because a page served from disk answers without
-                // a request and would otherwise read as a faster network.
-                TopPicksDiag.span(
-                    "artist",
-                    from,
-                    detail = "$id ${ArtistPageCache.outcomeFor(id)}" + if (page == null) " timed-out" else "",
-                )
+                val page = pageFor(artist).await()
                 if (page != null) {
                     cards[index] = ArtistCard(page.copy(name = page.name ?: artist.name), artist.browseId!!)
                     // The two places that own an artist card are the first two
@@ -1382,6 +1414,15 @@ object TopPicks {
      * share by position. Only artists with a channel id take part — a card
      * needs the page, and a bare name would need a search to find one.
      */
+    /**
+     * The ranking from the phone's own artists alone, before history lands.
+     *
+     * The chart on this device is already in memory; history is a request. This
+     * is what the row would pick if history never came, and it is what the
+     * artist pages are warmed from while history is still in flight.
+     */
+    internal fun rankFromLocal(local: List<ArtistRef>): List<ArtistRef> = rankArtists(emptyList(), local)
+
     private fun rankArtists(history: List<Song>, local: List<ArtistRef>): List<ArtistRef> {
         val scores = LinkedHashMap<String, Pair<String, Double>>()
         fun credit(id: String?, name: String, weight: Double) {
