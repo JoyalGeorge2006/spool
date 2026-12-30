@@ -1,7 +1,6 @@
 package com.music.bitchord
 
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -12,63 +11,66 @@ import java.io.File
 /**
  * The build he installs, installed and run on an emulator first.
  *
- * This is a smoke test, not a feature test: it launches the app the way the
- * launcher does, walks the two screens this build changed, and fails if either
- * of them takes the process down. What it cannot prove is anything that needs
- * an account — the emulator has no session, so the Radio page draws its
- * signed-out state and Top Picks does not appear at all. The row's own drawing
- * is proved by the render and pixel tests in the unit suite; this proves the
- * APK installs, starts and survives the screens.
+ * A smoke test, not a feature test: it launches the app the way the launcher
+ * does, walks the two screens this build changed, and fails if either of them
+ * takes the process down. What it cannot prove is anything that needs an
+ * account — the emulator has no session, so the Radio page draws its
+ * signed-out state and Top Picks does not appear at all.
+ *
+ * The diagnostics check reads the app's own log lines, which is where the
+ * phone writes them: the startup file is written once at first frame, before
+ * the Radio page has asked for anything, so a later line is in logcat and not
+ * in that file.
  */
 @RunWith(AndroidJUnit4::class)
 class TopPicksSmokeTest {
 
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private fun logcat(tag: String): String {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val descriptor: ParcelFileDescriptor = automation.executeShellCommand("logcat -d -s $tag")
+        return descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+    }
 
-    /** Taps a bottom-bar tab by its label, the way a person would. */
     private fun tapTab(label: String) {
-        val device = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val root = device.rootInActiveWindow ?: return
-        val nodes = root.findAccessibilityNodeInfosByText(label)
-        nodes.firstOrNull()?.let { node ->
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val root = automation.rootInActiveWindow ?: return
+        root.findAccessibilityNodeInfosByText(label).firstOrNull()?.let { node ->
             val bounds = android.graphics.Rect()
             node.getBoundsInScreen(bounds)
-            val x = bounds.centerX()
-            val y = bounds.centerY()
-            device.executeShellCommand("input tap $x $y").close()
+            automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}").close()
         }
         Thread.sleep(2_000)
     }
 
     @Test
     fun theAppLaunchesAndItsTwoChangedScreensSurvive() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            Thread.sleep(6_000)
+        val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
+        try {
+            Thread.sleep(8_000)
             scenario.onActivity { activity ->
                 assertTrue("the app must still be running after launch", !activity.isFinishing)
             }
-
-            // The Radio page: the grid this build changed.
             tapTab("Radio")
             scenario.onActivity { activity ->
                 assertTrue("Radio must not take the app down", !activity.isFinishing)
             }
-
-            // Home, where the Top Picks row lives when there is an account.
             tapTab("Listen")
             scenario.onActivity { activity ->
                 assertTrue("Listen must not take the app down", !activity.isFinishing)
             }
-
-            // The diagnostics line this build added, as the phone writes it: the
-            // mixes endpoint's own answer, title by title. Signed out it still
-            // has to be there, saying zero.
-            val diag = File(context.getExternalFilesDir("diag"), "startup.txt")
-            val text = if (diag.exists()) diag.readText() else ""
+            // The Radio page asks the mixes endpoint on its first visit; the
+            // line it writes is the point of this build's diagnostics change.
+            val lines = logcat("SpoolLoad")
+            File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir("diag"), "smoke-logcat.txt")
+                .apply { parentFile?.mkdirs() }
+                .writeText(lines)
             assertTrue(
-                "the radio.mixes line must be in the diagnostics file (found: ${diag.absolutePath}, exists=${diag.exists()})",
-                text.contains("radio.mixes"),
+                "the radio.mixes line must be in the app's own log; saw: " +
+                    lines.split('\n').filter { it.isNotBlank() }.takeLast(6).joinToString(" / "),
+                lines.contains("radio.mixes"),
             )
+        } finally {
+            scenario.close()
         }
     }
 }
