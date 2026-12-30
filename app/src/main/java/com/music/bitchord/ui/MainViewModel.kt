@@ -2254,6 +2254,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 com.music.bitchord.data.LoadMarks.end("radio.feed", "radio.feed")
+                // What the page actually returned, name by name, on the phone
+                // that asked: the only way to answer "does the account get a
+                // Replay Mix" without his session on this side.
+                com.music.bitchord.data.LoadMarks.note(
+                    "radio.mixes",
+                    "count=${fetched.size} " + fetched.joinToString(" | ") { it.englishTitle },
+                )
                 // Stored for the next cold visit, keyed by the listener it was
                 // fetched for.
                 withContext(Dispatchers.IO) {
@@ -2266,6 +2273,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 UiState.Success(mixes)
             },
             onFailure = { failure ->
+                com.music.bitchord.data.LoadMarks.note("radio.mixes", "failed: ${failure.message}")
                 com.music.bitchord.data.LoadMarks.emit(
                     "radio.feed-failed",
                     com.music.bitchord.data.LoadMarks.since("radio.feed") ?: 0L,

@@ -1,0 +1,93 @@
+name: Top Picks build smoke (emulator, no release)
+# Installs the build he would install and runs it, before it is offered to him:
+# the app starts, the Radio page and Listen survive, and the new diagnostics
+# line is written. No account on the emulator, so nothing that needs one is
+# claimed here. Nothing is tagged, released or published.
+on:
+  workflow_dispatch:
+  push:
+    branches: [spool-verify-20261123]
+    paths:
+      - 'app/src/androidTest/java/com/music/bitchord/TopPicksSmokeTest.kt'
+      - '.github/workflows/spool-toppicks-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: temurin
+        cache: gradle
+    - name: Android platform, NDK and compileSdk remap (same as the 2.1.1 build)
+      shell: bash
+      run: |
+        set -euo pipefail
+        SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        [ -x "$SM" ] || SM="$(command -v sdkmanager)"
+        "$SM" 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+        cat > /tmp/platform.gradle <<'INIT'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        INIT
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Build the APKs under test
+      run: |
+        chmod +x gradlew
+        timeout 1500 ./gradlew --init-script /tmp/platform.gradle :app:assembleDevDebug :app:assembleDevDebugAndroidTest --no-daemon --console=plain
+    - name: Boot an emulator, install, run the smoke test
+      run: |
+        set -euo pipefail
+        export PATH=$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+        mkdir -p proof
+        APK=$(find app/build/outputs/apk -name "*.apk" -path "*dev*" ! -path "*androidTest*" | sort | grep -E "x86_64|universal" | head -1)
+        TAPK=$(find app/build/outputs/apk/androidTest -name "*.apk" | head -1)
+        echo "apk=$APK" > proof/apks.txt
+        echo "testapk=$TAPK" >> proof/apks.txt
+        IMG="system-images;android-34;default;x86_64"
+        yes | sdkmanager --licenses > /dev/null 2>&1 || true
+        sdkmanager --install "$IMG" emulator > /tmp/sdk-install.log 2>&1
+        AVDH=${ANDROID_AVD_HOME:-$HOME/.android/avd}; mkdir -p $AVDH
+        echo no | avdmanager --verbose create avd -n test -k "$IMG" -d pixel_6 --force > proof/avd-create.txt 2>&1 || true
+        printf 'hw.ramSize=4096\nhw.cpu.ncore=3\nvm.heapSize=576\nhw.keyboard=yes\n' >> $AVDH/test.avd/config.ini
+        adb start-server > /dev/null 2>&1
+        nohup emulator -port 5554 -avd test -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim > /tmp/emu.log 2>&1 &
+        for i in $(seq 1 90); do sleep 4; if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi; done
+        echo "boot_completed=$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" >> proof/apks.txt
+        adb shell input keyevent 82
+        adb shell settings put global window_animation_scale 0
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0
+        timeout 300 adb install -r -t "$APK" > proof/install.txt 2>&1
+        timeout 300 adb install -r -t "$TAPK" >> proof/install.txt 2>&1
+        RUNNER=$(adb shell pm list instrumentation | sed -n 's/^instrumentation:\([^ ]*\) .*/\1/p' | grep -i spool | head -1)
+        echo "runner=$RUNNER" >> proof/apks.txt
+        ( adb logcat -v time > /tmp/logcat.txt 2>&1 & )
+        timeout 600 adb shell am instrument -w -r -e class com.music.bitchord.TopPicksSmokeTest "$RUNNER" > proof/instrument.txt 2>&1 || true
+        grep -E "OK \(|FAILURES|INSTRUMENTATION_CODE|INSTRUMENTATION_STATUS: stack" proof/instrument.txt >> proof/apks.txt || true
+        adb shell "run-as app.spool.music.dev cat /sdcard/Android/data/app.spool.music.dev/files/diag/startup.txt" > proof/startup.txt 2>&1 || true
+        adb pull /sdcard/Android/data/app.spool.music.dev/files/diag/ proof/diag/ >> proof/pull.txt 2>&1 || true
+        adb shell screencap -p /sdcard/final.png > /dev/null 2>&1 || true
+        adb pull /sdcard/final.png proof/final.png >> proof/pull.txt 2>&1 || true
+        grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|has died|am_crash|SpoolLoad" /tmp/logcat.txt | tail -200 > proof/logcat-interesting.txt || true
+        grep -E "radio.mixes" /tmp/logcat.txt | tail -20 > proof/radio-mixes-line.txt || true
+        grep -q "^OK (" proof/instrument.txt
+    - name: Upload the proof
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: toppicks-smoke-proof
+        path: proof/
+        if-no-files-found: warn

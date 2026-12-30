@@ -76,6 +76,17 @@ object LoadMarks {
         TrackLog.i(TAG, "$label=$value")
     }
 
+    /**
+     * A line of fact rather than a duration: what an endpoint actually
+     * returned, recorded on the phone that asked, so a question about an
+     * account's own answer is read from the device instead of guessed at from
+     * here. Persisted in the diagnostics file the same way a mark is.
+     */
+    fun note(label: String, detail: String) {
+        synchronized(emitted) { emitted.add(label to 0L) }
+        TrackLog.i(TAG, if (detail.isEmpty()) label else "$label $detail")
+    }
+
     /** Forgets one measurement, so a repeat of the same action can be timed again. */
     @Synchronized
     fun reset(key: String) {
