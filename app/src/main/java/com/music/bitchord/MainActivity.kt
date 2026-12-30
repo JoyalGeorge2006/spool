@@ -333,6 +333,7 @@ import com.music.bitchord.ui.components.FieldConfig
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.ReplayMix
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -2008,6 +2009,41 @@ private fun BitChordApp(
                         playbackSource = label,
                         playbackSourceType = PlaybackSourceType.HOME,
                         playbackSourceId = pick?.watch?.playlistId,
+                    )
+                }
+                activeRadioSeed = null
+                activeController.beginRadioQueue()
+                activeController.playSongs(station, 0)
+                activeController.commitRadioQueue()
+            }
+        }
+    }
+    /**
+     * The Replay Mix, from the sixth dial on the Radio page: Spool's own mix,
+     * built on the tap from this phone's most played and reshuffled each time,
+     * the way the other mixes reshuffle.
+     *
+     * Nothing is touched until the songs are in hand, so a mix with no record
+     * behind it leaves whatever is playing alone.
+     */
+    val startReplayMix: () -> Unit = {
+        if (controller != null && !refusedByHost()) {
+            val request = ++playRequestGeneration
+            scope.launch {
+                val songs = viewModel.replayMixSongs()
+                if (request != playRequestGeneration) return@launch
+                val activeController = controller ?: return@launch
+                if (songs.isEmpty()) {
+                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val label = ReplayMix.TITLE
+                val station = songs.shuffled().map {
+                    it.copy(
+                        radioName = label,
+                        playbackSource = label,
+                        playbackSourceType = PlaybackSourceType.HOME,
+                        playbackSourceId = ReplayMix.ID,
                     )
                 }
                 activeRadioSeed = null
@@ -3953,13 +3989,20 @@ private fun BitChordApp(
                                 // A mix opens as the playlist it is, as its card
                                 // does on Home and in the web player.
                                 onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
+                                    // The Replay Mix is Spool's own and has no
+                                    // page to open: its queue is built here, on
+                                    // the tap, from this phone's most played.
+                                    if (ReplayMix.isReplayMix(item.browseId)) {
+                                        startReplayMix()
+                                    } else {
+                                        item.browseId?.let { browseId ->
+                                            viewModel.openDetail(
+                                                browseId = browseId,
+                                                title = item.title,
+                                                subtitle = item.subtitle,
+                                                thumbnailUrl = item.thumbnailUrl,
+                                            )
+                                        }
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,

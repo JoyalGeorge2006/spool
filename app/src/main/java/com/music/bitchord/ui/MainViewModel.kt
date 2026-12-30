@@ -20,6 +20,7 @@ import com.music.bitchord.data.MusicRegion
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NetworkStatus
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.ReplayMix
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.TopPicksFreshness
 import com.music.bitchord.data.MoodGenresStore
@@ -2236,7 +2237,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         com.music.bitchord.data.LoadMarks.begin("radio.feed")
         val state = YtMusicRepository.mixedForYouKeyed().fold(
-            onSuccess = { mixes ->
+            onSuccess = { fetched ->
+                // The Replay Mix is Spool's own: his account's page does not
+                // return one, so the sixth dial is built here from this phone's
+                // most played rather than waited for. Added only when the page
+                // brought none, so an account that has one never sees two.
+                val replaySongs = replayMixSongs()
+                val mixes = ReplayMix.withReplayMix(fetched, replaySongs)
+                if (mixes.any { ReplayMix.isReplayMix(it.item.browseId) }) {
+                    val covers = replaySongs
+                        .mapNotNull { it.thumbnailUrl?.takeIf { url -> url.startsWith("http") } }
+                        .distinct()
+                        .take(4)
+                    if (covers.isNotEmpty()) {
+                        _mixCovers.value = _mixCovers.value + (ReplayMix.ID to covers)
+                    }
+                }
                 com.music.bitchord.data.LoadMarks.end("radio.feed", "radio.feed")
                 // Stored for the next cold visit, keyed by the listener it was
                 // fetched for.
@@ -3070,6 +3086,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val TOP_PICKS_AT_REST = 3
 
+    /** How many songs the Replay Mix carries. A station's worth, not the whole chart. */
+    private val REPLAY_MIX_SONGS = 50
+
     /** The places this row has already asked for a queue, so none is asked twice. */
     private var topPicksPreparedKeys: MutableSet<String> = mutableSetOf()
 
@@ -3204,6 +3223,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Log.w("BitChord", "topPicks failed: ${e.message}")
             null
         }
+    }
+
+    /**
+     * The songs the Replay Mix plays: this phone's most played this month.
+     *
+     * Read from the same record the Library's Replay page reads, so the mix is
+     * what he actually plays and not what an account says he plays. Empty when
+     * there is no record yet, which is what keeps the tile off a fresh install.
+     */
+    suspend fun replayMixSongs(): List<Song> = try {
+        withContext(Dispatchers.IO) {
+            ListeningStats.summary(ReplayPeriod.THIS_MONTH).songs
+                .take(REPLAY_MIX_SONGS)
+                .map { it.song }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (e: Exception) {
+        Log.w("BitChord", "replayMixSongs failed: " + e.message)
+        emptyList()
     }
 
     /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
