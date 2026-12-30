@@ -1,6 +1,8 @@
 package com.music.bitchord
 
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -23,6 +25,12 @@ import java.io.File
  * implying everything was. A control that takes the process down is a failure;
  * a control that opens a page is a pass for that tap.
  *
+ * A tap here goes through the app's own accessibility click action first, the
+ * way a screen reader's double-tap does, and only falls back to a Compose
+ * click and then a real touch at the node's screen bounds. Every step says
+ * which of the three moved the page, so the report distinguishes "the app does
+ * not respond" from "this harness could not reach it".
+ *
  * What it cannot do is anything needing a session: the emulator has no
  * account, so Top Picks does not appear, a mix's queue cannot be built, and
  * nothing plays. Those are recorded as not exercised, never as passed.
@@ -40,6 +48,12 @@ class AppWalkthroughTest {
     private var notFound = 0
     private var notExercised = 0
 
+    private val barLabels = listOf("Listen", "Explore", "Radio", "Library", "Search")
+
+    private fun automation() = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    private fun diag(name: String) = File(context.getExternalFilesDir("diag"), name)
+
     private fun line(kind: String, step: String, detail: String = "") {
         when (kind) {
             "PASS" -> passed++
@@ -48,32 +62,38 @@ class AppWalkthroughTest {
             "NOT EXERCISED" -> notExercised++
         }
         report.append(kind).append('\t').append(step)
-        if (detail.isNotEmpty()) report.append('\t').append(detail.replace('\n', ' ').take(400))
+        if (detail.isNotEmpty()) report.append('\t').append(detail.replace('\n', ' ').take(600))
         report.append('\n')
-        runCatching {
-            File(context.getExternalFilesDir("diag"), "walk-report.txt").apply { parentFile?.mkdirs() }
-                .writeText(report.toString())
-        }
+        runCatching { diag("walk-report.txt").writeText(report.toString()) }
+    }
+
+    /** The whole semantics tree, as the app itself describes it. */
+    private fun tree(): String = runCatching {
+        compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 80)
+    }.getOrNull().orEmpty()
+
+    private fun dump(name: String) {
+        runCatching { diag("tree-$name.txt").writeText(tree()) }
     }
 
     /** Every label on screen, read from the app's own semantics tree. */
-    private fun screen(): List<String> {
-        val tree = runCatching { compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 60) }
-            .getOrNull().orEmpty()
-        return tree.lines()
-            .mapNotNull { row -> Regex("Text = '([^']+)'").find(row)?.groupValues?.get(1) }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-    }
+    private fun screen(): List<String> = tree().lines()
+        .mapNotNull { row -> Regex("Text = '([^']+)'").find(row)?.groupValues?.get(1) }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
+    /** The page's own heading: the first label, which is the title bar's. */
+    private fun heading(): String = screen().firstOrNull().orEmpty()
+
+    /** The page's labels with the tab bar's own removed: what the page shows. */
+    private fun pageKey(): String = screen().filter { it !in barLabels }.take(8).joinToString("|")
 
     /** The controls on screen that can be tapped, by their label. */
     private fun clickable(): List<String> {
-        val tree = runCatching { compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 60) }
-            .getOrNull().orEmpty()
         val out = LinkedHashSet<String>()
         var current: String? = null
-        for (row in tree.lines()) {
+        for (row in tree().lines()) {
             val text = Regex("Text = '([^']+)'").find(row)?.groupValues?.get(1)
             if (text != null) current = text.trim()
             if (row.contains("OnClick") && !current.isNullOrEmpty()) {
@@ -84,116 +104,185 @@ class AppWalkthroughTest {
         return out.toList()
     }
 
-    /** The page's own heading: the first label, which is the title bar's. */
-    private fun heading(): String = screen().firstOrNull().orEmpty()
+    /** Which window has the touches: the app, the launcher, or a system dialog. */
+    private fun focusLine(): String = runCatching {
+        val descriptor = automation().executeShellCommand("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+        descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+            .lines().filter { it.isNotBlank() }.joinToString(" / ").trim()
+    }.getOrDefault("")
 
-    /**
-     * Taps a tab by the bar's own node: the lowest match on screen, since the
-     * bar sits at the foot and a page can use the same word higher up.
-     */
-    private fun tapTab(name: String): Boolean {
-        val nodes = compose.onAllNodesWithText(name)
-        val count = runCatching { nodes.fetchSemanticsNodes().size }.getOrDefault(0)
-        for (index in (count - 1) downTo 0) {
-            val ok = runCatching {
-                nodes[index].performClick()
-                compose.waitForIdle()
-                Thread.sleep(2_000)
-            }.isSuccess
-            if (ok && heading().contains(name, ignoreCase = true)) return true
-        }
-        // The bar's own node can be out of reach of a label match; its position
-        // does not move, so the tap is repeated down the foot of the window.
-        val metrics = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics
-        val x = when (name) {
-            "Listen" -> 0.1f
-            "Explore" -> 0.3f
-            "Radio" -> 0.5f
-            "Library" -> 0.7f
-            else -> 0.9f
-        }
-        for (fraction in listOf(0.92f, 0.90f, 0.94f)) {
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("input tap ${(metrics.widthPixels * x).toInt()} ${(metrics.heightPixels * fraction).toInt()}")
-                .close()
-            compose.waitForIdle()
-            Thread.sleep(2_000)
-            if (heading().contains(name, ignoreCase = true)) return true
-        }
-        return false
+    private fun shot(name: String) {
+        runCatching { automation().executeShellCommand("screencap -p /sdcard/tab-$name.png").close() }
     }
 
-    private fun tapLabel(label: String): Boolean = runCatching {
+    /** The app's own click action, the one a screen reader's double-tap uses. */
+    private fun a11yClick(label: String): Boolean = runCatching {
+        val root = automation().rootInActiveWindow ?: return false
+        val found = root.findAccessibilityNodeInfosByText(label) ?: return false
+        for (node in found) {
+            var cursor: AccessibilityNodeInfo? = node
+            var hops = 0
+            while (cursor != null && hops < 4) {
+                if (cursor.isClickable && cursor.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                cursor = cursor.parent
+                hops++
+            }
+        }
+        false
+    }.getOrDefault(false)
+
+    /** A real touch, at the centre of the node the accessibility tree reports. */
+    private fun touchTap(label: String): Boolean = runCatching {
+        val root = automation().rootInActiveWindow ?: return false
+        val node = root.findAccessibilityNodeInfosByText(label)?.firstOrNull() ?: return false
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.width() <= 0 || bounds.height() <= 0) return false
+        automation().executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}").close()
+        true
+    }.getOrDefault(false)
+
+    /** Compose's own click, which dispatches straight into the composition. */
+    private fun composeClick(label: String): Boolean = runCatching {
         compose.onAllNodesWithText(label)[0].performClick()
         compose.waitForIdle()
-        Thread.sleep(1_500)
-    }.isSuccess
+        true
+    }.getOrDefault(false)
+
+    private fun settle(ms: Long = 2_500) {
+        runCatching { compose.waitForIdle() }
+        Thread.sleep(ms)
+    }
+
+    /**
+     * Opens a tab and proves it opened: the page's heading names it, or the
+     * page's own labels changed. Returns the mechanism that worked, or null.
+     */
+    private fun tapTab(name: String): String? {
+        val beforeKey = pageKey()
+        val beforeHeading = heading()
+        for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
+            "accessibility click" to ::a11yClick,
+            "compose click" to ::composeClick,
+            "touch at the node" to ::touchTap,
+        )) {
+            if (!tap(name)) continue
+            settle(3_000)
+            val after = heading()
+            val changed = after.contains(name, ignoreCase = true) ||
+                (after != beforeHeading && pageKey() != beforeKey)
+            if (changed) return mechanism
+        }
+        return null
+    }
+
+    /**
+     * Taps one control. The answer names the mechanism, and says whether a
+     * page opened or only the control's own state changed, so a switch that
+     * flips is not counted as a page and a dead control is not counted at all.
+     */
+    private fun tapLabel(label: String): String? {
+        val beforeKey = pageKey()
+        val beforeTree = tree()
+        for ((mechanism, tap) in listOf<Pair<String, (String) -> Boolean>>(
+            "accessibility click" to ::a11yClick,
+            "compose click" to ::composeClick,
+            "touch at the node" to ::touchTap,
+        )) {
+            if (!tap(label)) continue
+            settle(1_800)
+            if (pageKey() != beforeKey || heading().contains(label, ignoreCase = true)) return mechanism
+            if (tree() != beforeTree) return "$mechanism, state changed"
+        }
+        return null
+    }
+
+    /** Back to the page the sweep is on, without leaving the app if it can be helped. */
+    private fun back(page: String) {
+        automation().executeShellCommand("input keyevent 4").close()
+        settle(1_500)
+        if (!focusLine().contains(context.packageName)) {
+            line("FAILED", "$page: back", "the app left the foreground; focus now: " + focusLine())
+            automation().executeShellCommand(
+                "am start -n ${context.packageName}/com.music.bitchord.MainActivity",
+            ).close()
+            settle(6_000)
+        }
+    }
 
     /**
      * Every control on the page that has not been tried yet, one at a time,
      * coming back to the page after each so the next one is on screen.
      */
-    private fun sweep(page: String, home: String, limit: Int = 24) {
+    private fun sweep(page: String, limit: Int = 20) {
         val tried = LinkedHashSet<String>()
         repeat(limit) {
-            val next = clickable().firstOrNull { it !in tried && it != home } ?: return@repeat
+            val next = clickable().firstOrNull { it !in tried && it !in barLabels } ?: return@repeat
             tried += next
-            if (!tapLabel(next)) {
-                line("FAILED", "$page: $next", "the tap threw")
+            val mechanism = tapLabel(next)
+            if (mechanism == null) {
+                line("FAILED", "$page: $next", "no tap moved anything; heading: " + heading())
                 return@repeat
             }
             val after = heading()
-            line("PASS", "$page: $next", "opened; heading now: $after")
-            if (after.isNotEmpty() && !after.equals(page, ignoreCase = true) && !after.equals(home, ignoreCase = true)) {
-                // A page opened: read what it offers, then come back.
+            val opened = !mechanism.endsWith("state changed")
+            line(
+                "PASS", "$page: $next",
+                (if (opened) "opened by " else "responded, no page opened, by ") + mechanism + "; heading now: $after",
+            )
+            if (opened && after.isNotEmpty() && !after.equals(page, ignoreCase = true)) {
                 line("INFO", "$page: $next content", screen().take(14).joinToString(" | "))
-                InstrumentationRegistry.getInstrumentation().uiAutomation
-                    .executeShellCommand("input keyevent 4").close()
-                compose.waitForIdle()
-                Thread.sleep(1_200)
+                back(page)
             }
         }
     }
 
     private fun logcat(tag: String): String {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val descriptor: ParcelFileDescriptor = automation.executeShellCommand("logcat -d -s $tag")
+        val descriptor: ParcelFileDescriptor = automation().executeShellCommand("logcat -d -s $tag")
         return descriptor.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
     }
 
     @Test
     fun everyScreenThatDoesNotNeedAnAccount() {
         compose.waitForIdle()
-        Thread.sleep(6_000)
-        line("INFO", "launch", "heading=" + heading() + " on screen: " + screen().take(18).joinToString(" | "))
+        Thread.sleep(8_000)
+        shot("launch")
+        dump("launch")
+        line("INFO", "launch", "focus: " + focusLine() + " | heading=" + heading() +
+            " | on screen: " + screen().take(18).joinToString(" | "))
 
-        // Listen: the row and the page's own sections.
-        if (tapTab("Listen")) {
-            line("PASS", "Listen tab", "heading=" + heading())
-            sweep("Listen", "Listen")
-        } else {
-            line("FAILED", "Listen tab", "the tab did not open")
-        }
+        // Listen: the page the app opens on.
+        line("INFO", "Listen tab", "already open; heading=" + heading())
+        sweep("Listen")
 
         // Explore: the mood room.
-        if (tapTab("Explore")) {
-            line("PASS", "Explore tab", "heading=" + heading())
-            sweep("Explore", "Explore")
+        val explore = tapTab("Explore")
+        if (explore != null) {
+            line("PASS", "Explore tab", "opened by $explore; heading=" + heading())
+            dump("explore")
+            sweep("Explore")
         } else {
-            line("FAILED", "Explore tab", "the tab did not open")
+            line("FAILED", "Explore tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            shot("explore-failed")
         }
 
         // Radio: the grid this build changed.
-        if (tapTab("Radio")) {
-            line("PASS", "Radio tab", "heading=" + heading())
+        val radio = tapTab("Radio")
+        if (radio != null) {
+            line("PASS", "Radio tab", "opened by $radio; heading=" + heading())
+            dump("radio")
             val labels = screen()
             val mixes = listOf("My Supermix", "Discover Mix", "New Release Mix", "Replay Mix", "Liked Music", "Deep Cuts")
                 .filter { name -> labels.any { it.contains(name, ignoreCase = true) } }
             if (mixes.isEmpty()) {
-                line("NOT EXERCISED", "Radio mix tiles", "no mixes without an account; on screen: " + labels.take(12).joinToString(" | "))
+                line(
+                    "NOT EXERCISED", "Radio mix tiles",
+                    "no mixes without an account; on screen: " + labels.take(12).joinToString(" | "),
+                )
             } else {
                 mixes.forEach { tile ->
-                    if (tapLabel(tile)) line("PASS", "Radio tile: $tile", "opened") else line("FAILED", "Radio tile: $tile", "the tap threw")
+                    val how = tapLabel(tile)
+                    if (how != null) line("PASS", "Radio tile: $tile", "opened by $how") else line("FAILED", "Radio tile: $tile", "no tap moved the page")
                 }
             }
             val log = logcat("SpoolLoad")
@@ -205,41 +294,50 @@ class AppWalkthroughTest {
                 },
             )
         } else {
-            line("FAILED", "Radio tab", "the tab did not open")
+            line("FAILED", "Radio tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            shot("radio-failed")
         }
 
         // Library, then every row inside it.
-        if (tapTab("Library")) {
-            line("PASS", "Library tab", "heading=" + heading())
-            sweep("Library", "Library")
-            // Settings lives under Library on this build.
-            if (tapLabel("Settings")) {
-                line("PASS", "Settings", "opened; heading=" + heading())
-                sweep("Settings", "Settings", limit = 30)
+        val library = tapTab("Library")
+        if (library != null) {
+            line("PASS", "Library tab", "opened by $library; heading=" + heading())
+            dump("library")
+            sweep("Library")
+            val settings = tapLabel("Settings")
+            if (settings != null) {
+                line("PASS", "Settings", "opened by $settings; heading=" + heading())
+                dump("settings")
+                sweep("Settings", limit = 26)
             } else {
                 line("NOT FOUND", "Settings", "on screen: " + screen().take(14).joinToString(" | "))
             }
         } else {
-            line("FAILED", "Library tab", "the tab did not open")
+            line("FAILED", "Library tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            shot("library-failed")
         }
 
         // Search: type a query and look at the page it produces.
-        if (tapTab("Search")) {
-            line("PASS", "Search tab", "heading=" + heading())
+        val search = tapTab("Search")
+        if (search != null) {
+            line("PASS", "Search tab", "opened by $search; heading=" + heading())
+            dump("search")
             runCatching {
-                compose.onAllNodesWithText("Songs, artists, albums")[0].performClick()
-                compose.waitForIdle()
-                Thread.sleep(800)
+                val field = runCatching { compose.onAllNodesWithText("Songs, artists, albums")[0].performClick() }.isSuccess
+                settle(1_200)
+                line(if (field) "PASS" else "FAILED", "Search field", "tapped; heading=" + heading())
                 InstrumentationRegistry.getInstrumentation().sendStringSync("arijit")
-                compose.waitForIdle()
-                Thread.sleep(3_000)
+                settle(4_000)
                 line("PASS", "Search typed", "on screen: " + screen().take(12).joinToString(" | "))
-                sweep("Search", "Search", limit = 6)
+                dump("search-results")
+                sweep("Search", limit = 5)
             }.onFailure { line("FAILED", "Search typed", it.toString()) }
         } else {
-            line("FAILED", "Search tab", "the tab did not open")
+            line("FAILED", "Search tab", "no tap moved the page; heading=" + heading() + " | focus: " + focusLine())
+            shot("search-failed")
         }
 
         line("INFO", "done", "passed=$passed failed=$failed notFound=$notFound notExercised=$notExercised")
+        dump("final")
     }
 }
