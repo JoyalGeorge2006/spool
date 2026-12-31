@@ -201,6 +201,10 @@
     <string name="top_pick_your_station">നിങ്ങളുടെ സ്റ്റേഷൻ</string>
     <string name="top_pick_discovery_station">ഡിസ്കവറി സ്റ്റേഷൻ</string>
     <string name="top_pick_new_from">%1$s-ൽ നിന്ന് പുതിയത്</string>
+    <string name="top_pick_new_release">പുതിയ റിലീസ്</string>
+    <string name="top_pick_new_release_mix">പുതിയ റിലീസ് മിക്സ്</string>
+    <string name="top_pick_similar_artists">സമാന ആർട്ടിസ്റ്റുകൾ</string>
+    <string name="top_pick_featured_artist">തിരഞ്ഞെടുത്ത ആർട്ടിസ്റ്റ്</string>
     <string name="mood_energy">ഊർജ്ജം</string>
     <string name="mood_energy_line">നിങ്ങളെ ചലിപ്പിച്ചുകൊണ്ടിരിക്കാൻ ഉയർന്ന ഊർജ്ജമുള്ള ട്രാക്കുകൾ.</string>
     <string name="mood_relax">വിശ്രമം</string>

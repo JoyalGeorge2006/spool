@@ -9,16 +9,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.ui.screens.TopPicksShelf
@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * Every card fills its image area, in every state it can be in.
@@ -93,7 +94,17 @@ class TopPickCardFillsItsImageAreaTest {
             assertTrue("a card for every place in the chunk", count >= 1)
 
             for (index in 0 until count) {
-                val image = cards[index].captureToImage().toPixelMap()
+                // Roborazzi's capture, not captureToImage: this lane has no live
+                // window for the compose capture to force a redraw on, and it
+                // times out waiting for one.
+                val out = File("build/outputs/roborazzi/top_pick_card_$index.png")
+                out.parentFile?.mkdirs()
+                cards[index].captureRoboImage(
+                    out.absolutePath,
+                    RoborazziOptions(taskType = RoborazziTaskType.Record),
+                )
+                val image = android.graphics.BitmapFactory.decodeFile(out.absolutePath)
+                    ?: error("could not read card $index back: ${out.absolutePath}")
                 // The image area is the top of the card; the caption sits on its
                 // foot under a scrim.
                 val top = (image.height * 0.10f).toInt()
@@ -103,7 +114,7 @@ class TopPickCardFillsItsImageAreaTest {
                 while (y < bottom) {
                     var x = (image.width * 0.10f).toInt()
                     while (x < (image.width * 0.90f).toInt()) {
-                        colours += image[x, y].toArgb()
+                        colours += image.getPixel(x, y)
                         x += 3
                     }
                     y += 3
