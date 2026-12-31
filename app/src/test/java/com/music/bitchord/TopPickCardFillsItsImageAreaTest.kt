@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -93,28 +94,34 @@ class TopPickCardFillsItsImageAreaTest {
             val count = cards.fetchSemanticsNodes().size
             assertTrue("a card for every place in the chunk", count >= 1)
 
+            // One capture for the whole chunk, not one per card. Roborazzi's
+            // capture is the path that works in this lane (captureToImage has no
+            // live window to force a redraw on and times out), but this lane
+            // aborts the JVM at teardown when a test takes many native captures,
+            // so the row is photographed once and each card is read out of it.
+            val out = File("build/outputs/roborazzi/top_pick_cards_${chunk.first().kind}.png")
+            out.parentFile?.mkdirs()
+            compose.onNodeWithTag("fills-frame").captureRoboImage(
+                out.absolutePath,
+                RoborazziOptions(taskType = RoborazziTaskType.Record),
+            )
+            val frame = android.graphics.BitmapFactory.decodeFile(out.absolutePath)
+                ?: error("could not read the row back: ${out.absolutePath}")
+
             for (index in 0 until count) {
-                // Roborazzi's capture, not captureToImage: this lane has no live
-                // window for the compose capture to force a redraw on, and it
-                // times out waiting for one.
-                val out = File("build/outputs/roborazzi/top_pick_card_$index.png")
-                out.parentFile?.mkdirs()
-                cards[index].captureRoboImage(
-                    out.absolutePath,
-                    RoborazziOptions(taskType = RoborazziTaskType.Record),
-                )
-                val image = android.graphics.BitmapFactory.decodeFile(out.absolutePath)
-                    ?: error("could not read card $index back: ${out.absolutePath}")
+                val box = cards[index].fetchSemanticsNode().boundsInRoot
                 // The image area is the top of the card; the caption sits on its
                 // foot under a scrim.
-                val top = (image.height * 0.10f).toInt()
-                val bottom = (image.height * 0.50f).toInt()
                 val colours = HashSet<Int>()
-                var y = top
+                var y = (box.top + box.height * 0.10f).toInt()
+                val bottom = (box.top + box.height * 0.50f).toInt()
                 while (y < bottom) {
-                    var x = (image.width * 0.10f).toInt()
-                    while (x < (image.width * 0.90f).toInt()) {
-                        colours += image.getPixel(x, y)
+                    var x = (box.left + box.width * 0.10f).toInt()
+                    val right = (box.left + box.width * 0.90f).toInt()
+                    while (x < right) {
+                        if (x in 0 until frame.width && y in 0 until frame.height) {
+                            colours += frame.getPixel(x, y)
+                        }
                         x += 3
                     }
                     y += 3
