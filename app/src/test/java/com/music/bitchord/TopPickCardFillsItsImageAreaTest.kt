@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -102,7 +103,7 @@ class TopPickCardFillsItsImageAreaTest {
                 while (y < bottom) {
                     var x = (image.width * 0.10f).toInt()
                     while (x < (image.width * 0.90f).toInt()) {
-                        colours += image[x, y]
+                        colours += image[x, y].toArgb()
                         x += 3
                     }
                     y += 3
