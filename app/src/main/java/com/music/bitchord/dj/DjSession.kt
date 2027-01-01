@@ -54,6 +54,11 @@ data class DjUiState(
     val upNext: List<DjTrack> = emptyList(),
     /** The set's covers, the ones the listener is likeliest to recognise first: up to four. */
     val covers: List<String> = emptyList(),
+    /**
+     * What the Listen hero shows: the set's covers while one runs, and until then the art of what
+     * this listener actually plays, so the card is never an empty black rectangle.
+     */
+    val heroCovers: List<String> = emptyList(),
     /** While choosing: how many songs it is choosing from, for "Choosing from N songs". */
     val choosingFrom: Int = 0,
 ) {
@@ -201,7 +206,7 @@ object DjSession {
                 seed = now,
                 blockSize = AppSettings.djSetSize.value,
                 request = request,
-                genresOf = ArtistFacts::genresFor,
+                genresOf = ArtistFacts::genresForDj,
                 recently = DjHistory.recent(app),
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
@@ -233,10 +238,20 @@ object DjSession {
                     now = now,
                     hour = hour,
                     weekend = weekend,
-                    genresOf = ArtistFacts::genresFor,
+                    genresOf = ArtistFacts::genresForDj,
                 ).all
             }.getOrDefault(emptyList())
-            _state.value = _state.value.copy(sourceCount = loaded.tracks.size, cards = shelves, choosingFrom = loaded.tracks.size)
+            val heroCovers = loaded.tracks
+                .sortedByDescending { it.plays * 2 + it.plays30 * 3 }
+                .mapNotNull { it.art?.takeIf(String::isNotBlank) }
+                .distinct()
+                .take(4)
+            _state.value = _state.value.copy(
+                sourceCount = loaded.tracks.size,
+                cards = shelves,
+                choosingFrom = loaded.tracks.size,
+                heroCovers = heroCovers,
+            )
             val block = planner?.next()
             // A wait the listener can see is worse than one they cannot: under 400ms the card never
             // shows a choosing state at all, so the floor keeps the flash out of the fast case.
@@ -431,6 +446,7 @@ object DjSession {
             songArtist = pieces.first().artist,
             upNext = block.tracks.drop(1),
             covers = block.tracks.mapNotNull { it.art?.takeIf(String::isNotBlank) }.distinct().take(4),
+            heroCovers = block.tracks.mapNotNull { it.art?.takeIf(String::isNotBlank) }.distinct().take(4),
             problem = null,
         )
         speakThenPlay(line, pieces)

@@ -3916,18 +3916,20 @@ private fun BitChordApp(
                             // that frame, then the page itself.
                             TAB_HOME -> if (holdHomeForFirstFrame) {
                                 Box(Modifier.fillMaxSize())
-                            } else Column(Modifier.fillMaxSize()) {
-                                // The approved Listen hero, above the page's first section.
-                                val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
-                                com.music.bitchord.ui.screens.DjListenHero(
-                                    covers = djHero.covers,
-                                    headline = djHero.theme ?: "A set from your own music",
-                                    live = djHero.running,
-                                    onPlay = { com.music.bitchord.dj.DjSession.startCard(context, null) },
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                Box(Modifier.weight(1f)) {
-                                HomeScreen(
+                            } else HomeScreen(
+                                // The approved hero, inside the page's own list: it scrolls with the
+                                // feed, it sits under the title rather than above it, and it inherits
+                                // the list's insets, so it can never draw under the status bar.
+                                header = {
+                                    val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                                    com.music.bitchord.ui.screens.DjListenHero(
+                                        covers = djHero.heroCovers,
+                                        headline = djHero.theme ?: "A set from your own music",
+                                        live = djHero.running,
+                                        onPlay = { com.music.bitchord.dj.DjSession.startCard(context, null) },
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    )
+                                },
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 firstFrameDrawn = firstFrameDrawn,
@@ -4008,8 +4010,6 @@ private fun BitChordApp(
                                     }
                                 },
                             )
-                                }
-                            }
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
