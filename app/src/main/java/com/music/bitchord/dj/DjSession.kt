@@ -57,6 +57,12 @@ data class DjUiState(
     /** While choosing: how many songs it is choosing from, for "Choosing from N songs". */
     val choosingFrom: Int = 0,
 ) {
+    /**
+     * What the mini player's subtitle reads while a set runs: "The DJ: <theme>". The line itself
+     * never goes in the mini player, only the set's name.
+     */
+    val miniSubtitle: String? get() = if (running) "The DJ: ${theme ?: "set"}" else null
+
     enum class Problem { NO_LIBRARY, TOO_FEW_SONGS, NO_PLAYER }
 }
 

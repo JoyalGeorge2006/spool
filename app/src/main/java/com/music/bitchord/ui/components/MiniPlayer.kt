@@ -490,8 +490,10 @@ fun MiniPlayer(
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )
+                // The DJ's own line while a set runs; the artist otherwise.
+                val djSubtitle = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.miniSubtitle
                 FadingLine(
-                    text = song.artist,
+                    text = djSubtitle ?: song.artist,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

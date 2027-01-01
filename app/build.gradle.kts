@@ -202,7 +202,9 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "app.spool.music.dev"
-            resValue("string", "app_name", "spool")
+            // A test build has to say so on the launcher: it sits beside the real
+            // Spool and must never be mistaken for it.
+            resValue("string", "app_name", "Spool DJ test")
         }
         create("prod") {
             dimension = "env"

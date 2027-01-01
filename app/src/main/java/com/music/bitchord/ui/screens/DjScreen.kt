@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import com.music.bitchord.dj.DjHeroColor
 import com.music.bitchord.dj.DjSession
 import com.music.bitchord.dj.DjSetCard
 import com.music.bitchord.dj.DjShelves
@@ -558,26 +564,136 @@ fun DjEntryCircle(live: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * The Listen tab's entry, held as a slot: the approved hero is not drawn yet, so this is a flag and
- * a placeholder that says nothing it cannot back up.
+ * The Listen tab's entry, in place of the flagged slot: the hero he approved.
+ *
+ * 184 tall inside the 12 gutter, radius 12, four covers edge to edge behind it, and a two-stop wash
+ * over the lower band only, drawn from the dominant colour of those covers so the card belongs to
+ * the set rather than to the app. The wash never reaches the top third: that stays untouched art.
+ *
+ * The colour is computed once per set by [DjHeroColor] and cached by the covers it came from. Until
+ * it arrives, and whenever it cannot be read at all, the card keeps a neutral dark tint of the same
+ * shape rather than flashing a colour that is not the set's.
  */
 @Composable
-fun DjListenSlot(enabled: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    if (!enabled) return
-    Row(
+fun DjListenHero(
+    covers: List<String>,
+    headline: String,
+    live: Boolean,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tint by produceState(initialValue = DjHeroColor.cached(covers), key1 = covers) {
+        if (value == null) value = runCatching { DjHeroColor.compute(context, covers) }.getOrNull()
+    }
+    val bottom = tint?.let { Color(it.bottom) } ?: Color(0xE60E0E0E)
+    val mid = tint?.let { Color(it.mid) } ?: Color(0x66000000)
+    val shape = RoundedCornerShape(PanelRadius)
+
+    Box(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(RoundedCornerShape(PanelRadius))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(184.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        DjMark(20.dp)
-        Spacer(Modifier.width(12.dp))
-        Text("Spool DJ", style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.W600))
+        // The art: four covers, edge to edge, filling the card.
+        Column(Modifier.fillMaxSize()) {
+            val shown = covers.filter { it.isNotBlank() }.distinct().take(4)
+            val rows = if (shown.size > 2) listOf(shown.take(2), shown.drop(2)) else listOf(shown)
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    row.forEach { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+
+        // The wash: bottom-left to top-right, gone by the time it reaches the top half.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val brush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.00f to bottom,
+                            0.38f to mid.copy(alpha = 0.78f),
+                            0.70f to Color.Transparent,
+                        ),
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height * 0.42f),
+                    )
+                    onDrawBehind { drawRect(brush) }
+                },
+        )
+
+        // The chip: its own light fill and dark ink, so it reads over any cover.
+        Row(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xF2F1F1F1))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                "Spool DJ",
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.W600),
+                color = Color(0xFF111111),
+            )
+        }
+
+        Text(
+            headline,
+            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.W600),
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                .fillMaxWidth(0.74f),
+        )
+
+        // The play circle, on the baseline of the headline's last line.
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = 12.dp)
+                .size(Circle)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (live) "▮▮" else "▸",
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.W700),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
     }
+}
+
+/** Kept so the Listen page's wiring does not change: the flag now draws the approved hero. */
+@Composable
+fun DjListenSlot(
+    enabled: Boolean,
+    covers: List<String>,
+    headline: String,
+    live: Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!enabled) return
+    DjListenHero(covers, headline, live, onOpen, modifier.padding(horizontal = Gutter))
 }
 
 private fun DjSetCard.title(): String = subject ?: when (kind.name) {

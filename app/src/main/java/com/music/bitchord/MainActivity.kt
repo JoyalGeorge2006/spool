@@ -3917,10 +3917,14 @@ private fun BitChordApp(
                             TAB_HOME -> if (holdHomeForFirstFrame) {
                                 Box(Modifier.fillMaxSize())
                             } else Column(Modifier.fillMaxSize()) {
-                                // The Listen tab's DJ entry, dark behind its flag.
-                                com.music.bitchord.ui.screens.DjListenSlot(
-                                    enabled = com.music.bitchord.data.settings.AppSettings.djListenSlot.collectAsStateWithLifecycle().value,
-                                    onOpen = { navigator.push(AppRoute.Dj) },
+                                // The approved Listen hero, above the page's first section.
+                                val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                                com.music.bitchord.ui.screens.DjListenHero(
+                                    covers = djHero.covers,
+                                    headline = djHero.theme ?: "A set from your own music",
+                                    live = djHero.running,
+                                    onPlay = { com.music.bitchord.dj.DjSession.startCard(context, null) },
+                                    modifier = Modifier.padding(top = 12.dp),
                                 )
                                 Box(Modifier.weight(1f)) {
                                 HomeScreen(

@@ -1,0 +1,103 @@
+name: Spool DJ test APK (dispatch only, no release, no tag)
+# Builds the dev debug APK from the dispatched ref and uploads it as an artifact.
+# The dev flavour has its own application id (app.spool.music.dev) and its own
+# label, so it installs beside the shipped Spool and cannot touch it or its data.
+# Nothing is published: no release, no tag, no OTA, no version bump.
+#
+# The file keeps this name because GitHub only dispatches a workflow that exists
+# on the default branch; on this branch it is the DJ test-build lane.
+#
+# HARD RULE: dispatch only. No push, pull_request or schedule trigger.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: Short label for the artifact name
+        required: false
+        default: dj
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+
+    # 21, not 17: this branch is on Kotlin 2.5.0 and Gradle 8.14.
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+        cache: gradle
+
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+
+    - name: Prepare the Android SDK the build needs
+      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+
+    - name: Write bounded JVM init script
+      run: |
+        cat > /tmp/platform.gradle <<'EOF'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        EOF
+
+    - name: Use the repo's persisted debug key when there is one
+      env:
+        SPOOL_DEBUG_KEYSTORE_B64: ${{ secrets.SPOOL_DEBUG_KEYSTORE_B64 }}
+      run: |
+        if [ -n "${SPOOL_DEBUG_KEYSTORE_B64:-}" ]; then
+          mkdir -p "$HOME/.android"
+          printf '%s' "$SPOOL_DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          echo "persisted debug keystore in place"
+        else
+          echo "no persisted debug keystore secret; this build gets the runner's own key"
+        fi
+
+    - name: Build the dev debug APK
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:assembleDevDebug -Pbitchord.bundleWear=false --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
+
+    - name: Stage and describe the arm64 APK
+      run: |
+        set -euo pipefail
+        find app/build/outputs/apk -name '*.apk' -print
+        APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -1)
+        test -n "$APK"
+        cp "$APK" "$RUNNER_TEMP/Spool-DJ-test-arm64.apk"
+        APK="$RUNNER_TEMP/Spool-DJ-test-arm64.apk"
+        BT="$ANDROID_HOME/build-tools/35.0.0"
+        echo "=== badging"
+        "$BT/aapt" dump badging "$APK" | grep -E "^package:|sdkVersion|targetSdkVersion|native-code|application-label:" | tee /tmp/badging.txt
+        echo "=== signature"
+        "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+        echo "=== size and hash"
+        stat -c '%s bytes' "$APK" | tee /tmp/size.txt
+        sha256sum "$APK" | tee /tmp/sha.txt
+        cp /tmp/badging.txt /tmp/certs.txt /tmp/size.txt /tmp/sha.txt "$RUNNER_TEMP/" || true
+
+    - name: Upload the test APK
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spool-dj-test-apk-${{ github.run_id }}
+        path: |
+          ${{ runner.temp }}/Spool-DJ-test-arm64.apk
+          ${{ runner.temp }}/badging.txt
+          ${{ runner.temp }}/certs.txt
+          ${{ runner.temp }}/size.txt
+          ${{ runner.temp }}/sha.txt
+        if-no-files-found: warn
+        retention-days: 7
