@@ -55,14 +55,14 @@ class RadioMixesScreenshotTest {
         englishTitle = title,
     )
 
-    // Four named mixes, as his account returns them, the Replay Mix Spool adds
-    // itself when the page brings none, and Deep Cuts drawn last by the page:
-    // six tiles, two full rows of three.
+    // The six named mixes his own account returns, plus Deep Cuts drawn last by
+    // the page: seven tiles, so the third row holds one and two empty cells.
     private val mixes = listOf(
         mix("super", "My Supermix"),
         mix("discover", "Discover Mix"),
         mix("newrelease", "New Release Mix"),
         mix("replay", "Replay Mix"),
+        mix("archive", "Archive Mix"),
         mix("liked", "Liked Music"),
     )
 
