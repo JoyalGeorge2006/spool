@@ -83,8 +83,9 @@ sealed interface DjTheme {
     data object Discover : DjTheme { override val key get() = "discover" }
 
     /**
-     * Last resort: whatever is left, with no theme to obey. The DJ still plays,
-     * even for a listener with three songs and no tags, no plays and no playlists.
+     * The theme widened to the whole library: whatever is left, with no theme to obey. It is the last
+     * rung of the ladder for a library whose themes have songs but too few to fill a set, never a way
+     * to start on a library under four songs.
      */
     data object Mix : DjTheme { override val key get() = "mix" }
 
