@@ -45,6 +45,9 @@ data class DjUiState(
     val covers: List<String> = emptyList(),
     val heroCovers: List<String> = emptyList(),
     val choosingFrom: Int = 0,
+
+    /** A set is running or being chosen: what the entry circle and the page both read. */
+    val active: Boolean get() = running || choosing,
     /** One line for the debug row in settings: pool, theme, and how the set was chosen. */
     val debugLine: String = "",
     /** Why each song of the current set is in it, in order: the debug line's detail. */
@@ -180,7 +183,7 @@ object DjSession {
                 seed = now,
                 blockSize = AppSettings.djSetSize.value,
                 request = request,
-                genresOf = ArtistFacts::genresForDj,
+                genresOf = ArtistFacts::genresFor,
                 recently = DjHistory.recent(app),
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
@@ -202,7 +205,14 @@ object DjSession {
             val hour = LocalTime.now().hour
             val weekend = java.time.LocalDate.now().dayOfWeek.value >= 6
             val shelves = runCatching {
-                DjShelves.build(tracks = loaded.tracks, now = now, hour = hour, weekend = weekend, genresOf = ArtistFacts::genresForDj).all
+                DjShelves.build(
+                    tracks = loaded.tracks,
+                    now = now,
+                    hour = hour,
+                    weekend = weekend,
+                    variants = emptyMap(),
+                    genresOf = ArtistFacts::genresFor,
+                ).sections.flatMap { it.second }
             }.getOrDefault(emptyList())
             val heroCovers = loaded.tracks
                 .sortedByDescending { it.plays * 2 + it.plays30 * 3 }

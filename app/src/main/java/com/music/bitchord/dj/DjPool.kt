@@ -2,9 +2,9 @@ package com.music.bitchord.dj
 
 import android.content.Context
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.LikeStatus
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.stats.ListeningStats
 import kotlinx.coroutines.Dispatchers

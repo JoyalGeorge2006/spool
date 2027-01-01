@@ -3566,44 +3566,18 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Dj) {
-                            val dj by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
-                            com.music.bitchord.ui.screens.DjPage(
-                                state = dj,
-                                cards = dj.cards,
-                                momentTitle = "By the moment",
-                                onAsk = { askOpen = true },
-                                onStart = { card ->
-                                    com.music.bitchord.dj.DjSession.startCard(context, card?.request)
-                                },
-                                onOpenSet = { navigator.push(AppRoute.DjSet) },
-                                onStop = { com.music.bitchord.dj.DjSession.stop() },
-                                onEntrySettings = { navigator.push(AppRoute.DjSettings) },
+                            // The DJ's own screen: it starts its sets itself and holds its
+                            // own "on air" state, so there is no separate set page to push.
+                            com.music.bitchord.ui.screens.DjScreen(
+                                contentPadding = listPadding,
+                                onOpenPlayer = { navigator.push(AppRoute.DjSet) },
                             )
-                            if (askOpen) {
-                                androidx.compose.material3.ModalBottomSheet(onDismissRequest = { askOpen = false }) {
-                                    com.music.bitchord.ui.screens.DjAskSheet(
-                                        initial = "",
-                                        onStart = { text ->
-                                            askOpen = false
-                                            com.music.bitchord.dj.DjSession.start(context, text)
-                                        },
-                                    )
-                                }
-                            }
                         } else if (pageRoute == AppRoute.DjSet) {
-                            val dj by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
-                            com.music.bitchord.ui.screens.TheSet(
-                                state = dj,
-                                upNext = dj.upNext,
-                                covers = dj.covers,
-                                onClose = { navigator.pop() },
-                                onReplay = { com.music.bitchord.dj.DjSession.replayLine() },
-                                onMore = { com.music.bitchord.dj.DjSession.more() },
-                                onLess = { com.music.bitchord.dj.DjSession.less() },
-                                onStop = {
-                                    com.music.bitchord.dj.DjSession.stop()
-                                    navigator.pop()
-                                },
+                            // The set is drawn inside the DJ screen now; this route is kept
+                            // so an existing entry that pushes it still lands somewhere real.
+                            com.music.bitchord.ui.screens.DjScreen(
+                                contentPadding = listPadding,
+                                onOpenPlayer = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.DjSettings) {
                             val djSpeaks by com.music.bitchord.data.settings.AppSettings.djSpeaks.collectAsStateWithLifecycle()
@@ -3642,7 +3616,7 @@ private fun BitChordApp(
                                 profileAvatarUrl = savedAvatarUrl,
                                 currentProfileName = selectedChannelName,
                                 onProfile = { navigator.push(AppRoute.Profile) },
-                                onOpenDj = { navigator.push(AppRoute.DjSettings) },
+                                onOpenDj = { navigator.push(AppRoute.Dj) },
                                 onSwitchProfile = { viewModel.loadChannels(); navigator.push(AppRoute.SwitchProfile) },
                                 onManageAccounts = { navigator.push(AppRoute.ManageAccounts) },
                                 onSignIn = {
@@ -3925,16 +3899,6 @@ private fun BitChordApp(
                                 // The approved hero, inside the page's own list: it scrolls with the
                                 // feed, it sits under the title rather than above it, and it inherits
                                 // the list's insets, so it can never draw under the status bar.
-                                header = {
-                                    val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
-                                    com.music.bitchord.ui.screens.DjListenHero(
-                                        covers = djHero.heroCovers,
-                                        headline = djHero.theme ?: "A set from your own music",
-                                        live = djHero.running,
-                                        onPlay = { com.music.bitchord.dj.DjSession.startCard(context, null) },
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                    )
-                                },
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 firstFrameDrawn = firstFrameDrawn,
@@ -4723,11 +4687,6 @@ private fun BitChordApp(
                             account = account,
                             onHistory = { navigator.push(AppRoute.History); viewModel.loadHistory() },
                             onProfile = { navigator.openSettings() },
-                            onDj = {
-                                if (com.music.bitchord.dj.DjSession.on) navigator.push(AppRoute.DjSet)
-                                else navigator.push(AppRoute.Dj)
-                            },
-                            djLive = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.running,
                         )
                     },
                 )

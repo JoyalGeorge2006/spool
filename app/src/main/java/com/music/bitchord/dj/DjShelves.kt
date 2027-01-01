@@ -126,7 +126,7 @@ object DjShelves {
 
         // ── Start ─────────────────────────────────────────────────────────
         val moods = DjMood.entries.mapNotNull { mood ->
-            val of = tracks.filter { DjPlanner.matchesMood(it, mood, genresOf(it.leadArtist)) }
+            val of = tracks.filter { DjMoodRules.matchesMood(it, mood, genresOf(it.leadArtist)) }
             if (distinctArtists(of) >= min) mood to of else null
         }
         val start = ArrayList<DjSetCard>()
@@ -298,7 +298,7 @@ object DjShelves {
         }
 
         // ── By the moment ─────────────────────────────────────────────────
-        val moment = moods.sortedByDescending { (mood, _) -> DjPlanner.moodPrior(mood, hour, weekend) }
+        val moment = moods.sortedByDescending { (mood, _) -> DjMoodRules.moodPrior(mood, hour, weekend) }
             .take(6)
             .map { (mood, of) ->
                 DjSetCard(

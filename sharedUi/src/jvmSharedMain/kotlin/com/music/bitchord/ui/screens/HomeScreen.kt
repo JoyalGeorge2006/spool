@@ -150,6 +150,12 @@ fun HomeScreen(
     pullState: PullToRefreshState,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
+    /**
+     * A block drawn under the heading, inside the list: the DJ hero. Inside the list so it
+     * scrolls with the feed and inherits the list's insets, and it can never draw under the
+     * status bar or above the title.
+     */
+    header: (@Composable () -> Unit)? = null,
     /** The page's heading, or null for none — the desktop's pages carry no heading. */
     title: String?,
     showTitle: Boolean = true,
@@ -322,6 +328,9 @@ fun HomeScreen(
                     // Keep the next full-width row clear of the 48dp floating controls.
                     if (floatingTitle) Spacer(Modifier.height(20.dp))
                 }
+            }
+            if (header != null) {
+                item(key = "header", contentType = "header") { header.invoke() }
             }
             if (onSearchClick != null) {
                 item(key = "search-entry", contentType = "search-entry") {
