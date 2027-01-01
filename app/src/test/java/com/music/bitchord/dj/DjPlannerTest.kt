@@ -1,0 +1,196 @@
+package com.music.bitchord.dj
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * What the planner owes the DJ, stated as tests rather than as prose: the shape of a set, the caps
+ * that keep one artist out of every other slot, the themes that may not come round twice in a row,
+ * and the honest behaviour of a library too small to make one.
+ *
+ * The pool these tests build is a plain list of [DjTrack]: no Android, no disk, no network, which is
+ * the point of the planner being a pure function over it.
+ */
+class DjPlannerTest {
+
+    private val now = 1_767_225_600_000L // 2026-01-01T00:00:00Z, fixed so a run is repeatable
+    private val day = 24L * 60 * 60 * 1000
+
+    /** A track by [artist], with the fields the planner actually reads. */
+    private fun track(
+        id: String,
+        artist: String,
+        album: String? = null,
+        plays: Int = 5,
+        plays30: Int = 0,
+        lastPlayedDaysAgo: Int? = 30,
+        addedDaysAgo: Int = 400,
+        year: Int? = null,
+        genre: String? = null,
+    ) = DjTrack(
+        id = id,
+        title = "Song $id",
+        artist = artist,
+        album = album,
+        year = year,
+        genre = genre,
+        plays = plays,
+        plays30 = plays30,
+        lastPlayedAt = lastPlayedDaysAgo?.let { now - it * day } ?: 0L,
+        addedAt = now - addedDaysAgo * day,
+    )
+
+    private fun planner(pool: List<DjTrack>, request: DjRequest? = null, blockSize: Int = 8, seed: Long = 7L) =
+        DjPlanner(pool, now, seed = seed, blockSize = blockSize, request = request, genresOf = { emptyList() })
+
+    @Test
+    fun `a library of three songs makes no set at all`() {
+        val pool = listOf(track("1", "A"), track("2", "B"), track("3", "C"))
+        assertNull(planner(pool).next())
+    }
+
+    @Test
+    fun `four songs by four artists make a set`() {
+        val pool = (1..4).map { track("$it", "Artist $it") }
+        val block = planner(pool).next()
+        assertNotNull(block)
+        assertTrue(block!!.tracks.isNotEmpty())
+    }
+
+    @Test
+    fun `a set is never longer than the block size`() {
+        val pool = (1..40).map { track("$it", "Artist ${it % 12}") }
+        val block = planner(pool, blockSize = 6).next()
+        assertNotNull(block)
+        assertTrue("set was ${block!!.tracks.size}", block.tracks.size <= 6)
+    }
+
+    @Test
+    fun `no artist appears more than twice in a set`() {
+        // Six songs each by four artists: the cap, not the pool, is what limits it.
+        val pool = (1..4).flatMap { a -> (1..6).map { s -> track("$a-$s", "Artist $a") } }
+        val block = planner(pool, blockSize = 12).next()
+        assertNotNull(block)
+        val perArtist = block!!.tracks.groupingBy { it.leadArtist.lowercase() }.eachCount()
+        assertTrue("per artist $perArtist", perArtist.values.all { it <= 2 })
+    }
+
+    @Test
+    fun `no album appears more than once in a set`() {
+        val pool = (1..4).flatMap { a ->
+            (1..4).map { s -> track("$a-$s", "Artist $a", album = "Album $a") }
+        }
+        val block = planner(pool, blockSize = 12).next()
+        assertNotNull(block)
+        val perAlbum = block!!.tracks.mapNotNull { it.album }.groupingBy { it }.eachCount()
+        assertTrue("per album $perAlbum", perAlbum.values.all { it <= 1 })
+    }
+
+    @Test
+    fun `a set opens and closes on something familiar`() {
+        val familiar = (1..6).map { track("f$it", "Artist f$it", plays = 6) }
+        val fresh = (1..6).map { track("n$it", "Artist n$it", plays = 0) }
+        val block = planner((familiar + fresh).shuffled(kotlin.random.Random(3)), blockSize = 10).next()
+        assertNotNull(block)
+        val tracks = block!!.tracks
+        assertTrue("opened on ${tracks.first().id}", tracks.first().plays > 0)
+        assertTrue("closed on ${tracks.last().id}", tracks.last().plays > 0)
+    }
+
+    @Test
+    fun `two familiar songs sit between any two new ones`() {
+        val familiar = (1..8).map { track("f$it", "Artist f$it", plays = 6) }
+        val fresh = (1..4).map { track("n$it", "Artist n$it", plays = 0) }
+        val block = planner((familiar + fresh).shuffled(kotlin.random.Random(5)), blockSize = 12).next()
+        assertNotNull(block)
+        val tracks = block!!.tracks
+        val newPositions = tracks.withIndex().filter { it.value.plays == 0 }.map { it.index }
+        newPositions.forEachIndexed { i, pos ->
+            val next = newPositions.getOrNull(i + 1)
+            if (next != null) assertTrue("new songs at $pos and $next", next - pos >= 3)
+        }
+    }
+
+    @Test
+    fun `a library with too few familiar songs uses fewer new ones rather than breaking the shape`() {
+        val familiar = (1..3).map { track("f$it", "Artist f$it", plays = 6) }
+        val fresh = (1..9).map { track("n$it", "Artist n$it", plays = 0) }
+        val block = planner((familiar + fresh).shuffled(kotlin.random.Random(9)), blockSize = 10).next()
+        assertNotNull(block)
+        val newCount = block!!.tracks.count { it.plays == 0 }
+        assertTrue("new songs: $newCount of ${block.tracks.size}", newCount <= 7)
+    }
+
+    @Test
+    fun `a request for one artist plays only that artist`() {
+        val pool = (1..6).map { track("a$it", "Radiohead") } + (1..6).map { track("b$it", "Portishead") }
+        val request = DjRequest(text = "radiohead", artist = "Radiohead")
+        val block = planner(pool, request = request).next()
+        assertNotNull(block)
+        assertTrue(block!!.tracks.isNotEmpty())
+        assertTrue(
+            "only the asked-for artist",
+            block.tracks.all { it.leadArtist.equals("Radiohead", ignoreCase = true) },
+        )
+    }
+
+    @Test
+    fun `favourites are songs played three times or more`() {
+        val pool = listOf(
+            track("1", "A", plays = 9),
+            track("2", "B", plays = 3),
+            track("3", "C", plays = 1),
+            track("4", "D", plays = 0),
+            track("5", "E", plays = 6),
+        )
+        val request = DjRequest(text = "favorites", favorites = true)
+        val block = planner(pool, request = request).next()
+        assertNotNull(block)
+        assertTrue(
+            "only songs with three or more plays",
+            block!!.tracks.all { it.plays >= 3 },
+        )
+    }
+
+    @Test
+    fun `a theme does not come back within four sets`() {
+        // Wide enough for many themes: six artists of six songs each, all well played.
+        val pool = (1..6).flatMap { a -> (1..6).map { s -> track("$a-$s", "Artist $a", album = "Album $a-$s") } }
+        val p = planner(pool, blockSize = 4)
+        val seen = ArrayList<String>()
+        repeat(4) {
+            val block = p.next() ?: return@repeat
+            seen += block.theme.key
+        }
+        assertEquals("four sets, four different themes", seen.size, seen.distinct().size)
+    }
+
+    @Test
+    fun `a skipped artist leaves the session`() {
+        val pool = (1..6).map { track("a$it", "Radiohead") } + (1..6).map { track("b$it", "Portishead") }
+        val p = planner(pool, blockSize = 4)
+        val first = p.next()
+        assertNotNull(first)
+        p.less(first!!.tracks.first())
+        repeat(3) {
+            val next = p.next() ?: return@repeat
+            assertTrue(
+                "the artist told to go does not come back",
+                next.tracks.none { it.leadArtist.equals(first.tracks.first().leadArtist, ignoreCase = true) },
+            )
+        }
+    }
+
+    @Test
+    fun `a song already played in this session is not played again`() {
+        val pool = (1..8).map { track("$it", "Artist $it") }
+        val p = planner(pool, blockSize = 4)
+        val first = p.next() ?: return
+        val played = first.tracks.map { it.id }.toSet()
+        val second = p.next() ?: return
+        assertTrue("no song twice in one session", second.tracks.none { it.id in played })
+    }
+}

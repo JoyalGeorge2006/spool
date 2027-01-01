@@ -5,14 +5,17 @@ import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.stats.ArtistFacts
+import com.music.bitchord.playback.QueueShuffle
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.toMediaItem
+import com.music.bitchord.playback.toSong
+import com.music.bitchord.playback.toggleShuffle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,48 +27,30 @@ import java.time.LocalTime
 
 /** What the DJ page and The Set show. One object, so every screen reads the same truth. */
 data class DjUiState(
-    /** A set is playing. */
     val running: Boolean = false,
-    /** A set is being chosen: the card shows "Choosing from N songs". */
     val choosing: Boolean = false,
-    /** What the current set is about, as words: "Malayalam party", "Radiohead", "the 90s". */
     val theme: String? = null,
-    /** The ask this session was started with; blank for a surprise. */
     val request: String = "",
-    /** The song playing now, for the running card and The Set. */
     val songTitle: String? = null,
     val songArtist: String? = null,
-    /** Where in the set the listener is. */
     val positionInSet: Int = 0,
     val songsInSet: Int = 0,
-    /** The announcement, always text, whether or not it is spoken. */
     val line: String? = null,
-    /** The line can be replayed: there was one, and the voice is on. */
     val canReplay: Boolean = false,
-    /** The phone can speak the DJ's language right now. */
     val voiceReady: Boolean = false,
-    /** Why the DJ cannot play, if it cannot. */
     val problem: Problem? = null,
-    /** How many songs the DJ can draw on, for the empty and small-library cards. */
     val sourceCount: Int = 0,
-    /** What the DJ page offers: the shelves, built from the same pool the sets are cut from. */
     val cards: List<DjSetCard> = emptyList(),
-    /** The rest of the set playing, for The Set's Up next. */
     val upNext: List<DjTrack> = emptyList(),
-    /** The set's covers, the ones the listener is likeliest to recognise first: up to four. */
     val covers: List<String> = emptyList(),
-    /**
-     * What the Listen hero shows: the set's covers while one runs, and until then the art of what
-     * this listener actually plays, so the card is never an empty black rectangle.
-     */
     val heroCovers: List<String> = emptyList(),
-    /** While choosing: how many songs it is choosing from, for "Choosing from N songs". */
     val choosingFrom: Int = 0,
+    /** One line for the debug row in settings: pool, theme, and how the set was chosen. */
+    val debugLine: String = "",
+    /** Why each song of the current set is in it, in order: the debug line's detail. */
+    val why: List<String> = emptyList(),
 ) {
-    /**
-     * What the mini player's subtitle reads while a set runs: "The DJ: <theme>". The line itself
-     * never goes in the mini player, only the set's name.
-     */
+    /** What the mini player's subtitle reads while a set runs. The line itself never goes there. */
     val miniSubtitle: String? get() = if (running) "The DJ: ${theme ?: "set"}" else null
 
     enum class Problem { NO_LIBRARY, TOO_FEW_SONGS, NO_PLAYER }
@@ -74,25 +59,17 @@ data class DjUiState(
 /**
  * One DJ session, on Spool's own player.
  *
- * This is Auden's DJ with its spine kept and its plumbing replaced. Kept: the request reader, the
- * planner, the line writer, taste, history and the pool. Replaced: Auden queues a rendered voice
- * clip as a song, which Spool's queue cannot carry, so the line is spoken by [DjVoice] with the
- * music paused under it; and Auden drives a controller it opens itself, where here the screen hands
- * over the one Spool already has.
- *
- * Sets are planned one ahead, exactly as in Auden: when the last song of the set playing is
- * reached, the next set is chosen and its songs are appended, so the queue never runs dry.
+ * Sets are planned one ahead. A set's line is spoken on the transition into its first song, not
+ * when the previous set's last song starts, so it falls between songs rather than over one. The
+ * listener's queue is snapshotted when a set starts and put back when the DJ stops, because
+ * starting a set replaces it. Shuffle is turned off for the session and restored on stop, because
+ * a shuffled queue would play the set in the wrong order.
  */
 object DjSession {
     private const val TAG = "SpoolDj"
 
-    /** How many songs at least make a set worth starting. */
     private const val MIN_SONGS = 4
-
-    /** Skips in a row that mean the set is wrong rather than the songs. */
     private const val BROKEN_SET_SKIPS = 3
-
-    /** A choosing state shorter than this is never shown: it reads as a flash, not as work. */
     private const val CHOOSING_FLOOR_MS = 400L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -109,23 +86,28 @@ object DjSession {
     private var controller: MediaController? = null
     private var listener: Player.Listener? = null
 
-    /** The ids of the songs this session queued, in order, and where each sits in its set. */
     private val queued = ArrayList<String>()
     private val place = HashMap<String, Pair<Int, Int>>()
-    /** The words for each set queued, by its index: what the running card and The Set name it. */
     private val setThemes = ArrayList<String>()
-    /** The sets themselves, by index, so Up next can be cut from the one playing. */
     private val setBlocks = ArrayList<DjBlock>()
+    /** The line each queued set will speak, by set index; null for a set that says nothing. */
+    private val setLines = HashMap<Int, String>()
+    /** Sets whose line has already been spoken, so a re-entry never says it twice. */
+    private val spokenSets = HashSet<Int>()
     private var setIndex = 0
     private var plannedAhead = false
     private var skipsInARow = 0
-    private var setsSpoken = 0
+    private var setsSinceSpeech = 0
     private var lastLine: String? = null
-    private var startedAt = 0L
+
+    /** The listener's queue as it was when the DJ started, and where they were in it. */
+    private var snapshot: List<Song>? = null
+    private var snapshotIndex = 0
+    /** Shuffle was on and the DJ turned it off: it goes back on when the DJ stops. */
+    private var shuffleTurnedOff = false
 
     val on: Boolean get() = _state.value.running || _state.value.choosing
 
-    /** The DJ's own marks for the queue it built, so the page can tell its songs from the listener's. */
     fun isDjSong(mediaId: String?): Boolean = mediaId != null && mediaId in place
 
     fun init(context: Context) {
@@ -144,7 +126,6 @@ object DjSession {
         scope.launch { AppSettings.djSpeed.collect { v.setSpeed(it) } }
     }
 
-    /** The controller Spool's player screen already holds. The session does not open its own. */
     fun attach(controller: MediaController?) {
         if (this.controller === controller) return
         detach()
@@ -163,18 +144,11 @@ object DjSession {
         controller = null
     }
 
-    /**
-     * Starts a set from a card the DJ itself offered: the request is already understood, so its
-     * mood, decade or artist is not lost to a second reading of the words.
-     */
+    /** Starts a set from a card the DJ offered: its request is already understood. */
     fun startCard(context: Context, request: DjRequest?) {
         start(context, request?.text.orEmpty(), request)
     }
 
-    /**
-     * Starts a set. [ask] is what the listener typed or said; blank means the DJ's own choice.
-     * A session already playing is steered rather than restarted.
-     */
     fun start(context: Context, ask: String?, structured: DjRequest? = null) {
         val app = context.applicationContext
         if (appContext == null) init(app)
@@ -224,22 +198,11 @@ object DjSession {
                         .takeIf { it.second > 0 }
                 },
             ).also { it.request = request }
-            queued.clear()
-            place.clear()
-            setThemes.clear()
-            setIndex = 0
-            skipsInARow = 0
-            setsSpoken = 0
+
             val hour = LocalTime.now().hour
             val weekend = java.time.LocalDate.now().dayOfWeek.value >= 6
             val shelves = runCatching {
-                DjShelves.build(
-                    tracks = loaded.tracks,
-                    now = now,
-                    hour = hour,
-                    weekend = weekend,
-                    genresOf = ArtistFacts::genresForDj,
-                ).all
+                DjShelves.build(tracks = loaded.tracks, now = now, hour = hour, weekend = weekend, genresOf = ArtistFacts::genresForDj).all
             }.getOrDefault(emptyList())
             val heroCovers = loaded.tracks
                 .sortedByDescending { it.plays * 2 + it.plays30 * 3 }
@@ -253,8 +216,6 @@ object DjSession {
                 heroCovers = heroCovers,
             )
             val block = planner?.next()
-            // A wait the listener can see is worse than one they cannot: under 400ms the card never
-            // shows a choosing state at all, so the floor keeps the flash out of the fast case.
             val elapsed = System.currentTimeMillis() - chooseStartedAt
             if (elapsed < CHOOSING_FLOOR_MS) delay(CHOOSING_FLOOR_MS - elapsed)
             if (block == null) {
@@ -265,9 +226,11 @@ object DjSession {
         }
     }
 
-    /** The listener changed what they want mid-set: cut to a set that follows it. */
+    /**
+     * A new ask mid-set. Only the songs after the one playing are replaced: the song the listener
+     * is hearing finishes, and the set they asked for follows it. Nothing is cut off.
+     */
     fun steer(text: String) {
-        val app = appContext ?: return
         val loaded = pool ?: return
         _state.value = _state.value.copy(choosing = true, request = text, line = null)
         scope.launch {
@@ -275,7 +238,6 @@ object DjSession {
             val request = text.takeIf { it.isNotBlank() }?.let { runCatching { DjRequestParser.parse(it, loaded.tracks) }.getOrNull() }
             planner?.setRequest(request)
             writer?.request = request
-            // Everything of the DJ's after the song playing goes, and the new set is cut to.
             val c = controller ?: return@launch
             cutAfterCurrent(c)
             val block = planner?.next()
@@ -289,42 +251,57 @@ object DjSession {
                 return@launch
             }
             val line = writer?.opening(LocalTime.now().hour, block, request, planner?.relaxed == true).orEmpty()
-            appendSet(block, pieces, line, cutTo = true)
-            _state.value = _state.value.copy(choosing = false)
+            appendSet(block, pieces, line, cutTo = true, seek = false)
+            _state.value = _state.value.copy(choosing = false, theme = label(block.theme))
         }
     }
 
+    /** Ends the DJ: the voice stops, and the listener's own queue and shuffle come back. */
     fun stop() {
         voice?.stop()
         val c = controller
-        val l = listener
-        if (c != null && l != null) c.removeListener(l)
+        listener?.let { c?.removeListener(it) }
         listener = null
+        val restore = snapshot
+        val at = snapshotIndex
+        snapshot = null
         queued.clear()
         place.clear()
         setThemes.clear()
         setBlocks.clear()
+        setLines.clear()
+        spokenSets.clear()
         plannedAhead = false
         _state.value = DjUiState(
             voiceReady = voice?.ready == true,
             sourceCount = pool?.tracks?.size ?: _state.value.sourceCount,
+            heroCovers = _state.value.heroCovers,
         )
+        if (c != null) {
+            scope.launch {
+                if (shuffleTurnedOff && !QueueShuffle.enabled.value) runCatching { c.toggleShuffle() }
+                shuffleTurnedOff = false
+                // The queue the listener had before the DJ took it.
+                if (restore != null && restore.isNotEmpty()) {
+                    runCatching { c.playSongs(restore, at.coerceIn(0, restore.lastIndex)) }
+                }
+            }
+        } else {
+            shuffleTurnedOff = false
+        }
     }
 
-    /** More like the song playing: its artist, genre and decade weigh more for the rest of the session. */
     fun more() {
         val track = currentTrack() ?: return
         planner?.more(track)
     }
 
-    /** Less like it: the artist leaves the session and the set moves on. */
     fun less() {
         val track = currentTrack() ?: return
         planner?.less(track)
         controller?.let { c -> if (c.hasNextMediaItem()) c.seekToNextMediaItem() }
     }
 
-    /** The listener tapped the announcement: say it again. */
     fun replayLine() {
         val line = lastLine ?: return
         if (voice?.ready != true) return
@@ -332,9 +309,9 @@ object DjSession {
     }
 
     /**
-     * Spool's own skip calls this, so a run of skips can be read as a broken set rather than as
-     * three bad songs. Returns true when the set was re-picked, which the caller does not need to
-     * act on: the queue is already the new one.
+     * Spool's own skip calls this. Three in a row means the set is wrong rather than the songs: the
+     * rest of the set is replaced by a new one from the same request, and the caller's skip then
+     * lands on the first song of it. Nothing is sought here, or the skip would count twice.
      */
     fun onSkip() {
         skipsInARow++
@@ -343,8 +320,6 @@ object DjSession {
         val loaded = pool ?: return
         val p = planner ?: return
         val c = controller ?: return
-        // Quietly, in the same theme: the songs still queued go back to the planner and the set is
-        // cut again from the same request. Nothing is shown for it.
         val remaining = queued.drop(placeOfCurrent(c) + 1)
         if (remaining.isNotEmpty()) {
             p.release(remaining)
@@ -353,10 +328,9 @@ object DjSession {
         val block = p.next() ?: return
         val pieces = block.tracks.mapNotNull { t -> loaded.songs[t.id] }
         if (pieces.isEmpty()) return
-        appendSet(block, pieces, line = null, cutTo = true)
+        appendSet(block, pieces, line = null, cutTo = true, seek = false)
     }
 
-    /** A song started: keep the page's state true, and plan the next set before the queue runs out. */
     private fun entered(item: MediaItem?) {
         val c = controller ?: return
         val id = item?.mediaId ?: return
@@ -370,48 +344,69 @@ object DjSession {
             positionInSet = pos + 1,
             upNext = block?.tracks?.drop(pos + 1).orEmpty(),
             covers = block?.tracks?.mapNotNull { it.art?.takeIf(String::isNotBlank) }?.distinct()?.take(4).orEmpty(),
+            theme = setThemes.getOrNull(set) ?: _state.value.theme,
             songTitle = track?.title ?: item.mediaMetadata.title?.toString(),
             songArtist = track?.artist ?: item.mediaMetadata.artist?.toString(),
-            theme = themeLabel(set),
+            why = block?.tracks?.map(::whyOf).orEmpty(),
+            debugLine = debugOf(set, block),
         )
-        appContext?.let { app ->
-            // Every song the DJ plays goes into the memory that keeps the next session fresh, not
-            // only the one a set opens on.
-            runCatching { DjHistory.record(app, id) }
-        }
+        appContext?.let { app -> runCatching { DjHistory.record(app, id) } }
         if (pos == 0) {
-            DjHistory.recordOpener(appContext ?: return, id)
+            appContext?.let { app -> runCatching { DjHistory.recordOpener(app, id) } }
             skipsInARow = 0
+            // The set's line, spoken on the transition into it rather than over the last song of
+            // the one before. The song is held while it speaks and resumed after.
+            speakSetLine(set)
         }
-        // The set's last song has started: the next set is chosen now, so the queue is never empty.
         if (set == setIndex && !plannedAhead && pos == lastPositionOf(set)) planNext()
     }
 
-    /** Plans and appends the set after the one playing. */
+    private fun speakSetLine(set: Int) {
+        if (set in spokenSets) return
+        val line = setLines[set]?.takeIf { it.isNotBlank() } ?: return
+        spokenSets += set
+        lastLine = line
+        _state.value = _state.value.copy(line = line, canReplay = voice?.ready == true)
+        if (!shouldSpeakNow()) return
+        val c = controller ?: return
+        // Paused for the length of the line and resumed by DjVoice's callback.
+        voice?.say(line, c)
+    }
+
+    /** Every other set by default: two sets that spoke, then one that does not. */
+    private fun shouldSpeakNow(): Boolean = when (AppSettings.djSpeaks.value) {
+        SPEAK_SILENT -> false
+        SPEAK_EVERY -> {
+            setsSinceSpeech = 0
+            voice?.ready == true
+        }
+        else -> {
+            val speak = setsSinceSpeech < 2
+            setsSinceSpeech = if (speak) setsSinceSpeech + 1 else 0
+            voice?.ready == true && speak
+        }
+    }
+
     private fun planNext() {
         val loaded = pool ?: return
         val p = planner ?: return
         if (plannedAhead) return
         plannedAhead = true
         scope.launch {
-            val block = p.next()
-            if (block == null) {
-                // The pool is spent. The set playing finishes and the DJ stops cleanly rather than
-                // looping songs it has already used tonight.
-                _state.value = _state.value.copy(running = _state.value.running)
-                return@launch
-            }
-            val pieces = block.tracks.mapNotNull { t -> loaded.songs[t.id] }
+            val block = p.next() ?: return@launch
+            // A disliked song is never played, even if it was in the pool when the session began.
+            val pieces = block.tracks
+                .filterNot { LikeState.isDisliked(it.id) }
+                .mapNotNull { t -> loaded.songs[t.id] }
             if (pieces.isEmpty()) return@launch
             val line = nextLine(block)
-            appendSet(block, pieces, line, cutTo = false)
+            appendSet(block, pieces, line, cutTo = false, seek = false)
         }
     }
 
-    /** The first set of a session: spoken if there is a voice, then played. */
     private suspend fun openSet(block: DjBlock) {
         val loaded = pool ?: return
-        val pieces = block.tracks.mapNotNull { t -> loaded.songs[t.id] }
+        val pieces = block.tracks.filterNot { LikeState.isDisliked(it.id) }.mapNotNull { t -> loaded.songs[t.id] }
         if (pieces.isEmpty()) {
             fail(DjUiState.Problem.TOO_FEW_SONGS)
             return
@@ -421,18 +416,31 @@ object DjSession {
             fail(DjUiState.Problem.NO_PLAYER)
             return
         }
+        // The listener's queue, before the DJ replaces it.
+        if (snapshot == null) {
+            snapshot = (0 until c.mediaItemCount).mapNotNull { i -> runCatching { c.getMediaItemAt(i).toSong() }.getOrNull() }
+            snapshotIndex = c.currentMediaItemIndex.coerceAtLeast(0)
+        }
+        // Shuffle would reorder the set behind the Up next list.
+        if (QueueShuffle.enabled.value) {
+            runCatching { c.toggleShuffle() }
+            shuffleTurnedOff = true
+        }
+
         val line = writer?.opening(LocalTime.now().hour, block, writer?.request, planner?.relaxed == true).orEmpty()
         setIndex = 0
         queued.clear()
         place.clear()
         setThemes.clear()
         setBlocks.clear()
+        setLines.clear()
+        spokenSets.clear()
         setThemes += label(block.theme)
         setBlocks += block
+        setLines[0] = line
         pieces.forEachIndexed { i, song -> queued += song.videoId; place[song.videoId] = 0 to i }
         plannedAhead = false
         lastLine = line.takeIf { it.isNotBlank() }
-        startedAt = System.currentTimeMillis()
         _state.value = _state.value.copy(
             running = true,
             choosing = false,
@@ -447,34 +455,23 @@ object DjSession {
             upNext = block.tracks.drop(1),
             covers = block.tracks.mapNotNull { it.art?.takeIf(String::isNotBlank) }.distinct().take(4),
             heroCovers = block.tracks.mapNotNull { it.art?.takeIf(String::isNotBlank) }.distinct().take(4),
+            why = block.tracks.map(::whyOf),
+            debugLine = debugOf(0, block),
             problem = null,
         )
-        speakThenPlay(line, pieces)
+        // The opening line comes before the first song: there is nothing to pause, and speaking it
+        // once is the whole of what fix 2 asked for.
+        val start = { scope.launch { c.playSongs(pieces, 0) } }
+        if (line.isNotBlank() && shouldSpeakNow() && voice?.ready == true) {
+            spokenSets += 0
+            voice?.say(line, c) { start() } ?: start()
+        } else {
+            start()
+        }
     }
 
-    /**
-     * The announcement, then the music. A set's line is said before its first song rather than over
-     * it: there is no ducking in Spool, and pausing a song one second in sounds like a fault.
-     */
-    private fun speakThenPlay(line: String, pieces: List<Song>) {
+    private fun appendSet(block: DjBlock, pieces: List<Song>, line: String?, cutTo: Boolean, seek: Boolean) {
         val c = controller ?: return
-        val go = {
-            scope.launch {
-                withContext(Dispatchers.Main) { c.playSongs(pieces, 0) }
-            }
-        }
-        if (line.isBlank() || !shouldSpeak()) {
-            go()
-            return
-        }
-        voice?.say(line, c) { go() } ?: go()
-    }
-
-    /** Appends a set to the queue, cutting to it when the listener asked for the change. */
-    private fun appendSet(block: DjBlock, pieces: List<Song>, line: String?, cutTo: Boolean) {
-        val c = controller ?: return
-        // A change the listener asked for does not wait for the song playing: everything of the
-        // DJ's after it goes first, then the new set is appended and cut to.
         if (cutTo) cutAfterCurrent(c)
         setIndex++
         val set = setIndex
@@ -484,40 +481,10 @@ object DjSession {
         }
         setThemes += label(block.theme)
         setBlocks += block
+        if (!line.isNullOrBlank()) setLines[set] = line
         plannedAhead = false
-        if (cutTo) {
-            _state.value = _state.value.copy(
-                theme = label(block.theme),
-                songsInSet = pieces.size,
-                positionInSet = 0,
-                upNext = block.tracks.drop(1),
-                covers = block.tracks.mapNotNull { it.art?.takeIf(String::isNotBlank) }.distinct().take(4),
-            )
-        }
-        val items = pieces.map { it.toMediaItem() }
-        c.addMediaItems(items)
-        if (cutTo && c.hasNextMediaItem()) c.seekToNextMediaItem()
-        if (line.isNullOrBlank()) return
-        lastLine = line
-        _state.value = _state.value.copy(line = line, canReplay = voice?.ready == true)
-        // A line between sets is spoken over the join: the last song of the previous set has
-        // finished, so the music is between tracks and pausing it costs nothing.
-        if (shouldSpeak()) voice?.say(line, c)
-    }
-
-    /** Two sets speak, the third stays quiet, unless the listener chose every set or silent. */
-    private fun shouldSpeak(): Boolean = when (AppSettings.djSpeaks.value) {
-        SPEAK_SILENT -> false
-        SPEAK_EVERY -> voice?.ready == true
-        else -> voice?.ready == true && setsSpoken < 2
-    }.also { speak -> if (speak) setsSpoken++ else setsSpoken = 0 }
-
-    private fun nextLine(block: DjBlock): String? {
-        val w = writer ?: return null
-        val previous = null
-        val intro = w.blockIntro(block, previous)
-        val note = block.tracks.getOrNull(1)?.let { w.trackNote(it) }
-        return listOfNotNull(intro.takeIf { it.isNotBlank() }, note).joinToString(" ").takeIf { it.isNotBlank() }
+        c.addMediaItems(pieces.map { it.toMediaItem() })
+        if (seek && c.hasNextMediaItem()) c.seekToNextMediaItem()
     }
 
     private fun cutAfterCurrent(c: MediaController) {
@@ -534,8 +501,7 @@ object DjSession {
 
     private fun placeOfCurrent(c: MediaController): Int {
         val id = c.currentMediaItem?.mediaId ?: return -1
-        val at = place[id] ?: return -1
-        return at.second
+        return place[id]?.second ?: -1
     }
 
     private fun lastPositionOf(set: Int): Int = place.values.filter { it.first == set }.maxOfOrNull { it.second } ?: 0
@@ -545,7 +511,27 @@ object DjSession {
         return pool?.tracks?.firstOrNull { it.id == id }
     }
 
-    private fun themeLabel(set: Int): String? = setThemes.getOrNull(set)
+    private fun nextLine(block: DjBlock): String? {
+        val w = writer ?: return null
+        val intro = w.blockIntro(block, null)
+        val note = block.tracks.getOrNull(1)?.let { w.trackNote(it) }
+        return listOfNotNull(intro.takeIf { it.isNotBlank() }, note).joinToString(" ").takeIf { it.isNotBlank() }
+    }
+
+    /** Why one song is in the set, in the words the debug row uses. */
+    private fun whyOf(track: DjTrack): String = when {
+        track.discovery -> "${track.title}: new to you"
+        track.plays30 >= 3 -> "${track.title}: ${track.plays30} plays this month"
+        track.plays > 0 -> "${track.title}: played ${track.plays} times"
+        else -> "${track.title}: in your library, not played yet"
+    }
+
+    private fun debugOf(set: Int, block: DjBlock?): String {
+        val total = pool?.tracks?.size ?: 0
+        val theme = block?.let { label(it.theme) } ?: "—"
+        val n = block?.tracks?.size ?: 0
+        return "pool $total · theme $theme · set ${set + 1}, $n songs"
+    }
 
     private fun label(theme: DjTheme): String = when (theme) {
         is DjTheme.ByArtist -> theme.artist
@@ -571,7 +557,6 @@ object DjSession {
         )
     }
 
-    /** How often it speaks: every set, every other set, or never. */
     const val SPEAK_EVERY = 0
     const val SPEAK_ALTERNATE = 1
     const val SPEAK_SILENT = 2

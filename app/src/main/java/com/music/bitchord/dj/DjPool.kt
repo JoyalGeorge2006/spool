@@ -1,6 +1,8 @@
 package com.music.bitchord.dj
 
 import android.content.Context
+import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.LikeStatus
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.model.Song
@@ -39,6 +41,8 @@ object DjPool {
 
         fun put(song: Song, playlist: String? = null) {
             val id = song.videoId.takeIf { it.isNotBlank() } ?: song.localUri ?: return
+            // A song the listener thumbed down is never the DJ's to play, whatever else it has.
+            if (LikeState.isDisliked(id)) return
             val entry = heard[id]
             val existing = byId[id]
             if (existing != null) {
@@ -59,6 +63,7 @@ object DjPool {
                 plays30 = plays30Of(id),
                 lastPlayedAt = entry?.last ?: 0L,
                 playlists = listOfNotNull(playlist),
+                liked = LikeState.overrides.value[id] == LikeStatus.LIKE,
             )
             songs[id] = song
         }
@@ -66,6 +71,7 @@ object DjPool {
         // What the phone has played, which is the only taste there is.
         heard.values.forEach { entry ->
             if (entry.title.isBlank() || entry.artist.isBlank()) return@forEach
+            if (LikeState.isDisliked(entry.id)) return@forEach
             val isFile = entry.id.startsWith("content://") || entry.id.startsWith("file://")
             if (isFile && entry.plays < LOCAL_MIN_PLAYS) return@forEach
             byId[entry.id] = DjTrack(
@@ -109,6 +115,9 @@ object DjPool {
         }
 
         val capped = byId.values
+            // Asked again here, because the pool is built over a second or more and a dislike can
+            // land while it is being built.
+            .filterNot { LikeState.isDisliked(it.id) }
             .sortedByDescending { it.plays * 2 + it.plays30 * 3 + (if (it.localUri != null) 1 else 0) }
             .take(CAP)
         Loaded(capped, songs)

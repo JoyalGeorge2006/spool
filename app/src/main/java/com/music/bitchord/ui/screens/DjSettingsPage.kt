@@ -51,6 +51,10 @@ fun DjSettingsPage(
     setSize: Int,
     onSetSize: (Int) -> Unit,
     onMemory: () -> Unit,
+    /** The session's own debug line: pool size, theme, and the set it is on. */
+    debugLine: String = "",
+    /** Why each song of the current set is in it, in order. */
+    why: List<String> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -161,6 +165,45 @@ fun DjSettingsPage(
             ) {
                 SettingRow("What the DJ remembers", "Artists, plays and skips", onMemory)
             }
+        }
+
+        // A debug line nobody can see is not a debug line: this is where a strange pick gets explained.
+        if (debugLine.isNotBlank()) {
+            item { GroupTitle("This session") }
+            item {
+                Column(
+                    Modifier
+                        .padding(horizontal = Gutter)
+                        .fillMaxWidth()
+                        .clip(PanelShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        debugLine,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    why.take(12).forEach { reason ->
+                        Text(
+                            reason,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Attribution, where a listener can find it. The full text is in NOTICE at the repository root.
+        item {
+            Text(
+                "DJ engine based on Auden, GPL-3.0. Spoken lines use the phone's own voice.",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Gutter + 2.dp, end = Gutter, top = 24.dp),
+            )
         }
     }
 }

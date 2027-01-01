@@ -24,6 +24,8 @@ data class DjTrack(
     val discovery: Boolean = false,
     /** The listener's playlists this song is in: the DJ draws on them, not only on what was played most. */
     val playlists: List<String> = emptyList(),
+    /** The listener said yes to this one: a like, not merely a play. */
+    val liked: Boolean = false,
     /** For a discovery: the artist of the song it was found from, the reason it was chosen. */
     val because: String? = null,
 ) {

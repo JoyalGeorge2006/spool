@@ -3608,6 +3608,9 @@ private fun BitChordApp(
                         } else if (pageRoute == AppRoute.DjSettings) {
                             val djSpeaks by com.music.bitchord.data.settings.AppSettings.djSpeaks.collectAsStateWithLifecycle()
                             val djSetSize by com.music.bitchord.data.settings.AppSettings.djSetSize.collectAsStateWithLifecycle()
+                            // The session's own debug line and its per-song reasons, so
+                            // the "This session" group on that page has something to show.
+                            val djDebug by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
                             com.music.bitchord.ui.screens.DjSettingsPage(
                                 speaks = djSpeaks,
                                 onSpeaks = { com.music.bitchord.data.settings.AppSettings.setDjSpeaks(it) },
@@ -3619,6 +3622,8 @@ private fun BitChordApp(
                                 setSize = djSetSize,
                                 onSetSize = { com.music.bitchord.data.settings.AppSettings.setDjSetSize(it) },
                                 onMemory = { navigator.push(AppRoute.Stats) },
+                                debugLine = djDebug.debugLine,
+                                why = djDebug.why,
                             )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the

@@ -118,18 +118,8 @@ class DjPlanner(
             .ifEmpty { mixCandidates() }
         if (candidates.isEmpty()) return null
 
-        val maxAffinity = candidates.maxOf { affinity(it.tracks) }.coerceAtLeast(1e-6)
-        val scored = candidates.map { c ->
-            val score = if (surprise) {
-                prior(c.theme) * (0.5 + 0.5 * affinity(c.tracks) / maxAffinity) * novelty(c.theme) *
-                    pastPenalty(c.theme) * (0.7 + 0.6 * rng.nextDouble())
-            } else {
-                (0.45 * affinity(c.tracks) / maxAffinity + 0.15 * novelty(c.theme) +
-                    0.25 * relatedness(c.tracks) + 0.15 * requestMatch(c.theme)) *
-                    (bias[c.theme.key] ?: 1.0) * artistBias(c.theme) * (0.9 + 0.2 * rng.nextDouble())
-            }
-            c to score
-        }.sortedByDescending { it.second }
+        val scored = candidates.map { c -> c to scoreOf(c.theme, c.tracks) }
+            .sortedByDescending { it.second }
 
         // A request: a weighted pick among the best three, the top theme most of the time, not every time. A
         // surprise chooses a family of sets first and a theme within it second, so a kind with many themes
@@ -346,10 +336,48 @@ class DjPlanner(
         }
     }
 
-    /** How much the listener has lived with the best of this theme's songs. */
-    private fun affinity(tracks: List<DjTrack>): Double = tracks
-        .map { fit(it) }
-        .sortedDescending().take(blockSize).sum()
+    /**
+     * The playbook's score: artist affinity 0.35, time since last play 0.25, liked or in a playlist
+     * 0.20, language 0.10, mood for the hour 0.10. The old novelty weight is gone, because the 7:3
+     * mix in [assemble] already brings new songs in; the recency penalty stays, as a subtraction.
+     */
+    private fun scoreOf(theme: DjTheme, tracks: List<DjTrack>): Double {
+        val artist = artistAffinity(tracks)
+        val recency = recencyFit(theme, tracks)
+        val liked = likedShare(tracks)
+        val language = LANGUAGE_FIT_UNKNOWN
+        val mood = prior(theme).coerceIn(0.0, 1.0)
+        val base = 0.35 * artist + 0.25 * recency + 0.20 * liked + 0.10 * language + 0.10 * mood
+        return base * (bias[theme.key] ?: 1.0) * artistBias(theme) * pastPenalty(theme) * (0.9 + 0.2 * rng.nextDouble())
+    }
+
+    /** How much the listener has lived with the artists behind a set, capped so one giant cannot carry it. */
+    private fun artistAffinity(tracks: List<DjTrack>): Double {
+        val perArtist = tracks.groupBy { it.leadArtist.lowercase(Locale.ROOT) }
+            .mapValues { (_, ts) -> ts.sumOf { it.plays } + 3 * ts.sumOf { it.plays30 } }
+        if (perArtist.isEmpty()) return 0.0
+        return perArtist.values.map { (it / AFFINITY_FULL).coerceIn(0.0, 1.0) }.average()
+    }
+
+    /** How well the set's songs sit with their theme's own idea of time: rediscover wants distance, fresh wants nearness. */
+    private fun recencyFit(theme: DjTheme, tracks: List<DjTrack>): Double {
+        if (tracks.isEmpty()) return 0.5
+        fun daysSince(t: DjTrack): Double =
+            if (t.lastPlayedAt <= 0L) 365.0 else ((now - t.lastPlayedAt).toDouble() / DAY_MS).coerceAtLeast(0.0)
+        return when (theme) {
+            DjTheme.Rediscover -> tracks.map { (daysSince(it) / 180.0).coerceIn(0.0, 1.0) }.average()
+            DjTheme.Fresh -> tracks.map { t ->
+                if (t.addedAt <= 0L) 0.5 else (1.0 - ((now - t.addedAt).toDouble() / (45.0 * DAY_MS))).coerceIn(0.0, 1.0)
+            }.average()
+            else -> tracks.map { (1.0 - (daysSince(it) / 30.0)).coerceIn(0.0, 1.0) }.average()
+        }
+    }
+
+    /** The share of a set the listener has already said yes to, by a like or by keeping it in a list. */
+    private fun likedShare(tracks: List<DjTrack>): Double {
+        if (tracks.isEmpty()) return 0.0
+        return tracks.count { it.liked || it.playlists.isNotEmpty() }.toDouble() / tracks.size
+    }
 
     private fun fit(t: DjTrack): Double = ln(1.0 + t.plays) + 1.5 * ln(1.0 + t.plays30)
 
@@ -403,53 +431,104 @@ class DjPlanner(
      * knows and the rest new to them, no album twice in a row. A request: the best matches, with the
      * artist cap the request itself implies.
      */
+    /**
+     * The songs of a set, in the playbook's shape.
+     *
+     * Length is the block size (12, 20 or 30 from settings). At most two songs per artist and one
+     * per album, except in artist, album and mix sets where the theme is the artist or album. It
+     * opens on something familiar, puts at least two familiar songs between new ones, and closes on
+     * something familiar. Where there are too few familiar songs to hold that shape, it uses fewer
+     * new ones rather than breaking it.
+     */
     private fun assemble(theme: DjTheme, eligible: List<DjTrack>, surprise: Boolean): List<DjTrack> {
-        val artists = distinctArtists(eligible)
-        // A mix has no theme to fill: it plays what there is, up to a full set.
-        val n = if (theme is DjTheme.Mix || singleArtist(theme)) minOf(blockSize, eligible.size) else if (surprise) minOf(blockSize, artists) else minOf(blockSize, eligible.size)
+        val n = minOf(blockSize, eligible.size)
+        if (n == 0) return emptyList()
+        // An album plays in its own order; its caps are the album's shape, not ours.
         if (theme is DjTheme.ByAlbum) return eligible.sortedBy { it.trackNumber ?: Int.MAX_VALUE }.take(n)
-        if (theme == DjTheme.Fresh) return eligible.sortedByDescending { it.addedAt }.take(n)
 
-        // A surprise gives each artist one place in its set. A request keeps the artist it names, and
-        // otherwise allows two of an artist. A mix has no such rule: it plays what there is.
-        val artistCap = when {
-            theme is DjTheme.Mix || singleArtist(theme) -> n
-            !surprise -> if (theme is DjTheme.ByArtist) n else 2
-            else -> 1
-        }
-        // Each song's jitter is drawn once: a sort whose key changes between comparisons has no order.
-        // Well-known songs are favoured, not guaranteed: a wide random spread keeps the top of the list from
-        // being every set's answer, and songs heard lately sink.
+        val capsExempt = theme is DjTheme.ByArtist || theme is DjTheme.Mix
+        val perArtistCap = if (capsExempt) Int.MAX_VALUE else 2
+        val perAlbumCap = if (capsExempt) Int.MAX_VALUE else 1
+
         val ranked = eligible
             .map { it to 0.3 * fit(it) + 1.3 * rng.nextGaussian() - recentPenalty(it.id) }
-            .sortedByDescending { it.second }.map { it.first }
-        val familiar = ranked.filter { !it.discovery && it.plays > 0 }
-        val newer = ranked.filter { it.discovery || it.plays == 0 }
-        val familiarTarget = if (surprise) (n * FAMILIAR_SHARE).roundToInt() else n
+            .sortedByDescending { it.second }
+            .map { it.first }
+        val familiar = ranked.filter { isFamiliar(it) }
+        val newer = ranked.filterNot { isFamiliar(it) }
 
+        // Seven familiar to three new; fewer new when the familiar songs cannot fill the rest.
+        var newTarget = (n * 3 + 5) / 10
+        if (familiar.size < n - newTarget) newTarget = (n - familiar.size).coerceAtLeast(0)
+        newTarget = minOf(newTarget, newer.size)
+
+        val out = ArrayList<DjTrack>(n)
         val perArtist = HashMap<String, Int>()
-        val picked = ArrayList<DjTrack>(n)
-        fun take(from: List<DjTrack>, limit: Int) {
-            for (t in from) {
-                if (picked.size >= limit) break
-                if (t in picked) continue
-                val a = t.leadArtist.lowercase(Locale.ROOT)
-                if ((perArtist[a] ?: 0) >= artistCap) continue
-                perArtist[a] = (perArtist[a] ?: 0) + 1
-                picked += t
+        val perAlbum = HashMap<String, Int>()
+
+        fun fits(t: DjTrack): Boolean {
+            val artist = t.leadArtist.lowercase(Locale.ROOT)
+            if ((perArtist[artist] ?: 0) >= perArtistCap) return false
+            val album = t.album?.lowercase(Locale.ROOT)
+            if (album != null && (perAlbum[album] ?: 0) >= perAlbumCap) return false
+            val last = out.lastOrNull() ?: return true
+            if (last.leadArtist.equals(t.leadArtist, ignoreCase = true)) return false
+            if (!last.album.isNullOrBlank() && last.album.equals(t.album, ignoreCase = true)) return false
+            return true
+        }
+
+        fun add(t: DjTrack) {
+            out += t
+            val artist = t.leadArtist.lowercase(Locale.ROOT)
+            perArtist[artist] = (perArtist[artist] ?: 0) + 1
+            t.album?.lowercase(Locale.ROOT)?.let { a -> perAlbum[a] = (perAlbum[a] ?: 0) + 1 }
+        }
+
+        // It opens on something familiar: the song a set is announced with is one the listener knows.
+        val openers = familiar.ifEmpty { ranked }
+        if (openers.isNotEmpty()) add(pickOpener(openers))
+
+        var fi = 0
+        var ni = 0
+        var newLeft = newTarget
+        var familiarRun = 2
+        while (out.size < n) {
+            var placed = false
+            if (newLeft > 0 && familiarRun >= 2) {
+                while (ni < newer.size && !placed) {
+                    val t = newer[ni++]
+                    if (fits(t)) { add(t); placed = true; newLeft--; familiarRun = 0 }
+                }
+            }
+            if (!placed) {
+                while (fi < familiar.size && !placed) {
+                    val t = familiar[fi++]
+                    if (fits(t)) { add(t); placed = true; familiarRun++ }
+                }
+            }
+            if (!placed) {
+                // The familiar songs are spent: what is left of the set is new rather than nothing.
+                while (ni < newer.size && !placed) {
+                    val t = newer[ni++]
+                    if (fits(t)) { add(t); placed = true; familiarRun = 0 }
+                }
+            }
+            if (!placed) break
+        }
+
+        // It closes on something familiar when the shape allows it.
+        if (out.isNotEmpty() && !isFamiliar(out.last())) {
+            val swap = familiar.lastOrNull { candidate -> candidate !in out }
+            if (swap != null) {
+                out.removeAt(out.lastIndex)
+                out.add(swap)
             }
         }
-        if (surprise) {
-            take(familiar, familiarTarget)
-            take(newer, n)
-            take(familiar, n)
-        } else {
-            take(ranked, n)
-            // A request is allowed to come up short of its caps rather than repeat an artist past them.
-            if (picked.size < n) ranked.filter { it !in picked }.take(n - picked.size).forEach { picked += it }
-        }
-        return flow(picked, surprise)
+        return out
     }
+
+    /** Familiar means played at least once, or liked, or kept in a list. */
+    private fun isFamiliar(t: DjTrack): Boolean = t.plays > 0 || t.liked || t.playlists.isNotEmpty()
 
     private fun fitPlus(t: DjTrack) = fit(t)
 
@@ -655,7 +734,15 @@ class DjPlanner(
             }
         }
 
-        const val DEFAULT_BLOCK_SIZE = 8
+        /** What counts as a fully known artist for the affinity term. */
+        private const val AFFINITY_FULL = 20.0
+
+        /** No language is recorded on a track, so the language term is a neutral half. */
+        private const val LANGUAGE_FIT_UNKNOWN = 0.5
+
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+
+        const val DEFAULT_BLOCK_SIZE = 20
         const val MIN_BLOCK = 4
         private const val RECENT_THEMES = 4
         private const val ARTIST_COOLDOWN_SETS = 2
