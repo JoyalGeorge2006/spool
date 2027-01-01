@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The dev flavour's launcher name. It sits beside the real Spool on the same
+  phone, so it has to say what it is: a test build. This is a flavour resource
+  rather than a resValue in build.gradle.kts because the main source set also
+  declares app_name, and the main one wins there.
+-->
+<resources>
+    <string name="app_name">Spool DJ test</string>
+</resources>
