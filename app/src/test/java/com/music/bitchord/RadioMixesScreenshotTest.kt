@@ -55,9 +55,8 @@ class RadioMixesScreenshotTest {
         englishTitle = title,
     )
 
-    // Four named mixes, as his account returns them, the Replay Mix Spool adds
-    // itself when the page brings none, and Deep Cuts drawn last by the page:
-    // six tiles, two full rows of three.
+    // Five named mixes, as his account returns them, plus the Replay Mix Spool
+    // adds itself when the page brings none: six tiles, two full rows of three.
     private val mixes = listOf(
         mix("super", "My Supermix"),
         mix("discover", "Discover Mix"),
@@ -86,7 +85,6 @@ class RadioMixesScreenshotTest {
                         onRefresh = {},
                         pullState = rememberPullToRefreshState(),
                         contentPadding = PaddingValues(0.dp),
-                        onDeepCuts = {},
                         covers = covers,
                     )
                 }

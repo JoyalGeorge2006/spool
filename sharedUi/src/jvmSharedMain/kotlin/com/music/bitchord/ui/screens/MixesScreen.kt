@@ -91,11 +91,6 @@ fun MixesScreen(
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
     /**
-     * Deep Cuts, drawn as the grid's first tile: a station this phone builds
-     * rather than a mix the account returns, so it has no id to open.
-     */
-    onDeepCuts: (() -> Unit)? = null,
-    /**
      * Real covers per mix, by the mix's browseId, as their own queues answer.
      * A mix with none yet draws its blurred wash, so the page never waits.
      */
@@ -152,9 +147,9 @@ fun MixesScreen(
                     if (sections == null || sections.isEmpty) {
                         item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
                     } else {
-                        if (sections.stations.isNotEmpty() || onDeepCuts != null) {
+                        if (sections.stations.isNotEmpty()) {
                             item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress, onDeepCuts, covers)
+                                StationGrid(sections.stations, onItemClick, onItemLongPress, covers)
                             }
                         }
                         if (sections.yours.isNotEmpty()) {
@@ -194,7 +189,6 @@ private fun StationGrid(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
-    onDeepCuts: (() -> Unit)? = null,
     covers: Map<String, List<String>> = emptyMap(),
 ) {
     BoxWithConstraints(
@@ -207,19 +201,8 @@ private fun StationGrid(
         // Deep Cuts leads the grid. It has no artwork of its own - it is built
         // from this phone's own listening, not fetched from the account - so it
         // draws as a tile draws without one: the mark, and its name.
-        val deepCuts = onDeepCuts?.let {
-            ShelfItem(
-                title = stringResource(Res.string.deep_cuts),
-                subtitle = stringResource(Res.string.deep_cuts_subtitle),
-                thumbnailUrl = null,
-                videoId = null,
-                browseId = null,
-            )
-        }
         val tiles = buildList {
             items.forEach { item -> add(item to { onItemClick(item) }) }
-            // Last, not first: it keeps the mixes he already knows where they are.
-            if (deepCuts != null) add(deepCuts to { onDeepCuts.invoke() })
         }
         // One column's width, worked out once, so a short last row can be
         // centred instead of ending on an empty cell. The account returns only
