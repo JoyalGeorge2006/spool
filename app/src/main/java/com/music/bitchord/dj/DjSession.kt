@@ -46,13 +46,14 @@ data class DjUiState(
     val heroCovers: List<String> = emptyList(),
     val choosingFrom: Int = 0,
 
-    /** A set is running or being chosen: what the entry circle and the page both read. */
-    val active: Boolean get() = running || choosing,
     /** One line for the debug row in settings: pool, theme, and how the set was chosen. */
     val debugLine: String = "",
     /** Why each song of the current set is in it, in order: the debug line's detail. */
     val why: List<String> = emptyList(),
 ) {
+    /** A set is running or being chosen: what the entry circle and the page both read. */
+    val active: Boolean get() = running || choosing
+
     /** What the mini player's subtitle reads while a set runs. The line itself never goes there. */
     val miniSubtitle: String? get() = if (running) "The DJ: ${theme ?: "set"}" else null
 
