@@ -56,6 +56,7 @@ import com.music.bitchord.dj.DjUiState
 private val Circle = 45.dp
 private val PanelRadius = 12.dp
 
+@Composable
 fun DjEntryCircle(live: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
@@ -69,6 +70,7 @@ fun DjEntryCircle(live: Boolean, onClick: () -> Unit) {
     }
 }
 
+@Composable
 fun DjListenHero(
     covers: List<String>,
     headline: String,
@@ -176,12 +178,14 @@ fun DjListenHero(
     }
 }
 
+@Composable
 private fun DjMark(size: androidx.compose.ui.unit.Dp) {
     Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
         Box(Modifier.size(size / 3).clip(CircleShape).background(MaterialTheme.colorScheme.surface))
     }
 }
 
+@Composable
 private fun EqualizerMark(size: androidx.compose.ui.unit.Dp) {
     Row(
         Modifier.size(size),
