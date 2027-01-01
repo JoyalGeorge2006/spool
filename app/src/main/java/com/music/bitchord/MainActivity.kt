@@ -3897,6 +3897,18 @@ private fun BitChordApp(
                                 Box(Modifier.fillMaxSize())
                             } else HomeScreen(
                                 // The approved hero, inside the page's own list: it scrolls with the
+                                // feed, sits under the title, and inherits the list's insets.
+                                header = {
+                                    val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                                    com.music.bitchord.ui.screens.DjListenHero(
+                                        covers = djHero.heroCovers,
+                                        headline = djHero.theme ?: "A set from your own music",
+                                        live = djHero.running,
+                                        onPlay = { com.music.bitchord.dj.DjSession.startCard(context, null) },
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    )
+                                },
+                                // The approved hero, inside the page's own list: it scrolls with the
                                 // feed, it sits under the title rather than above it, and it inherits
                                 // the list's insets, so it can never draw under the status bar.
                                 state = visibleHomeState,
@@ -4687,6 +4699,11 @@ private fun BitChordApp(
                             account = account,
                             onHistory = { navigator.push(AppRoute.History); viewModel.loadHistory() },
                             onProfile = { navigator.openSettings() },
+                            onDj = {
+                                if (com.music.bitchord.dj.DjSession.on) navigator.push(AppRoute.DjSet)
+                                else navigator.push(AppRoute.Dj)
+                            },
+                            djLive = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.running,
                         )
                     },
                 )
