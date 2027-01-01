@@ -753,7 +753,6 @@ class DjPlanner(
         private const val FAMILIAR_SHARE = 0.7
         private const val FAVORITE_MIN_PLAYS = 3
         private const val REDISCOVER_MIN_PLAYS = 5
-        private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val REDISCOVER_AFTER_MS = 90 * DAY_MS
         private const val FRESH_MS = 45 * DAY_MS
     }
