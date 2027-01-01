@@ -735,6 +735,9 @@ fun FloatingHistoryProfileCapsule(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    /** The DJ's circle, third in the row; the other two keep their size. */
+    onDj: () -> Unit = {},
+    djLive: Boolean = false,
 ) {
     Row(
         modifier = modifier.frostedCard(hazeState, MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(50), pageSourceKey = PageFrostSourceKey)
@@ -747,5 +750,6 @@ fun FloatingHistoryProfileCapsule(
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         }
         TopBarAccountButton(account = account, onClick = onProfile, plain = true)
+        com.music.bitchord.ui.screens.DjEntryCircle(live = djLive, onClick = onDj)
     }
 }

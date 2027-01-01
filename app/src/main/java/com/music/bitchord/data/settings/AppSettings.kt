@@ -589,6 +589,22 @@ object AppSettings {
      */
     val progressiveBlur = MutableStateFlow(false)
 
+    // ── DJ ────────────────────────────────────────────────────────────────
+    /** Whether the DJ speaks at all: every set, every other set, or never. */
+    val djSpeaks = MutableStateFlow(1)
+
+    /** The DJ's language: the app's own, unless chosen. */
+    val djLanguage = MutableStateFlow("en")
+
+    /** How fast it speaks. */
+    val djSpeed = MutableStateFlow(1.0f)
+
+    /** Songs in a set. */
+    val djSetSize = MutableStateFlow(20)
+
+    /** The Listen tab's DJ entry, dark until the approved hero replaces the slot. */
+    val djListenSlot = MutableStateFlow(false)
+
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(false)
 
@@ -1212,6 +1228,10 @@ object AppSettings {
             .remove(KEY_SURFACE_MATERIAL)
             .apply()
         progressiveBlur.value = false // Flat design: progressive blur removed.
+        djSpeaks.value = prefs.getInt("dj_speaks", 1).coerceIn(0, 2)
+        djLanguage.value = prefs.getString("dj_language", "en") ?: "en"
+        djSpeed.value = prefs.getFloat("dj_speed", 1.0f).coerceIn(0.5f, 1.6f)
+        djSetSize.value = prefs.getInt("dj_set_size", 20).coerceIn(4, 50)
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
@@ -1586,6 +1606,26 @@ object AppSettings {
     fun setBlurEffects(value: Boolean) {
         blurEffects.value = value
         prefs.edit().putBoolean(KEY_BLUR_EFFECTS, value).apply()
+    }
+
+    fun setDjSpeaks(value: Int) {
+        djSpeaks.value = value.coerceIn(0, 2)
+        prefs.edit().putInt("dj_speaks", djSpeaks.value).apply()
+    }
+
+    fun setDjLanguage(tag: String) {
+        djLanguage.value = tag
+        prefs.edit().putString("dj_language", tag).apply()
+    }
+
+    fun setDjSpeed(value: Float) {
+        djSpeed.value = value.coerceIn(0.5f, 1.6f)
+        prefs.edit().putFloat("dj_speed", djSpeed.value).apply()
+    }
+
+    fun setDjSetSize(value: Int) {
+        djSetSize.value = value.coerceIn(4, 50)
+        prefs.edit().putInt("dj_set_size", djSetSize.value).apply()
     }
 
     fun setAppFont(value: AppFont) {

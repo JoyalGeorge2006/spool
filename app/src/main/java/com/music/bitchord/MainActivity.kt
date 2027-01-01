@@ -747,6 +747,8 @@ private fun BitChordApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    /** The DJ's ask drawer, on the DJ page's host. */
+    var askOpen by remember { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -1359,6 +1361,11 @@ private fun BitChordApp(
         }
     }
     val controller = rememberMediaController()
+    // The DJ plays through this same controller — the one the player screen holds.
+    // It never opens one of its own.
+    androidx.compose.runtime.LaunchedEffect(controller) {
+        com.music.bitchord.dj.DjSession.attach(controller)
+    }
     val player = rememberPlayerState(controller)
 
     // The player's sleeve asks for a different copy of the cover than the mini
@@ -2882,7 +2889,7 @@ private fun BitChordApp(
             onPlayPause = {
                 togglePlayPause()
             },
-            onNext = { controller?.seekToNextMediaItem() },
+            onNext = { if (com.music.bitchord.dj.DjSession.on) com.music.bitchord.dj.DjSession.onSkip(); controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
             onBlockedControl = showHostOnlyNotice,
             onSeekFraction = { fraction ->
@@ -3558,6 +3565,61 @@ private fun BitChordApp(
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Dj) {
+                            val dj by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                            com.music.bitchord.ui.screens.DjPage(
+                                state = dj,
+                                cards = dj.cards,
+                                momentTitle = "By the moment",
+                                onAsk = { askOpen = true },
+                                onStart = { card ->
+                                    com.music.bitchord.dj.DjSession.startCard(context, card?.request)
+                                },
+                                onOpenSet = { navigator.push(AppRoute.DjSet) },
+                                onStop = { com.music.bitchord.dj.DjSession.stop() },
+                                onEntrySettings = { navigator.push(AppRoute.DjSettings) },
+                            )
+                            if (askOpen) {
+                                androidx.compose.material3.ModalBottomSheet(onDismissRequest = { askOpen = false }) {
+                                    com.music.bitchord.ui.screens.DjAskSheet(
+                                        initial = "",
+                                        onStart = { text ->
+                                            askOpen = false
+                                            com.music.bitchord.dj.DjSession.start(context, text)
+                                        },
+                                    )
+                                }
+                            }
+                        } else if (pageRoute == AppRoute.DjSet) {
+                            val dj by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                            com.music.bitchord.ui.screens.TheSet(
+                                state = dj,
+                                upNext = dj.upNext,
+                                covers = dj.covers,
+                                onClose = { navigator.pop() },
+                                onReplay = { com.music.bitchord.dj.DjSession.replayLine() },
+                                onMore = { com.music.bitchord.dj.DjSession.more() },
+                                onLess = { com.music.bitchord.dj.DjSession.less() },
+                                onStop = {
+                                    com.music.bitchord.dj.DjSession.stop()
+                                    navigator.pop()
+                                },
+                            )
+                        } else if (pageRoute == AppRoute.DjSettings) {
+                            val djSpeaks by com.music.bitchord.data.settings.AppSettings.djSpeaks.collectAsStateWithLifecycle()
+                            val djSetSize by com.music.bitchord.data.settings.AppSettings.djSetSize.collectAsStateWithLifecycle()
+                            com.music.bitchord.ui.screens.DjSettingsPage(
+                                speaks = djSpeaks,
+                                onSpeaks = { com.music.bitchord.data.settings.AppSettings.setDjSpeaks(it) },
+                                voiceLabel = "Phone voice",
+                                onVoice = { },
+                                whatItSays = "Full line",
+                                speedLabel = "1.0x",
+                                onSpeed = { },
+                                setSize = djSetSize,
+                                onSetSize = { com.music.bitchord.data.settings.AppSettings.setDjSetSize(it) },
+                                onMemory = { navigator.push(AppRoute.Stats) },
+                            )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the
                             // one screen, each showing its own share of the rows.
@@ -3575,6 +3637,7 @@ private fun BitChordApp(
                                 profileAvatarUrl = savedAvatarUrl,
                                 currentProfileName = selectedChannelName,
                                 onProfile = { navigator.push(AppRoute.Profile) },
+                                onOpenDj = { navigator.push(AppRoute.DjSettings) },
                                 onSwitchProfile = { viewModel.loadChannels(); navigator.push(AppRoute.SwitchProfile) },
                                 onManageAccounts = { navigator.push(AppRoute.ManageAccounts) },
                                 onSignIn = {
@@ -3853,7 +3916,14 @@ private fun BitChordApp(
                             // that frame, then the page itself.
                             TAB_HOME -> if (holdHomeForFirstFrame) {
                                 Box(Modifier.fillMaxSize())
-                            } else HomeScreen(
+                            } else Column(Modifier.fillMaxSize()) {
+                                // The Listen tab's DJ entry, dark behind its flag.
+                                com.music.bitchord.ui.screens.DjListenSlot(
+                                    enabled = com.music.bitchord.data.settings.AppSettings.djListenSlot.collectAsStateWithLifecycle().value,
+                                    onOpen = { navigator.push(AppRoute.Dj) },
+                                )
+                                Box(Modifier.weight(1f)) {
+                                HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 firstFrameDrawn = firstFrameDrawn,
@@ -3934,6 +4004,8 @@ private fun BitChordApp(
                                     }
                                 },
                             )
+                                }
+                            }
                             TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
                                     title = category.title,
@@ -4350,6 +4422,9 @@ private fun BitChordApp(
                         AppRoute.CreditsLicenses -> "Credits and licenses"
                         is AppRoute.LicenseNotice -> "License notice"
                         AppRoute.Settings -> stringResource(R.string.settings)
+                        AppRoute.Dj -> "DJ"
+                        AppRoute.DjSet -> "DJ"
+                        AppRoute.DjSettings -> "DJ"
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
@@ -4639,6 +4714,11 @@ private fun BitChordApp(
                             account = account,
                             onHistory = { navigator.push(AppRoute.History); viewModel.loadHistory() },
                             onProfile = { navigator.openSettings() },
+                            onDj = {
+                                if (com.music.bitchord.dj.DjSession.on) navigator.push(AppRoute.DjSet)
+                                else navigator.push(AppRoute.Dj)
+                            },
+                            djLive = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.running,
                         )
                     },
                 )
@@ -4706,7 +4786,7 @@ private fun BitChordApp(
                             onPlayPause = {
                                 togglePlayPause()
                             },
-                            onNext = { controller?.seekToNextMediaItem() },
+                            onNext = { if (com.music.bitchord.dj.DjSession.on) com.music.bitchord.dj.DjSession.onSkip(); controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
                             previousEnabled = player.hasPrevious,
                             onExpand = if (reducePlayerMotion) {

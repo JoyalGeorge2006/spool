@@ -37,6 +37,15 @@ sealed interface AppRoute {
     /** The App icon page, opened from Appearance in Settings. */
     data object AppIcon : AppRoute
     data object History : AppRoute
+
+    /** The DJ's own page, pushed over the tabs like Settings. */
+    data object Dj : AppRoute
+
+    /** The set playing, pushed from the DJ page and from the running card. */
+    data object DjSet : AppRoute
+
+    /** Settings > DJ, reached from the DJ page and from Settings. */
+    data object DjSettings : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
     data object Downloads : AppRoute
@@ -67,6 +76,7 @@ sealed interface AppRoute {
 /** Settings pages keep their existing chrome even when opened directly or via an update link. */
 internal fun AppRoute.keepsSettingsChrome(): Boolean = when (this) {
     AppRoute.Settings, is AppRoute.SettingsSection, is AppRoute.SettingsChoice,
+    AppRoute.Dj, AppRoute.DjSet, AppRoute.DjSettings,
     AppRoute.Profile, AppRoute.SwitchProfile, AppRoute.ManageAccounts,
     AppRoute.AccountScrobbling, AppRoute.Sources, AppRoute.ListenTogether,
     AppRoute.WearOs, AppRoute.Equalizer, AppRoute.EqualizerPresets,

@@ -465,6 +465,30 @@ object ListeningStats {
     }
 
     /**
+     * Every track this device has played, with its counts and its last play: the DJ's pool.
+     *
+     * Built from the month being written to and the eleven before it, which is as far back as a
+     * taste needs to look, and off the main thread like every other read here. The open month's
+     * bucket is a map and a stored month's is a list, so both are walked by their entries rather
+     * than by a shared field.
+     */
+    suspend fun heardTracks(): List<TrackEntry> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        val thisMonth = YearMonth.now()
+        val out = LinkedHashMap<String, TrackEntry>()
+        fun keep(entry: TrackEntry) {
+            if (entry.id.isBlank() || entry.title.isBlank()) return
+            out.putIfAbsent(entry.id, entry)
+        }
+        synchronized(lock) { bucketFor(thisMonth) }.tracks.values.forEach(::keep)
+        for (back in 1L..11L) {
+            val month = thisMonth.minusMonths(back).toString()
+            synchronized(lock) { read(month) }?.tracks?.forEach(::keep)
+        }
+        out.values.toList()
+    }
+
+    /**
      * The Replay for [period], merged off disk.
      *
      * Off the main thread and off the open bucket both: the months it needs are

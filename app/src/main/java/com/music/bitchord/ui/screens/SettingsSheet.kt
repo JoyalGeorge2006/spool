@@ -253,6 +253,8 @@ fun SettingsScreen(
     /** Opens one category as a page of its own. */
     currentProfileName: String? = null,
     onProfile: () -> Unit = {},
+    /** Opens Settings > DJ, from the row the DJ group adds. */
+    onOpenDj: () -> Unit = {},
     onSwitchProfile: () -> Unit = {},
     onManageAccounts: () -> Unit = {},
     onAppUpdates: () -> Unit = {},
@@ -872,6 +874,14 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(search, header = "DJ") {
+            SettingsRow(
+                title = "DJ",
+                subtitle = "Sets the DJ makes from your own music",
+                onClick = { onOpenDj() },
+            )
+        }
+
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_section_output),
@@ -978,6 +988,14 @@ fun SettingsScreen(
                 }
             }
         }
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(search, header = "DJ") {
+            SettingsRow(
+                title = "DJ",
+                subtitle = "Sets the DJ makes from your own music",
+                onClick = { onOpenDj() },
+            )
+        }
+
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.playback),
