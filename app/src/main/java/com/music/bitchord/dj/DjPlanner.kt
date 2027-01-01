@@ -116,9 +116,18 @@ class DjPlanner(
         // A request the DJ did not understand is no reason to fall back on the most played: it is a surprise, drawn
         // across the library's families of sets, not weighted by plays (which put one artist in nearly every set).
         val surprise = request == null || !request!!.understood
-        // Themes whose artists are resting are passed over while any other theme can make a set; only
-        // when none can does a theme go back to its artists, so a surprise never turns into a repeat by default.
-        var candidates = candidatesFor(surprise, allowResting = false).ifEmpty { candidatesFor(surprise, allowResting = true) }
+        // Every theme this library can make, and the ones the four-set memory still leaves open. A
+        // library with no theme at all, or one whose every theme the memory holds, has nothing to
+        // play: those are the playbook's two honest endings, and neither is a reason to guess.
+        val space = themes(surprise)
+        val unheld = space.filter { it.key !in recentThemes.mapTo(HashSet()) { t -> t.key } }
+        // Every theme this library can make is held by the four-set memory: that is the playbook's
+        // second honest ending, and the one rule that never yields.
+        if (unheld.isEmpty()) return null
+        // The memory is a rule; "not the same family twice in a row" is not, so it is the one that
+        // yields when the themes it left cannot make a set.
+        var candidates = ladder(openThemes(space, surprise), surprise)
+        if (candidates.isEmpty()) candidates = ladder(unheld, surprise)
         // A request that names a theme is followed literally: if the listener asked for their
         // favourites, the set is favourites, not the theme that scored best tonight.
         val asked = request?.takeIf { it.understood }
@@ -126,7 +135,7 @@ class DjPlanner(
             val literal = candidates.filter { requestMatch(it.theme) >= 1.0 }
             if (literal.isNotEmpty()) candidates = literal
         }
-        if (candidates.isEmpty()) candidates = mixCandidates()
+        if (candidates.isEmpty()) candidates = widened(unheld, surprise)
         if (candidates.isEmpty()) return null
 
         val scored = candidates.map { c -> c to scoreOf(c.theme, c.tracks) }
@@ -221,29 +230,83 @@ class DjPlanner(
         return factor
     }
 
-    private fun candidatesFor(surprise: Boolean, allowResting: Boolean): List<Candidate> =
-        themes(surprise).mapNotNull { theme ->
+    /**
+     * The widening ladder, in the playbook's order and one rung at a time: a theme with room for a set
+     * and its artists resting, then the artist rest released, then the theme kept while its artists are
+     * only as varied as the library allows, then both released. Each rung is a real widening, not a
+     * preference: refusing to play a library that can make a set is worse than a set that has to widen
+     * to say what it is, so a rung only comes back empty when the next one can do more.
+     */
+    private fun ladder(open: List<DjTheme>, surprise: Boolean): List<Candidate> {
+        candidatesFor(open, surprise, allowResting = false, variety = true).let { if (it.isNotEmpty()) return it }
+        candidatesFor(open, surprise, allowResting = true, variety = true).let { if (it.isNotEmpty()) return it }
+        candidatesFor(open, surprise, allowResting = false, variety = false).let { if (it.isNotEmpty()) return it }
+        return candidatesFor(open, surprise, allowResting = true, variety = false)
+    }
+
+    /**
+     * Themes that can fill a set, each with the songs that fill it. [variety] asks a surprise for enough
+     * different artists to give each one a place; that is a preference, not a rule, because twelve songs
+     * by two artists still have a set in them and a DJ that refuses them plays nothing.
+     */
+    private fun candidatesFor(
+        open: List<DjTheme>,
+        surprise: Boolean,
+        allowResting: Boolean,
+        variety: Boolean,
+    ): List<Candidate> =
+        open.mapNotNull { theme ->
             val tracks = eligible(theme, surprise, allowResting)
-            // A surprise needs enough different artists to give each one place; a theme that is one
-            // artist's alone is not a surprise, whatever its songs.
-            val enough = if (surprise && !singleArtist(theme)) distinctArtists(tracks) >= MIN_BLOCK else tracks.size >= MIN_BLOCK
+            // The theme's own caps bound how long its set can be: six songs by one artist are two songs
+            // of a favourites set, which is under the floor. Such a theme is passed over for one that
+            // can fill a set, rather than played as a fragment.
+            val room = capacity(theme, tracks)
+            val enough = if (variety && surprise && !singleArtist(theme)) {
+                room >= MIN_BLOCK && distinctArtists(tracks) >= MIN_BLOCK
+            } else {
+                room >= MIN_BLOCK
+            }
             if (!enough) null else Candidate(theme, tracks)
         }
 
     /**
-     * The whole library, once, with no theme to obey: the playbook's "with only 4 or 5 songs in the
-     * whole library, play them once". It is not a general last resort — a pool that cannot make a
-     * themed set and is larger than five songs stops instead, which is what "that is the end of what
-     * fits" means. Reaching for a mix whenever a theme is unavailable is what let a three-song
-     * library start a set.
+     * The theme, widened: the playbook's "under six eligible songs, widen the theme". A theme with some
+     * songs but too few to fill a set takes in the rest of the library, and the set becomes a mix, because
+     * it now holds songs the theme does not describe; the DJ says only what is true of every song in it, so
+     * it stops claiming the theme. A library where no theme has a single song has nothing to widen from and
+     * stops instead of inventing one.
      */
-    /** A set that is one artist's (or one album's) by nature, even on a surprise, for a varied DJ. */
-    private fun singleArtist(theme: DjTheme) = varied && (theme is DjTheme.ByArtist || theme is DjTheme.ByAlbum)
-
-    private fun mixCandidates(): List<Candidate> {
-        if (pool.size > MIN_BLOCK + 1) return emptyList()
-        val tracks = eligible(DjTheme.Mix, surprise = false, allowResting = true)
+    private fun widened(open: List<DjTheme>, surprise: Boolean): List<Candidate> {
+        if (recentThemes.any { it.key == DjTheme.Mix.key }) return emptyList()
+        if (open.none { themeHasSongs(it) }) return emptyList()
+        val tracks = eligible(DjTheme.Mix, surprise, allowResting = true)
         return if (tracks.size < MIN_BLOCK) emptyList() else listOf(Candidate(DjTheme.Mix, tracks))
+    }
+
+    /**
+     * The longest set [tracks] can make under [theme]'s caps: at most two songs per artist and one per
+     * album, except where the theme is the artist, the album or the whole library.
+     */
+    private fun capacity(theme: DjTheme, tracks: List<DjTrack>): Int {
+        if (theme is DjTheme.ByArtist || theme is DjTheme.ByAlbum || theme is DjTheme.Mix) return tracks.size
+        val byArtist = tracks.groupingBy { it.leadArtist.lowercase(Locale.ROOT) }.eachCount()
+            .values.sumOf { minOf(it, 2) }
+        // A song with no album is not held back by the album cap: only songs that name one are.
+        val byAlbum = tracks.count { it.album.isNullOrBlank() } +
+            tracks.filter { !it.album.isNullOrBlank() }.groupingBy { it.album!!.lowercase(Locale.ROOT) }
+                .eachCount().values.sumOf { minOf(it, 1) }
+        val capped = minOf(byArtist, byAlbum)
+        // And the shape bounds it: a set opens on a familiar song and keeps two familiar songs between
+        // new ones, so k familiar songs carry at most (k + 1) / 2 new ones. A theme with too few familiar
+        // songs for that cannot reach the floor without breaking the shape, so it is widened instead of
+        // played as a fragment. With nothing familiar at all there is no shape to keep.
+        val familiar = tracks.count { isFamiliar(it) }
+        return if (familiar == 0) capped else minOf(capped, familiar + (familiar + 1) / 2)
+    }
+
+    /** Whether [theme] still has a song free to play: the library can make this theme tonight. */
+    private fun themeHasSongs(theme: DjTheme): Boolean = scope.any {
+        it.id !in used && it.leadArtist.lowercase(Locale.ROOT) !in avoidedArtists && matches(theme, it)
     }
 
     // ── Themes ──────────────────────────────────────────────────────────────
@@ -264,7 +327,7 @@ class DjPlanner(
             // four-set memory then has to reuse what it excluded. So when the mood, playlist, fresh
             // and rediscover families cannot fill the memory on their own, the pool's own artists,
             // decades, genres and albums join the space: enough themes to honour the rule.
-            if (varied || out.size < RECENT_THEMES) {
+            if (varied || out.count { themeHasSongs(it) } < RECENT_THEMES) {
                 scope.groupBy { it.leadArtist.lowercase(Locale.ROOT) }.forEach { (_, ts) ->
                     if (ts.size >= MIN_BLOCK) out += DjTheme.ByArtist(ts.first().leadArtist)
                 }
@@ -289,16 +352,25 @@ class DjPlanner(
             request?.playlist?.let { name -> if (scope.count { t -> t.playlists.any { it.equals(name, true) } } >= MIN_BLOCK) out += DjTheme.ByPlaylist(name) }
             if (request?.discover == true && scope.any { it.discovery }) out += DjTheme.Discover
         }
-        // No theme within the last four sets, and not the same family back to back. Both are rules,
-        // not preferences: a theme the memory holds is not offered at all, and when that leaves
-        // nothing the set is not made. The same-family rule is the only one that yields, and only
-        // when the listener asked for something specific.
-        val recent = recentThemes.map { it.key }.toSet()
+        return out
+    }
+
+    /**
+     * The themes the memory still leaves open: no theme within the last four sets, and not the same
+     * family back to back. Both are rules, not preferences, so a theme the memory holds is not offered
+     * at all; when that leaves nothing the set is not made. The same-family rule is the only one that
+     * yields, and only when the listener asked for something specific.
+     */
+    private fun openThemes(space: List<DjTheme>, surprise: Boolean): List<DjTheme> {
+        val recent = recentThemes.mapTo(HashSet()) { it.key }
         val lastKind = previous?.theme?.kind
-        val unheld = out.filter { it.key !in recent }
+        val unheld = space.filter { it.key !in recent }
         val fresh = unheld.filter { it.kind != lastKind || (!surprise && request?.understood == true) }
         return fresh.ifEmpty { unheld }
     }
+
+    /** A set that is one artist's (or one album's) by nature, even on a surprise, for a varied DJ. */
+    private fun singleArtist(theme: DjTheme) = varied && (theme is DjTheme.ByArtist || theme is DjTheme.ByAlbum)
 
     private fun matches(theme: DjTheme, t: DjTrack): Boolean = when (theme) {
         is DjTheme.ByArtist -> t.leadArtist.equals(theme.artist, ignoreCase = true)
@@ -331,6 +403,8 @@ class DjPlanner(
         // A surprise rests its artists: two sets back if the theme can still make a varied set from
         // the rest, else one set back. With [allowResting] off, a theme that cannot is left out.
         val sets = recentArtists.toList()
+        // Nothing has played yet this session, so no artist is resting and there is nothing to release.
+        if (sets.isEmpty()) return open
         for (depth in sets.size downTo 1) {
             val resting = sets.takeLast(depth).flatten().toSet()
             val rested = open.filter { it.leadArtist.lowercase(Locale.ROOT) !in resting }
@@ -446,20 +520,17 @@ class DjPlanner(
     // ── Assembling a set ────────────────────────────────────────────────────
 
     /**
-     * The songs of a set, in a flowing order.
-     *
-     * A surprise: at most one song per artist, about seven in ten of them from what the listener
-     * knows and the rest new to them, no album twice in a row. A request: the best matches, with the
-     * artist cap the request itself implies.
-     */
-    /**
      * The songs of a set, in the playbook's shape.
      *
-     * Length is the block size (12, 20 or 30 from settings). At most two songs per artist and one
-     * per album, except in artist, album and mix sets where the theme is the artist or album. It
-     * opens on something familiar, puts at least two familiar songs between new ones, and closes on
-     * something familiar. Where there are too few familiar songs to hold that shape, it uses fewer
-     * new ones rather than breaking it.
+     * Length is the block size (12, 20 or 30 from settings). At most two songs per artist and one per
+     * album, except in artist, album and mix sets where the theme is the artist or album. It opens on
+     * something familiar, puts at least two familiar songs between new ones, and closes on something
+     * familiar. Where there are too few familiar songs to hold that shape, it uses fewer new ones and
+     * makes a shorter set rather than running new songs together. A library with nothing familiar in
+     * it has no shape to hold, and plays what it has.
+     *
+     * No song appears twice in one set, which is the playbook's "never repeat a song within one
+     * session": the opener is taken out of the list the rest of the set is drawn from.
      */
     private fun assemble(theme: DjTheme, eligible: List<DjTrack>, surprise: Boolean): List<DjTrack> {
         val n = minOf(blockSize, eligible.size)
@@ -477,64 +548,61 @@ class DjPlanner(
             .map { it.first }
         val familiar = ranked.filter { isFamiliar(it) }
         val newer = ranked.filterNot { isFamiliar(it) }
+        // Nothing familiar in the theme at all: there is no 7:3 shape to hold, only the songs there are.
+        val shape = familiar.isNotEmpty()
 
-        // Seven familiar to three new; fewer new when the familiar songs cannot fill the rest.
-        var newTarget = (n * 3 + 5) / 10
-        if (familiar.size < n - newTarget) newTarget = (n - familiar.size).coerceAtLeast(0)
+        // Seven familiar to three new, and never more new songs than the familiar ones can separate.
+        var newTarget = if (shape) (n * 3 + 5) / 10 else 0
         newTarget = minOf(newTarget, newer.size)
 
+        val left = ranked.toMutableList()
         val out = ArrayList<DjTrack>(n)
         val perArtist = HashMap<String, Int>()
         val perAlbum = HashMap<String, Int>()
 
-        fun fits(t: DjTrack): Boolean {
+        fun fits(t: DjTrack, relaxed: Boolean): Boolean {
             val artist = t.leadArtist.lowercase(Locale.ROOT)
             if ((perArtist[artist] ?: 0) >= perArtistCap) return false
             val album = t.album?.lowercase(Locale.ROOT)
             if (album != null && (perAlbum[album] ?: 0) >= perAlbumCap) return false
+            // The same artist or album back to back is avoided where the theme allows it: only when no
+            // song at all can follow without it, in an artist's own set or one artist's library, does
+            // the order yield. Otherwise a one-artist theme could never play more than one song.
+            if (relaxed) return true
             val last = out.lastOrNull() ?: return true
             if (last.leadArtist.equals(t.leadArtist, ignoreCase = true)) return false
             if (!last.album.isNullOrBlank() && last.album.equals(t.album, ignoreCase = true)) return false
             return true
         }
 
+        var newLeft = newTarget
+        var familiarRun = 2
+
         fun add(t: DjTrack) {
             out += t
+            left.remove(t)
             val artist = t.leadArtist.lowercase(Locale.ROOT)
             perArtist[artist] = (perArtist[artist] ?: 0) + 1
             t.album?.lowercase(Locale.ROOT)?.let { a -> perAlbum[a] = (perAlbum[a] ?: 0) + 1 }
+            if (isFamiliar(t)) familiarRun++ else { familiarRun = 0; newLeft-- }
+        }
+
+        /** The best song for the next slot, or null when the shape has nothing left to give it. */
+        fun pickNext(relaxed: Boolean): DjTrack? {
+            if (!shape) return left.firstOrNull { fits(it, relaxed) }
+            if (newLeft > 0 && familiarRun >= 2) {
+                left.firstOrNull { !isFamiliar(it) && fits(it, relaxed) }?.let { return it }
+            }
+            left.firstOrNull { isFamiliar(it) && fits(it, relaxed) }?.let { return it }
+            return null
         }
 
         // It opens on something familiar: the song a set is announced with is one the listener knows.
-        val openers = familiar.ifEmpty { ranked }
-        if (openers.isNotEmpty()) add(pickOpener(openers))
+        pickOpener(familiar.ifEmpty { ranked })?.let { add(it) }
 
-        var fi = 0
-        var ni = 0
-        var newLeft = newTarget
-        var familiarRun = 2
         while (out.size < n) {
-            var placed = false
-            if (newLeft > 0 && familiarRun >= 2) {
-                while (ni < newer.size && !placed) {
-                    val t = newer[ni++]
-                    if (fits(t)) { add(t); placed = true; newLeft--; familiarRun = 0 }
-                }
-            }
-            if (!placed) {
-                while (fi < familiar.size && !placed) {
-                    val t = familiar[fi++]
-                    if (fits(t)) { add(t); placed = true; familiarRun++ }
-                }
-            }
-            if (!placed) {
-                // The familiar songs are spent: what is left of the set is new rather than nothing.
-                while (ni < newer.size && !placed) {
-                    val t = newer[ni++]
-                    if (fits(t)) { add(t); placed = true; familiarRun = 0 }
-                }
-            }
-            if (!placed) break
+            val next = pickNext(relaxed = false) ?: pickNext(relaxed = true) ?: break
+            add(next)
         }
 
         // It closes on something familiar when the shape allows it.
