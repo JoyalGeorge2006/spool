@@ -485,7 +485,7 @@ jobs:
           sh -c 'n=0; until adb shell cmd package list packages >/dev/null 2>&1; do n=$((n+1)); if [ $n -gt 40 ]; then echo "PACKAGE SERVICE NEVER CAME UP"; exit 1; fi; echo "waiting for the package service ($n)"; sleep 15; done'
           sleep 30
           echo "=== install the first build (test1, the one that installs on his phone)"
-          adb install --abi arm64-v8a -r apk/target.apk || (sleep 30; adb install --abi arm64-v8a -r apk/target.apk) || echo "INSTALL 1 FAILED"
+          adb install -r apk/target.apk || (sleep 30; adb install -r apk/target.apk) || echo "INSTALL 1 FAILED"
           adb logcat -c || true
           echo "=== install the second build over it, the update path he is on"
           adb install -r apk2/target.apk || (sleep 30; adb install -r apk2/target.apk) || echo "INSTALL 2 FAILED"
