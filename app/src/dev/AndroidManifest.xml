@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The dev flavour's launcher name, set on the manifest itself rather than through
+  app_name: this APK sits beside the real Spool on the same phone, so it has to
+  say what it is, and a flavour resValue and a flavour string resource both lost
+  to the main app_name.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:label="spool"
-        android:usesCleartextTraffic="true"
-        tools:replace="android:label,android:usesCleartextTraffic" />
+        android:label="Spool DJ test"
+        tools:replace="android:label" />
+
 </manifest>
