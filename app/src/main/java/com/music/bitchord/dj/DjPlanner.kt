@@ -109,13 +109,24 @@ class DjPlanner(
 
     /** The next set, or null when the pool has nothing left that makes a set of at least [MIN_BLOCK]. */
     fun next(): DjBlock? {
+        // The floor is here, not only in the session: a library of three songs cannot make a set at
+        // all, and no theme, widening or mix may talk itself into one. Under four songs the DJ does
+        // not start, which is the playbook's rule and the session's too.
+        if (pool.size < MIN_BLOCK) return null
         // A request the DJ did not understand is no reason to fall back on the most played: it is a surprise, drawn
         // across the library's families of sets, not weighted by plays (which put one artist in nearly every set).
         val surprise = request == null || !request!!.understood
         // Themes whose artists are resting are passed over while any other theme can make a set; only
         // when none can does a theme go back to its artists, so a surprise never turns into a repeat by default.
-        val candidates = candidatesFor(surprise, allowResting = false).ifEmpty { candidatesFor(surprise, allowResting = true) }
-            .ifEmpty { mixCandidates() }
+        var candidates = candidatesFor(surprise, allowResting = false).ifEmpty { candidatesFor(surprise, allowResting = true) }
+        // A request that names a theme is followed literally: if the listener asked for their
+        // favourites, the set is favourites, not the theme that scored best tonight.
+        val asked = request?.takeIf { it.understood }
+        if (asked != null) {
+            val literal = candidates.filter { requestMatch(it.theme) >= 1.0 }
+            if (literal.isNotEmpty()) candidates = literal
+        }
+        if (candidates.isEmpty()) candidates = mixCandidates()
         if (candidates.isEmpty()) return null
 
         val scored = candidates.map { c -> c to scoreOf(c.theme, c.tracks) }
@@ -220,17 +231,19 @@ class DjPlanner(
         }
 
     /**
-     * Last resort: whatever the pool still has, with no theme to obey. Only reached
-     * when no theme can make a set — a library of three songs by one artist, a
-     * listener with no tags and no plays — so the DJ plays instead of giving up.
-     * Empty only when the pool itself is empty: nothing left to play at all.
+     * The whole library, once, with no theme to obey: the playbook's "with only 4 or 5 songs in the
+     * whole library, play them once". It is not a general last resort — a pool that cannot make a
+     * themed set and is larger than five songs stops instead, which is what "that is the end of what
+     * fits" means. Reaching for a mix whenever a theme is unavailable is what let a three-song
+     * library start a set.
      */
     /** A set that is one artist's (or one album's) by nature, even on a surprise, for a varied DJ. */
     private fun singleArtist(theme: DjTheme) = varied && (theme is DjTheme.ByArtist || theme is DjTheme.ByAlbum)
 
     private fun mixCandidates(): List<Candidate> {
+        if (pool.size > MIN_BLOCK + 1) return emptyList()
         val tracks = eligible(DjTheme.Mix, surprise = false, allowResting = true)
-        return if (tracks.isEmpty()) emptyList() else listOf(Candidate(DjTheme.Mix, tracks))
+        return if (tracks.size < MIN_BLOCK) emptyList() else listOf(Candidate(DjTheme.Mix, tracks))
     }
 
     // ── Themes ──────────────────────────────────────────────────────────────
@@ -247,7 +260,11 @@ class DjPlanner(
             // The listener's own playlists: a wide, personal source that is not just what they played most.
             scope.flatMap { it.playlists }.groupingBy { it }.eachCount()
                 .forEach { (name, n) -> if (n >= MIN_BLOCK) out += DjTheme.ByPlaylist(name) }
-            if (varied) {
+            // A library whose only theme is "your favourites" has nothing to rotate through, and the
+            // four-set memory then has to reuse what it excluded. So when the mood, playlist, fresh
+            // and rediscover families cannot fill the memory on their own, the pool's own artists,
+            // decades, genres and albums join the space: enough themes to honour the rule.
+            if (varied || out.size < RECENT_THEMES) {
                 scope.groupBy { it.leadArtist.lowercase(Locale.ROOT) }.forEach { (_, ts) ->
                     if (ts.size >= MIN_BLOCK) out += DjTheme.ByArtist(ts.first().leadArtist)
                 }
@@ -272,11 +289,15 @@ class DjPlanner(
             request?.playlist?.let { name -> if (scope.count { t -> t.playlists.any { it.equals(name, true) } } >= MIN_BLOCK) out += DjTheme.ByPlaylist(name) }
             if (request?.discover == true && scope.any { it.discovery }) out += DjTheme.Discover
         }
-        // Not twice running, and not the same family back to back, unless there is no other choice.
+        // No theme within the last four sets, and not the same family back to back. Both are rules,
+        // not preferences: a theme the memory holds is not offered at all, and when that leaves
+        // nothing the set is not made. The same-family rule is the only one that yields, and only
+        // when the listener asked for something specific.
         val recent = recentThemes.map { it.key }.toSet()
         val lastKind = previous?.theme?.kind
-        val fresh = out.filter { it.key !in recent && (it.kind != lastKind || !surprise && request?.understood == true) }
-        return fresh.ifEmpty { out.filter { it.key !in recent } }
+        val unheld = out.filter { it.key !in recent }
+        val fresh = unheld.filter { it.kind != lastKind || (!surprise && request?.understood == true) }
+        return fresh.ifEmpty { unheld }
     }
 
     private fun matches(theme: DjTheme, t: DjTrack): Boolean = when (theme) {
@@ -285,7 +306,7 @@ class DjPlanner(
         is DjTheme.ByGenre -> t.genreKey == theme.genre
         is DjTheme.ByMood -> moodOf(t, theme.mood)
         is DjTheme.ByAlbum -> t.album.equals(theme.album, ignoreCase = true) && t.leadArtist.equals(theme.artist, ignoreCase = true)
-        DjTheme.Favorites -> t.plays >= FAVORITE_MIN_PLAYS
+        DjTheme.Favorites -> t.plays >= FAVORITE_MIN_PLAYS || t.liked
         DjTheme.Rediscover -> t.plays >= REDISCOVER_MIN_PLAYS && t.lastPlayedAt in 1 until now - REDISCOVER_AFTER_MS
         DjTheme.Fresh -> t.addedAt > 0 && now - t.addedAt <= FRESH_MS && t.localUri != null
         DjTheme.Discover -> t.discovery
@@ -753,6 +774,7 @@ class DjPlanner(
         private const val FAMILIAR_SHARE = 0.7
         private const val FAVORITE_MIN_PLAYS = 3
         private const val REDISCOVER_MIN_PLAYS = 5
+        private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val REDISCOVER_AFTER_MS = 90 * DAY_MS
         private const val FRESH_MS = 45 * DAY_MS
     }
