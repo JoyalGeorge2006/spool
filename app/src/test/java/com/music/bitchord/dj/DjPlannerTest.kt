@@ -207,7 +207,9 @@ class DjPlannerTest {
         val p = planner(pool, blockSize = 4)
         val first = p.next()
         assertNotNull(first)
-        p.less(first!!.tracks.first())
+        // Two artists is a small library, not an empty one: the DJ plays a full set before it is steered.
+        assertEquals("a set of ${first!!.tracks.size} from twelve songs", 4, first.tracks.size)
+        p.less(first.tracks.first())
         repeat(3) {
             val next = p.next() ?: return@repeat
             assertTrue(
@@ -215,6 +217,38 @@ class DjPlannerTest {
                 next.tracks.none { it.leadArtist.equals(first.tracks.first().leadArtist, ignoreCase = true) },
             )
         }
+    }
+
+    @Test
+    fun `no song appears twice in one set`() {
+        // The opener used to be drawn from the same list the rest of the set was taken from, so a set
+        // could announce a song and then play it again inside itself. Never repeat a song within one
+        // session covers one set too.
+        val familiar = (1..3).map { track("f$it", "Artist f$it", plays = 6) }
+        val fresh = (1..9).map { track("n$it", "Artist n$it", plays = 0) }
+        val block = planner((familiar + fresh).shuffled(kotlin.random.Random(9)), blockSize = 10).next()
+        assertNotNull(block)
+        val ids = block!!.tracks.map { it.id }
+        assertEquals("no repeats in $ids", ids.size, ids.distinct().size)
+    }
+
+    @Test
+    fun `an artist's own set plays more than one of their songs`() {
+        // The artist cap is waived in an artist's set, and so is the rule against the same artist back
+        // to back: otherwise a set of one artist could only ever be one song long.
+        val pool = (1..6).map { track("a$it", "Radiohead") } + (1..6).map { track("b$it", "Portishead") }
+        val block = planner(pool, request = DjRequest(text = "radiohead", artist = "Radiohead"), blockSize = 4).next()
+        assertNotNull(block)
+        assertEquals("a set of ${block!!.tracks.size}", 4, block.tracks.size)
+    }
+
+    @Test
+    fun `a widened set is still a set of at least four songs`() {
+        val familiar = (1..3).map { track("f$it", "Artist f$it", plays = 6) }
+        val fresh = (1..9).map { track("n$it", "Artist n$it", plays = 0) }
+        val block = planner((familiar + fresh).shuffled(kotlin.random.Random(9)), blockSize = 10).next()
+        assertNotNull(block)
+        assertTrue("a set of ${block!!.tracks.size}", block.tracks.size >= 4)
     }
 
     @Test
