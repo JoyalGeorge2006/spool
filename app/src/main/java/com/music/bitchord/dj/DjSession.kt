@@ -201,7 +201,7 @@ object DjSession {
                 seed = now,
                 blockSize = AppSettings.djSetSize.value,
                 request = request,
-                genresOf = ArtistFacts::genresForDj,
+                genresOf = ArtistFacts::genresFor,
                 recently = DjHistory.recent(app),
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
@@ -233,7 +233,7 @@ object DjSession {
                     now = now,
                     hour = hour,
                     weekend = weekend,
-                    genresOf = ArtistFacts::genresForDj,
+                    genresOf = ArtistFacts::genresFor,
                 ).all
             }.getOrDefault(emptyList())
             _state.value = _state.value.copy(sourceCount = loaded.tracks.size, cards = shelves, choosingFrom = loaded.tracks.size)
