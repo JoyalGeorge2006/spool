@@ -422,6 +422,9 @@ class AppWalkthroughTest {
         if (radio != null) {
             line("PASS", "Radio tab", "opened by $radio; heading=" + heading())
             dump("radio")
+            // The page itself, so a layout change can be looked at rather than
+            // argued about: the smoke workflow pulls every tab-*.png off the device.
+            shot("radio")
             val labels = screen()
             val mixes = listOf("My Supermix", "Discover Mix", "New Release Mix", "Replay Mix", "Liked Music", "Deep Cuts")
                 .filter { name -> labels.any { it.contains(name, ignoreCase = true) } }
