@@ -137,22 +137,55 @@ class DjPlannerTest {
         )
     }
 
+    /**
+     * The playbook's theme table defines Favourites as "liked, or played 3+ times". This test used to
+     * assert three plays alone, which was the implementation being wrong, not the test: a song the
+     * listener liked is a favourite whether or not it has been played three times yet. Do not narrow
+     * this back to plays.
+     */
     @Test
-    fun `favourites are songs played three times or more`() {
+    fun `favourites are songs that are liked or played three times`() {
         val pool = listOf(
             track("1", "A", plays = 9),
             track("2", "B", plays = 3),
             track("3", "C", plays = 1),
             track("4", "D", plays = 0),
             track("5", "E", plays = 6),
+            track("6", "F", plays = 0).copy(liked = true),
         )
         val request = DjRequest(text = "favorites", favorites = true)
         val block = planner(pool, request = request).next()
         assertNotNull(block)
         assertTrue(
-            "only songs with three or more plays",
-            block!!.tracks.all { it.plays >= 3 },
+            "every song is liked or played three times or more",
+            block!!.tracks.all { it.plays >= 3 || it.liked },
         )
+        assertTrue("the liked song is eligible", pool.last().let { it.liked })
+    }
+
+    @Test
+    fun `a request for favourites makes a favourites set, not the best scoring theme`() {
+        val pool = listOf(
+            track("1", "A", plays = 9),
+            track("2", "B", plays = 7),
+            track("3", "C", plays = 5),
+            track("4", "D", plays = 4),
+        ) + (1..6).map { track("x$it", "Artist $it", plays = 0) }
+        val request = DjRequest(text = "favorites", favorites = true)
+        val block = planner(pool, request = request).next()
+        assertNotNull(block)
+        assertEquals(DjTheme.Favorites, block!!.theme)
+    }
+
+    @Test
+    fun `a pool larger than five songs never falls back to an unthemed mix`() {
+        // Six songs, six artists, no genre, no year, nothing played twice: no theme can make a set,
+        // and the DJ has to stop rather than play a mix it is not allowed to make.
+        val pool = (1..6).map { track("$it", "Artist $it", plays = 0, lastPlayedDaysAgo = null) }
+        val p = planner(pool, blockSize = 4)
+        val first = p.next()
+        assertTrue("no mix for a pool of six", first == null || first.theme != DjTheme.Mix)
+        assertNull("and nothing after it", p.next())
     }
 
     @Test
