@@ -146,7 +146,12 @@ object DjPool {
             OfflinePlaylists.playlists.value.firstOrNull { it.isLiked }?.songs.orEmpty().forEach { put(it) }
         }
 
-        val capped = byId.values
+        // Only the music languages the listener has chosen. A song written in a script that
+        // belongs only to a language he did not choose is not his library for the DJ's purpose;
+        // Latin-script titles always pass, because they could be any of them.
+        val capped = byId.values.filter {
+            com.music.bitchord.data.MusicRegion.fitsLanguages(it.title, it.artist)
+        }
             // Asked again here, because the pool is built over a second or more and a dislike can
             // land while it is being built.
             .filterNot { LikeState.isDisliked(it.id) }

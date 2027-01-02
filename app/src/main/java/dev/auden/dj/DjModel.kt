@@ -139,6 +139,12 @@ data class DjRequest(
     val searchNames: List<String> = emptyList(),
     /** The parts of the ask that are not given up when the library falls short: "artists", "decades", "genres", "mood". */
     val strict: Set<String> = emptySet(),
+    /**
+     * The music languages the ask names ("malayalam", "tamil"), as ids from
+     * [com.music.bitchord.data.MusicRegion]. The set is drawn from them; the listener's
+     * chosen languages stand in when the ask names none.
+     */
+    val languages: List<String> = emptyList(),
     /** A short name for the session the interpreter chose ("Música clásica", "Rock de los 80"): what the DJ says and shows. */
     val title: String? = null,
     /** What was asked is not in the library at all (a genre or artist it has none of): the catalogue answers it, set after set. */
