@@ -138,6 +138,15 @@ object ArtistFacts {
         return known[key(artist)]?.genres.orEmpty()
     }
 
+    /** The same list, under the name Auden's DJ asks for it by. */
+    fun genresForDj(artist: String): List<String> = genresFor(artist)
+
+    /**
+     * The DJ wants an artist's genres before it plans. Spool's lookups already run off the
+     * recording path, so this only asks for the same one: [noticed] fetches what is missing.
+     */
+    fun fetchForDj(artist: String) = noticed(artist)
+
     /** A picture of the artist, or null to fall back to whatever the row has. */
     fun imageFor(artist: String): String? = known[key(artist)]?.image
 

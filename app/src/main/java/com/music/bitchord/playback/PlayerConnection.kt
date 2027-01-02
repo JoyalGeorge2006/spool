@@ -115,6 +115,27 @@ fun MediaController.toggleShuffle() {
     )
 }
 
+/**
+ * [toggleAutoplay], returning once the service has handled it. For a caller
+ * that reads [AppSettings.autoplay] or starts a queue right after: the plain
+ * toggle returns before the service has even seen the command, so whatever
+ * comes next would read the setting as it was.
+ */
+suspend fun MediaController.toggleAutoplayAndWait() {
+    sendCustomCommand(
+        SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY),
+        Bundle.EMPTY,
+    ).await()
+}
+
+/** [toggleShuffle], returning once the service has handled it; see [toggleAutoplayAndWait]. */
+suspend fun MediaController.toggleShuffleAndWait() {
+    sendCustomCommand(
+        SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY),
+        Bundle.EMPTY,
+    ).await()
+}
+
 /** Starts an album/playlist through the service-owned bounded context window. */
 suspend fun MediaController.playBoundedContext(
     songs: List<Song>,
@@ -884,7 +905,12 @@ fun mediaIdIn(uri: Uri): String? = if (uri.authority == "source") {
  * starts. Built off the main thread and handed to the player back on it, which
  * is where Media3 requires the call to be made.
  */
-suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
+suspend fun MediaController.playSongs(
+    songs: List<Song>,
+    startIndex: Int,
+    /** Whether the queue goes in shuffled; the DJ passes false, because its order is the point. */
+    shuffle: Boolean = QueueShuffle.enabled.value,
+) {
     if (songs.isEmpty()) return
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
@@ -893,7 +919,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     // A queue started while shuffle is on goes in shuffled rather than being
     // played out of order — see [QueueShuffle]. The track the user picked still
     // leads, so it ends up at the top instead of at [startIndex].
-    val shuffled = QueueShuffle.enabled.value
+    val shuffled = shuffle
     // From the tap: what this measures is the queue being built, and the
     // service's own mark picks the clock up from here to the first sound.
     OfflineMarks.begin("play.tap")

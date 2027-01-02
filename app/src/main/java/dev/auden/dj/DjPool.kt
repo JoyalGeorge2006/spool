@@ -1,24 +1,29 @@
 package dev.auden.dj
 
-import com.music.bitchord.data.local.withoutLeftOut
 import android.content.Context
+import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.stats.ListeningStats
-import dev.auden.library.db.AudenDb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * The songs the DJ can choose from: the library, its playlists and likes, and everything ever heard. All of it
- * on the device; nothing here asks YouTube Music or any account.
+ * The songs the DJ can choose from: everything this phone has played, everything downloaded, the
+ * local files, and the listener's own lists and likes. Nothing here asks a server or an account.
+ *
+ * This is Auden's pool with Spool's sources: Auden reads its own database and its own playlist
+ * store, where Spool has [LocalMediaRepository] and [OfflinePlaylists]. Auden's track rows carry a
+ * year, a genre and a track number, which Spool's [Song] does not, so decade, genre and album-order
+ * sets are only as good as what the listening record knows.
  */
 object DjPool {
-    /** Enough variety for any theme, and cheap enough to group on a phone in a few milliseconds. */
+    /** Enough variety for any theme, and cheap enough to group on a phone. */
     const val CAP = 3_000
 
-    /** Plays that make a file kept only on the phone part of the listener's rotation, and so the DJ's to play. */
+    /** Plays that make a file kept only on the phone part of the listener's rotation. */
     const val LOCAL_MIN_PLAYS = 5
 
     class Loaded(val tracks: List<DjTrack>, val songs: Map<String, Song>)
@@ -26,90 +31,138 @@ object DjPool {
     suspend fun load(context: Context): Loaded = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val cutoff = LocalDate.now().minusDays(30).toString()
-        val heard = ListeningStats.heardTracks().associateBy { it.id }
+        val heard = runCatching { ListeningStats.heardTracks() }.getOrDefault(emptyList()).associateBy { it.id }
         val songs = HashMap<String, Song>()
         val byId = LinkedHashMap<String, DjTrack>()
 
-        val leftOut = com.music.bitchord.data.local.LocalLeftOut.uris(app)
-        AudenDb.get(app).tracks().all().withoutLeftOut(leftOut).forEach { row ->
-            val id = row.videoId ?: row.localUri ?: return@forEach
-            val entry = heard[id]
-            // A file that is only on the phone is the listener's own business, not the DJ's: it plays only
-            // when it is something they keep coming back to.
-            if (row.videoId == null && (entry?.plays ?: 0) < LOCAL_MIN_PLAYS) return@forEach
-            byId[id] = DjTrack(
-                id = id, title = row.title, artist = row.artist, album = row.album, genre = row.genre,
-                year = row.year, trackNumber = row.trackNumber, art = row.thumbnailUrl, localUri = row.localUri,
-                plays = entry?.plays ?: 0,
-                plays30 = entry?.days?.filterKeys { it >= cutoff }?.values?.sumOf { it.plays } ?: 0,
-                lastPlayedAt = entry?.last ?: 0L,
-                addedAt = row.addedAt,
-            )
-            songs[id] = Song(
-                videoId = id, title = row.title, artist = row.artist, thumbnailUrl = row.thumbnailUrl,
-                durationText = row.durationText, artistId = row.artistId, albumId = row.albumId,
-                albumName = row.album, localUri = row.localUri, localPath = row.path,
-                localGenre = row.genre, trackNumber = row.trackNumber, spotifyId = row.spotifyId,
-            )
+        fun plays30Of(id: String): Int =
+            heard[id]?.days?.filterKeys { it >= cutoff }?.values?.sumOf { it.plays } ?: 0
+
+        /**
+         * The year and the genre a file states about itself, or nulls when it states nothing.
+         *
+         * Only ever asked of a file on this phone. A YouTube Music row carries no tags at all, and a
+         * guessed year is worse than no year: a decade set built on a guess puts the wrong songs in it
+         * and never says so. Cached per uri, because the pool is rebuilt on every start.
+         */
+        val tags = HashMap<String, Pair<Int?, String?>>()
+
+        fun tagsOf(uri: String?): Pair<Int?, String?> {
+            if (uri.isNullOrBlank()) return null to null
+            tags[uri]?.let { return it }
+            val read = runCatching {
+                val r = android.media.MediaMetadataRetriever()
+                try {
+                    r.setDataSource(app, android.net.Uri.parse(uri))
+                    val year = yearFromTag(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR))
+                    val genre = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_GENRE)
+                        ?.trim()?.takeIf { it.isNotEmpty() }
+                    year to genre
+                } finally {
+                    runCatching { r.release() }
+                }
+            }.getOrDefault(null to null)
+            tags[uri] = read
+            return read
         }
-        // Heard but never added: a streamed favourite. It has no tags, so it can serve an artist,
-        // favourites or rediscover block, and nothing that needs a year or a genre.
+
+        fun put(song: Song, playlist: String? = null) {
+            val id = song.videoId.takeIf { it.isNotBlank() } ?: song.localUri ?: return
+            // A song the listener thumbed down is never the DJ's to play, whatever else it has.
+            if (LikeState.isDisliked(id)) return
+            val entry = heard[id]
+            val existing = byId[id]
+            if (existing != null) {
+                if (playlist != null && playlist !in existing.playlists) {
+                    byId[id] = existing.copy(playlists = existing.playlists + playlist)
+                }
+                songs.putIfAbsent(id, song)
+                return
+            }
+            val (year, genre) = tagsOf(song.localUri)
+            byId[id] = DjTrack(
+                id = id,
+                title = song.title,
+                artist = song.artist.ifBlank { "—" },
+                album = song.albumName,
+                genre = genre,
+                year = year,
+                art = song.thumbnailUrl,
+                localUri = song.localUri,
+                plays = entry?.plays ?: 0,
+                plays30 = plays30Of(id),
+                lastPlayedAt = entry?.last ?: 0L,
+                playlists = listOfNotNull(playlist),
+            )
+            songs[id] = song
+        }
+
+        // What the phone has played, which is the only taste there is.
         heard.values.forEach { entry ->
-            if (entry.id in byId || entry.id in leftOut || entry.title.isBlank() || entry.artist.isBlank()) return@forEach
+            if (entry.title.isBlank() || entry.artist.isBlank()) return@forEach
+            if (LikeState.isDisliked(entry.id)) return@forEach
             val isFile = entry.id.startsWith("content://") || entry.id.startsWith("file://")
             if (isFile && entry.plays < LOCAL_MIN_PLAYS) return@forEach
+            val (year, genre) = tagsOf(entry.id.takeIf { isFile })
             byId[entry.id] = DjTrack(
-                id = entry.id, title = entry.title, artist = entry.artist, album = entry.album, art = entry.art,
-                localUri = entry.id.takeIf { it.startsWith("content://") || it.startsWith("file://") },
+                id = entry.id,
+                title = entry.title,
+                artist = entry.artist,
+                album = entry.album,
+                genre = genre,
+                year = year,
+                art = entry.art,
+                localUri = entry.id.takeIf { isFile },
                 plays = entry.plays,
-                plays30 = entry.days.filterKeys { it >= cutoff }.values.sumOf { it.plays },
+                plays30 = plays30Of(entry.id),
                 lastPlayedAt = entry.last,
             )
             songs[entry.id] = Song(
-                videoId = entry.id, title = entry.title, artist = entry.artist, thumbnailUrl = entry.art,
-                albumName = entry.album, artistId = entry.artistId,
-                localUri = entry.id.takeIf { it.startsWith("content://") || it.startsWith("file://") },
+                videoId = entry.id,
+                title = entry.title,
+                artist = entry.artist,
+                thumbnailUrl = entry.art,
+                albumName = entry.album,
+                artistId = entry.artistId,
+                localUri = entry.id.takeIf { isFile },
             )
         }
-        // The listener's playlists: curated on purpose, so their songs are the DJ's to play even when
-        // they are files kept on the phone or have hardly been played. Each song knows which it is in.
-        dev.auden.library.LocalPlaylists.playlists.value.forEach { playlist ->
-            playlist.songs.forEach { song ->
-                val id = song.videoId.takeIf { it.isNotBlank() && it !in leftOut } ?: return@forEach
-                val existing = byId[id]
-                if (existing != null) {
-                    byId[id] = existing.copy(playlists = existing.playlists + playlist.title)
-                } else {
-                    val entry = heard[id]
-                    byId[id] = DjTrack(
-                        id = id, title = song.title, artist = song.artist, album = song.albumName,
-                        art = song.thumbnailUrl, localUri = song.localUri,
-                        plays = entry?.plays ?: 0,
-                        plays30 = entry?.days?.filterKeys { it >= cutoff }?.values?.sumOf { it.plays } ?: 0,
-                        lastPlayedAt = entry?.last ?: 0L,
-                        playlists = listOf(playlist.title),
-                    )
-                    songs.putIfAbsent(id, song)
-                }
+
+        // Downloads: the DJ works offline as well as it does online.
+        runCatching { LocalMediaRepository.getDownloadedSongs(app) }.getOrDefault(emptyList()).forEach { put(it) }
+        // Files the listener keeps on the phone. Only ones they come back to: a stray file is not a set.
+        runCatching { LocalMediaRepository.getLocalMusic(app) }.getOrDefault(emptyList()).forEach { song ->
+            val id = song.videoId.takeIf { it.isNotBlank() } ?: song.localUri ?: return@forEach
+            if ((heard[id]?.plays ?: 0) >= LOCAL_MIN_PLAYS) put(song)
+        }
+        // The listener's own lists: curated on purpose, so their songs are the DJ's to play.
+        runCatching {
+            OfflinePlaylists.playlists.value.forEach { playlist ->
+                playlist.songs.forEach { put(it, playlist.title) }
             }
         }
-        // The listener's likes: songs they chose to keep, and the first thing Transfer your music brings over.
-        // Theirs whether or not they have been played here yet, as a playlist's songs are; without them a
-        // listener who has just moved their likes in would be told there is nothing for the DJ to play.
-        OfflinePlaylists.playlists.value.firstOrNull { it.isLiked }?.songs.orEmpty().forEach { song ->
-            val id = song.videoId.takeIf { it.isNotBlank() } ?: song.localUri ?: return@forEach
-            if (id in byId || song.title.isBlank()) return@forEach
-            val entry = heard[id]
-            byId[id] = DjTrack(
-                id = id, title = song.title, artist = song.artist, album = song.albumName,
-                art = song.thumbnailUrl, localUri = song.localUri,
-                plays = entry?.plays ?: 0,
-                plays30 = entry?.days?.filterKeys { it >= cutoff }?.values?.sumOf { it.plays } ?: 0,
-                lastPlayedAt = entry?.last ?: 0L,
-            )
-            songs.putIfAbsent(id, song)
+        // Likes, whether or not they have been played here yet.
+        runCatching {
+            OfflinePlaylists.playlists.value.firstOrNull { it.isLiked }?.songs.orEmpty().forEach { put(it) }
         }
-        val capped = byId.values.sortedByDescending { it.plays * 2 + it.plays30 * 3 + (if (it.localUri != null) 1 else 0) }.take(CAP)
+
+        val capped = byId.values
+            // Asked again here, because the pool is built over a second or more and a dislike can
+            // land while it is being built.
+            .filterNot { LikeState.isDisliked(it.id) }
+            .sortedByDescending { it.plays * 2 + it.plays30 * 3 + (if (it.localUri != null) 1 else 0) }
+            .take(CAP)
         Loaded(capped, songs)
     }
 }
+
+/**
+ * The year a tag states, or null when it states nothing usable.
+ *
+ * Kept out of the retriever on purpose, so the rule can be tested without a phone: a tag is trusted
+ * only when it is four digits that make a year a decade set could mean. "2021" is 2021, "2021-03-04"
+ * is 2021, and "0", "", "abcd" and "1899" are all null - a guessed year is worse than no year,
+ * because a decade set built on one puts the wrong songs in it and never says so.
+ */
+internal fun yearFromTag(raw: String?): Int? =
+    raw?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2099 }

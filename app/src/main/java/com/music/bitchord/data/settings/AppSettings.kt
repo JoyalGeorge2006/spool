@@ -468,6 +468,15 @@ object AppSettings {
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
+    /** The DJ speaks its lines aloud; off leaves them on screen only. */
+    val djVoice = MutableStateFlow(true)
+
+    /** The DJ says more than the name of the set it is playing. */
+    val djChatty = MutableStateFlow(false)
+
+    /** Songs in a set. */
+    val djBlockSize = MutableStateFlow(8)
+
     /** Whether the queue is held in shuffled order (Mix button). */
     val shuffleEnabled = MutableStateFlow(false)
 
@@ -1180,6 +1189,9 @@ object AppSettings {
         }.getOrDefault(AppFont.DEFAULT)
         appIcon.value = com.music.bitchord.AppIconChoice.of(prefs.getString(KEY_APP_ICON, null))
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
+        djVoice.value = prefs.getBoolean(KEY_DJ_VOICE, true)
+        djChatty.value = prefs.getBoolean(KEY_DJ_CHATTY, false)
+        djBlockSize.value = prefs.getInt(KEY_DJ_BLOCK_SIZE, 8).coerceIn(5, 12)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
@@ -1441,6 +1453,22 @@ object AppSettings {
     fun setAutoplay(value: Boolean) {
         autoplay.value = value
         prefs.edit().putBoolean(KEY_AUTOPLAY, value).apply()
+    }
+
+    fun setDjVoice(value: Boolean) {
+        djVoice.value = value
+        prefs.edit().putBoolean(KEY_DJ_VOICE, value).apply()
+    }
+
+    fun setDjChatty(value: Boolean) {
+        djChatty.value = value
+        prefs.edit().putBoolean(KEY_DJ_CHATTY, value).apply()
+    }
+
+    fun setDjBlockSize(value: Int) {
+        val clean = value.coerceIn(5, 12)
+        djBlockSize.value = clean
+        prefs.edit().putInt(KEY_DJ_BLOCK_SIZE, clean).apply()
     }
 
     fun setShuffleEnabled(value: Boolean) {
@@ -2619,6 +2647,9 @@ object AppSettings {
     private const val KEY_BLUR_EFFECTS = "blur_effects"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
+    private const val KEY_DJ_VOICE = "dj_voice"
+    private const val KEY_DJ_CHATTY = "dj_chatty"
+    private const val KEY_DJ_BLOCK_SIZE = "dj_block_size"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"
     private const val KEY_NERD_STATS = "show_nerd_stats"

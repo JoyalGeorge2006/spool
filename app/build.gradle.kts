@@ -103,6 +103,28 @@ val lastfmSecret: String = (
     ).trim()
 
 /*
+ * The DJ's voice (Fish Audio) and the address its typed asks are read at, supplied the
+ * same way as the Last.fm pair and never committed. Blank is a supported state, not a
+ * broken build: the DJ keeps its on-device voice, and a typed ask goes to the keyword
+ * reader. See dev/auden/dj/voice and dev/auden/dj/DjInterpreter.
+ */
+val fishApiKey: String = (
+    localProps.getProperty("FISH_API_KEY")
+        ?: System.getenv("FISH_API_KEY")
+        ?: ""
+    ).trim()
+val djInterpreterUrl: String = (
+    localProps.getProperty("DJ_INTERPRETER_URL")
+        ?: System.getenv("DJ_INTERPRETER_URL")
+        ?: ""
+    ).trim()
+val djAppSecret: String = (
+    localProps.getProperty("DJ_APP_SECRET")
+        ?: System.getenv("DJ_APP_SECRET")
+        ?: ""
+    ).trim()
+
+/*
  * Where Listen Together's party server lives. Not a credential — it is a public
  * URL, and every device in a party has to be pointed at the same one — but it is
  * deployment-specific rather than a property of the source, which is what puts
@@ -154,6 +176,9 @@ android {
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FISH_API_KEY", "\"${fishApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "DJ_INTERPRETER_URL", "\"${djInterpreterUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "DJ_APP_SECRET", "\"${djAppSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField(
             "String",
             "LISTEN_TOGETHER_SERVER",

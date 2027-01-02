@@ -813,3 +813,9 @@ sealed interface UiState<out T> {
     data class Success<T>(val data: T) : UiState<T>
     data class Error(val message: String) : UiState<Nothing>
 }
+
+/** The media id prefix of a DJ clip. See [Song.isDjClip]. */
+const val DJ_CLIP_PREFIX = "dj:"
+
+/** A clip the DJ voices rather than one of the listener's songs: it is the DJ's own audio. */
+val Song.isDjClip: Boolean get() = videoId.startsWith(DJ_CLIP_PREFIX)

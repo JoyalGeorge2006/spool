@@ -207,11 +207,7 @@ fun DjScreen(
         }
         if (songs.isEmpty()) return
         val name = entry.title.ifBlank { context.getString(R.string.dj_home_title) }
-        val made = dev.auden.library.LocalPlaylists.create(name, songs)
-        // Its own cover, like Replay's and the daily lists': the sleeves of its first songs under a glass frame.
-        kotlinx.coroutines.MainScope().launch {
-            runCatching { dev.auden.library.GeneratedCovers.ensure(context, made.id, dev.auden.library.GeneratedCovers.sessionRecipe(songs.mapNotNull { it.thumbnailUrl }.distinct().take(9))) }
-        }
+        com.music.bitchord.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
         android.widget.Toast.makeText(context, context.getString(R.string.dj_session_playlist_saved, name), android.widget.Toast.LENGTH_SHORT).show()
     }
 
@@ -511,7 +507,7 @@ private fun StartBlock(cards: List<DjSetCard>, actions: SetActions, onTyped: (St
         }
         // The offline DJ takes no requests: there is nobody to understand them, and no line to answer with.
         // The downloaded DJ reads nothing that is typed.
-        val downloaded by dev.auden.profile.Profiles.djDownloadedFlow.collectAsStateWithLifecycle()
+        val downloaded = false
         if (!downloaded) AskField(onSend = onTyped)
     }
 }

@@ -11,7 +11,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
-import com.music.bitchord.data.connect.ConnectManager
 import com.music.bitchord.data.model.DJ_CLIP_PREFIX
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
@@ -187,7 +186,7 @@ object DjSession {
         val app = context.applicationContext
         if (appContext == null) appContext = app
         val request = savedResume() ?: return
-        if (live != null || ConnectManager.shared.isMirroring) return
+        if (live != null) return
         val session = Run(app, request, null, resuming = true)
         live = session
         queuedRequest = null
@@ -231,9 +230,6 @@ object DjSession {
         val text = request?.trim().orEmpty()
         live?.let { if (!it.started) return askOnceStarted(text) }
         stop()
-        // A DJ asked for on this phone plays here: it stops mirroring first, so that switching shuffle and AutoPlay off
-        // for the session is not sent to the other device.
-        ConnectManager.shared.leaveMirror()
         val app = context.applicationContext
         val session = Run(app, text, structured)
         live = session
@@ -400,9 +396,9 @@ object DjSession {
          * The downloaded DJ: its lines are the ones on the device, nothing is written or voiced online and nothing typed
          * is read by a model. It is what the DJ is whenever there is no internet, and, by the profile's choice, with one too.
          */
-        private val downloaded = dev.auden.profile.Profiles.answers.djDownloaded
+        private val downloaded = false
         /** No source music (offline, or in Local): only the songs on the device, no searches, discoveries or charts. */
-        private val deviceOnly = dev.auden.profile.Profiles.sourcesBlocked
+        private val deviceOnly = false
         private fun speakable() = !downloaded && AppSettings.djVoice.value &&
             BuildConfig.FISH_API_KEY.isNotBlank() && FishVoice.voiceFor(lang) != null &&
             DjPhrasesCheck.supports(app, lang)
@@ -486,27 +482,7 @@ object DjSession {
             // The cover the notification and the lock screen show while the DJ speaks, drawn once and kept.
             coverUri = withContext(Dispatchers.IO) { DjCoverArt.ensure(app) }
             ensureOpen()
-            // With no source music: what is on the device, all of it.
-            val loaded = DjPool.load(app).let { all ->
-                if (!deviceOnly) all else {
-                    val here = runCatching { dev.auden.offline.OfflineSearch.availableIds(app) }.getOrDefault(emptySet())
-                    val kept = all.tracks.filter { it.localUri != null || it.id in here }
-                    val keptIds = kept.mapTo(HashSet()) { it.id }
-                    val songs = all.songs.filterKeys { it in keptIds }.toMutableMap()
-                    val tracks = kept.toMutableList()
-                    // Downloads, device files and cached songs the library never held are the DJ's too.
-                    val have = HashSet(keptIds)
-                    runCatching { dev.auden.offline.OfflineSearch.songs(app) }.getOrDefault(emptyList()).forEach { song ->
-                        if (song.title.isBlank() || !have.add(song.videoId)) return@forEach
-                        tracks += DjTrack(
-                            id = song.videoId, title = song.title, artist = song.artist.ifBlank { "—" }, album = song.albumName,
-                            art = song.thumbnailUrl, localUri = song.localUri,
-                        )
-                        songs[song.videoId] = song
-                    }
-                    DjPool.Loaded(tracks, songs)
-                }
-            }
+            val loaded = DjPool.load(app)
             // A listener with little or nothing played has no taste to draw on: the DJ plays what YouTube Music's own
             // charts and genre searches offer, as nobody's recommendations, and what they play from here on is the taste
             // the sets then follow (the pool is read again at each start).
@@ -562,7 +538,7 @@ object DjSession {
             ensureOpen()
             // The Last.fm genres of the artists the listener plays most, asked for once and kept: they
             // give a track its mood. Off the main thread, and the sets already chosen do not wait for it.
-            if (dev.auden.profile.Profiles.mayUseInternet) background += scope.launch(Dispatchers.IO) {
+            background += scope.launch(Dispatchers.IO) {
                 poolTracks.groupBy { it.leadArtist }
                     .entries.sortedByDescending { e -> e.value.sumOf { it.plays } }
                     .take(GENRE_LOOKUPS)
@@ -1389,8 +1365,7 @@ object DjSession {
             }
             // Back to how the listener had it: only what this session changed, and only if the
             // listener has not set it themselves since.
-            // Not while mirroring: these three are the other device's then, and putting them back would change them there.
-            if (!ConnectManager.shared.isMirroring) {
+            run {
                 if (turnedShuffleOff && !QueueShuffle.enabled.value) runCatching { c.toggleShuffleAndWait() }
                 if (turnedAutoplayOff && !AppSettings.autoplay.value) runCatching { c.toggleAutoplayAndWait() }
                 if (turnedRepeatOff && c.repeatMode == Player.REPEAT_MODE_OFF) runCatching { c.repeatMode = wasRepeat }
