@@ -23,12 +23,15 @@ jobs:
         distribution: temurin
         java-version: '21'
 
-    - uses: android-actions/setup-android@v3
-      with:
-        log-accepted-android-sdk-licenses: false
-
+    # The runner image already carries the SDK; the setup action failed twice with an
+    # sdkmanager exit 1 of its own, so the SDK is used where it is and the packages the
+    # project needs are installed directly.
     - name: Prepare exact compatible Android SDK
-      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      run: |
+        set -o pipefail
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
 
     - name: Write bounded JVM init script
       run: |
