@@ -220,11 +220,12 @@ jobs:
           # second route in case the broadcast is refused on this API level
           adb shell content call --uri content://media/external --method scan_volume --arg external_primary > /dev/null 2>&1 || true
           sleep 8
-          n=$(adb shell content query --uri content://media/external/audio/media \
-              --projection _id:title:duration --where "duration>=30000" 2>/dev/null | grep -c "title=" || true)
+          # The where clause goes to the device shell, which reads an unquoted ">" as a
+          # redirection ("can't create =30000: Read-only file system"); quote it inside.
+          n=$(adb shell "content query --uri content://media/external/audio/media --projection _id:title:duration --where 'duration>=30000'" 2>/dev/null | grep -c "title=" || true)
           echo "media rows >=30s: $n"
-          adb shell content query --uri content://media/external/audio/media --projection title:artist:album \
-            --where "duration>=30000" | tr -d '\r' | head -12
+          adb shell "content query --uri content://media/external/audio/media --projection title:artist:album --where 'duration>=30000'" \
+            | tr -d '\r' | head -12
           test "$n" -ge 8 || { echo "MEDIA INDEX DID NOT PICK UP THE TRACKS"; exit 1; }
 
       - name: Run the seven steps
@@ -241,11 +242,13 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           mkdir -p "$ARTIFACTS"
-          adb logcat -d -v time > "$ARTIFACTS/logcat.txt" || true
+          # Each of these is bounded: with no device attached adb waits for one forever,
+          # which is what buried an earlier run's failure in a step that never ended.
+          timeout 30 adb logcat -d -v time > "$ARTIFACTS/logcat.txt" || true
           cp /tmp/emulator.log "$ARTIFACTS/emulator.log" || true
-          adb shell uiautomator dump /sdcard/final.xml > /dev/null 2>&1 || true
-          adb shell cat /sdcard/final.xml > "$ARTIFACTS/final-ui.xml" 2>/dev/null || true
-          adb exec-out screencap -p > "$ARTIFACTS/final-screen.png" || true
+          timeout 20 adb shell uiautomator dump /sdcard/final.xml > /dev/null 2>&1 || true
+          timeout 20 adb shell cat /sdcard/final.xml > "$ARTIFACTS/final-ui.xml" 2>/dev/null || true
+          timeout 30 adb exec-out screencap -p > "$ARTIFACTS/final-screen.png" || true
           ls -l "$ARTIFACTS"
 
       - name: Summarise the report on the run page
