@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -301,9 +302,10 @@ fun DjScreen(
             }
             // The DJ's own words, as text: the line is stored whether or not anything speaks it, and
             // with the voice off this is the only place it can be read.
-            if (!djState.line.isNullOrBlank()) item(key = "dj-line") {
+            val djLine = djState.line
+            if (!djLine.isNullOrBlank()) item(key = "dj-line") {
                 Text(
-                    djState.line,
+                    djLine,
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
