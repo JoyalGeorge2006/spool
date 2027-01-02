@@ -228,7 +228,6 @@ object DjSession {
                 choosingFrom = loaded.tracks.size,
                 heroCovers = heroCovers,
             )
-            _state.value = _state.value.copy(askMissed = askMissed)
             val block = planner?.next()
             val elapsed = System.currentTimeMillis() - chooseStartedAt
             if (elapsed < CHOOSING_FLOOR_MS) delay(CHOOSING_FLOOR_MS - elapsed)
@@ -237,6 +236,8 @@ object DjSession {
                 return@launch
             }
             openSet(block)
+            // Set after the set opens, so a new set clears the last ask's note instead of inheriting it.
+            _state.value = _state.value.copy(askMissed = askMissed)
         }
     }
 
@@ -496,7 +497,7 @@ object DjSession {
             // letting the opening line mention it and nothing else.
             widenedTo = if (planner?.relaxed == true) label(block.theme) else null,
             endOfFits = false,
-            askMissed = _state.value.askMissed,
+            askMissed = false,
             theme = label(block.theme),
             request = writer?.request?.text.orEmpty(),
             line = lastLine,

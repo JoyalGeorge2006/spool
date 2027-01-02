@@ -284,6 +284,17 @@ fun DjScreen(
                     )
                 }
             }
+            // The DJ's own words, as text: the line is stored whether or not anything speaks it, and
+            // with the voice off this is the only place it can be read.
+            if (!djState.line.isNullOrBlank()) item(key = "dj-line") {
+                Text(
+                    djState.line,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
+                )
+            }
             when {
                 home == null -> item(key = "loading") { Quiet(stringResource(R.string.dj_home_loading)) }
                 home.sections.isEmpty() -> item(key = "empty") { Quiet(stringResource(R.string.dj_home_empty)) }

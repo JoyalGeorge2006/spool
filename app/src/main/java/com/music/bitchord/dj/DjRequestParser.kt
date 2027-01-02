@@ -51,9 +51,36 @@ object DjRequestParser {
             else -> null
         }
 
+        // An album or a playlist named outright. Matched the way an artist and a genre already are: the
+        // folded name has to appear in the ask as whole words, longest name wins, so "Hridayam" beats a
+        // three-letter album that happens to sit inside another word.
+        val album = pool.asSequence().mapNotNull { it.album }.distinct()
+            .filter { it.length >= 3 }
+            .filter { val f = fold(it); q.contains(f) && containsWord(q, f) }
+            .maxByOrNull { it.length }
+
+        val playlist = pool.asSequence().flatMap { it.playlists.asSequence() }.distinct()
+            .filter { it.length >= 3 }
+            .filter { val f = fold(it); q.contains(f) && containsWord(q, f) }
+            .maxByOrNull { it.length }
+
+        // Every artist the ask names, not only the one the whole ask was bent towards: "A and B" is two
+        // artists, and the model has carried a list for that since it was written.
+        val named = artistsIn(q, pool, aliases)
+        val alsoArtists = named.filterNot { it.equals(artist, ignoreCase = true) }
+
+        val (noArtists, noGenres) = exclusionsIn(q, pool, aliases)
+
         return DjRequest(
             text = text.trim(),
-            artist = artist.takeUnless { like },
+            // An album named on its own still belongs to an artist: the library says whose it is.
+            artist = (artist ?: pool.firstOrNull { it.album != null && fold(it.album) == fold(album.orEmpty()) }?.leadArtist)
+                .takeUnless { like },
+            album = album,
+            playlist = playlist,
+            artists = (listOfNotNull(artist.takeUnless { like }) + alsoArtists).distinct(),
+            excludeArtists = noArtists,
+            excludeGenres = noGenres,
             decade = decades.firstOrNull(),
             decades = decades,
             discover = like,
@@ -193,6 +220,47 @@ object DjRequestParser {
     )
     private val INTENT_WORDS = setOf("sin", "para", "with", "without", "for", "and", "y", "que", "con", "cuando", "like", "como")
 
+    // ── What is left out ───────────────────────────────────────────────────
+
+    /** The words that turn the rest of a clause into something to leave out. */
+    private val EXCLUDE_MARKERS = listOf(
+        "sin ", "nada de ", "excepto ", "menos ", "without ", "no quiero ", "don't play ", "no ",
+    )
+
+    /**
+     * The artists and genres an ask says to leave out: "no reggaeton", "sin Arijit Singh",
+     * "anything but X", "without X".
+     *
+     * A term only counts when the library actually holds it, which is what keeps an ordinary "no" from
+     * inventing an exclusion: "no idea what to play" names nothing, so it excludes nothing. The clause
+     * ends at a comma or at the next conjunction, so "sin X y algo tranquilo" excludes X and still reads
+     * the rest of the ask.
+     */
+    internal fun exclusionsIn(
+        q: String,
+        pool: List<DjTrack>,
+        aliases: Map<String, String> = emptyMap(),
+    ): Pair<List<String>, List<String>> {
+        val outArtists = mutableListOf<String>()
+        val outGenres = mutableListOf<String>()
+        val genres = pool.asSequence().mapNotNull { it.genreKey }.distinct().toList()
+        for (marker in EXCLUDE_MARKERS) {
+            var at = q.indexOf(marker)
+            while (at >= 0) {
+                val rest = q.substring(at + marker.length)
+                val ends = listOf(",", ";", " y ", " and ", " pero ", " but ", " luego ")
+                    .map { rest.indexOf(it) }.filter { it > 0 }
+                val clause = rest.take(ends.minOrNull() ?: rest.length).trim()
+                if (clause.isNotEmpty()) {
+                    artistIn(clause, pool, aliases)?.let { if (it !in outArtists) outArtists += it }
+                    genres.filter { g -> val f = fold(g); clause.contains(f) }.forEach { if (it !in outGenres) outGenres += it }
+                }
+                at = q.indexOf(marker, at + marker.length)
+            }
+        }
+        return outArtists to outGenres
+    }
+
     // ── The artist ─────────────────────────────────────────────────────────
 
     /**
@@ -200,6 +268,16 @@ object DjRequestParser {
      * misspelling or a mishearing ("kendrik", "imagin dragons"). The longest exact one wins; a near one is taken only
      * when nothing is exact, and only for names long enough that one wrong letter is not another name.
      */
+    /** Every artist of the library the ask names as whole words, longest first. */
+    internal fun artistsIn(q: String, pool: List<DjTrack>, aliases: Map<String, String> = emptyMap()): List<String> {
+        val artists = pool.asSequence().map { it.leadArtist }.distinct().filter { it.length >= 2 }.toList()
+        val direct = artists.filter { val f = fold(it); q.contains(f) && containsWord(q, f) }
+        val aliased = aliases.entries
+            .filter { (said, _) -> q.contains(fold(said)) }
+            .mapNotNull { (_, real) -> artists.firstOrNull { it.equals(real, ignoreCase = true) } }
+        return (direct + aliased).distinct().sortedByDescending { it.length }
+    }
+
     internal fun artistIn(q: String, pool: List<DjTrack>, aliases: Map<String, String> = emptyMap()): String? {
         val artists = pool.asSequence().map { it.leadArtist }.distinct().filter { it.length >= 2 }.toList()
         // A plain substring test first: the word-boundary check builds a regular expression, and a library
