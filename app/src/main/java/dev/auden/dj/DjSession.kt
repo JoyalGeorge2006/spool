@@ -513,8 +513,9 @@ object DjSession {
             // steered to it even when the library holds nothing in that language - the steering is
             // what actually changes what is heard. With no language named, the pool keeps to the
             // listener's chosen languages, which DjPool has already applied.
-            if (parsed.languages.isNotEmpty()) {
-                val want = parsed.languages.toSet()
+            val heard = parsed
+            if (heard != null && heard.languages.isNotEmpty()) {
+                val want = heard.languages.toSet()
                 val fitting = poolTracks.filter { track ->
                     com.music.bitchord.data.MusicRegion.fitsLanguages(
                         track.title, track.artist,
@@ -528,11 +529,11 @@ object DjSession {
                 val hints = com.music.bitchord.data.MusicRegion.languages.values
                     .filter { it.id in want }
                     .flatMap { it.hints }
-                    .filterNot { parsed.text.contains(it, ignoreCase = true) }
+                    .filterNot { heard.text.contains(it, ignoreCase = true) }
                     .take(2)
-                if (parsed.text.isNotBlank() && hints.isNotEmpty()) {
-                    parsed = parsed.copy(
-                        queries = (parsed.queries + hints.map { "${parsed.text.trim()} $it" }).distinct(),
+                if (heard.text.isNotBlank() && hints.isNotEmpty()) {
+                    parsed = heard.copy(
+                        queries = (heard.queries + hints.map { "${heard.text.trim()} $it" }).distinct(),
                         // A language named is answered from the catalogue. Nothing in the library
                         // says what language a song is in, so a set drawn from it could only ever
                         // be a guess; the searches are what make Malayalam mean Malayalam. The
