@@ -54,6 +54,8 @@ data class DjUiState(
     val widenedTo: String? = null,
     /** True once the library has nothing left to make another set from. The set already playing finishes. */
     val endOfFits: Boolean = false,
+    /** The last ask named something the library could not answer, and the set that followed is the closest one. */
+    val askMissed: Boolean = false,
 ) {
     /** A set is running or being chosen: what the entry circle and the page both read. */
     val active: Boolean get() = running || choosing
@@ -182,6 +184,9 @@ object DjSession {
             val now = System.currentTimeMillis()
             val request = structured
                 ?: text.takeIf { it.isNotBlank() }?.let { runCatching { DjRequestParser.parse(it, loaded.tracks) }.getOrNull() }
+            // An ask the parser could not make anything of used to pass silently and produce an ordinary
+            // set, which reads as the DJ ignoring what was typed. Say so instead.
+            val askMissed = text.isNotBlank() && request?.understood != true
             planner = DjPlanner(
                 loaded.tracks,
                 now,
@@ -223,6 +228,7 @@ object DjSession {
                 choosingFrom = loaded.tracks.size,
                 heroCovers = heroCovers,
             )
+            _state.value = _state.value.copy(askMissed = askMissed)
             val block = planner?.next()
             val elapsed = System.currentTimeMillis() - chooseStartedAt
             if (elapsed < CHOOSING_FLOOR_MS) delay(CHOOSING_FLOOR_MS - elapsed)
@@ -242,11 +248,17 @@ object DjSession {
         val loaded = pool ?: return
         _state.value = _state.value.copy(choosing = true, request = text, line = null)
         scope.launch {
-            val now = System.currentTimeMillis()
             val request = text.takeIf { it.isNotBlank() }?.let { runCatching { DjRequestParser.parse(it, loaded.tracks) }.getOrNull() }
+            val askMissed = text.isNotBlank() && request?.understood != true
             planner?.setRequest(request)
             writer?.request = request
-            val c = controller ?: return@launch
+            // No controller means there is nothing to put the new songs into. Before, this returned with
+            // choosing still true, so the page sat in a choosing state for ever and nothing else happened.
+            val c = controller
+            if (c == null) {
+                _state.value = _state.value.copy(choosing = false, askMissed = askMissed)
+                return@launch
+            }
             cutAfterCurrent(c)
             val block = planner?.next()
             if (block == null) {
@@ -260,7 +272,13 @@ object DjSession {
             }
             val line = writer?.opening(LocalTime.now().hour, block, request, planner?.relaxed == true).orEmpty()
             appendSet(block, pieces, line, cutTo = true, seek = false)
-            _state.value = _state.value.copy(choosing = false, theme = label(block.theme))
+            _state.value = _state.value.copy(
+                choosing = false,
+                theme = label(block.theme),
+                // A steered set can be widened too; the bar should say so here as well as at the start.
+                widenedTo = if (planner?.relaxed == true) label(block.theme) else null,
+                askMissed = askMissed,
+            )
         }
     }
 
@@ -478,6 +496,7 @@ object DjSession {
             // letting the opening line mention it and nothing else.
             widenedTo = if (planner?.relaxed == true) label(block.theme) else null,
             endOfFits = false,
+            askMissed = _state.value.askMissed,
             theme = label(block.theme),
             request = writer?.request?.text.orEmpty(),
             line = lastLine,
