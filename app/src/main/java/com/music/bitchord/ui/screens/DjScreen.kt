@@ -155,7 +155,7 @@ fun DjScreen(
         tracks?.let {
             DjShelves.build(
                 it, System.currentTimeMillis(), clock.hour, clock.dayOfWeek.value >= 6,
-                variants = variants.toMap(), genresOf = ArtistFacts::genresForDj,
+                variants = variants.toMap(), genresOf = ArtistFacts::genresFor,
             )
         }
     }
