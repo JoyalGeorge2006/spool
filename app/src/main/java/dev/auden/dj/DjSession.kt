@@ -14,6 +14,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.DJ_CLIP_PREFIX
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isDjClip
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.stats.ArtistFacts
 import com.music.bitchord.playback.PlaybackService
