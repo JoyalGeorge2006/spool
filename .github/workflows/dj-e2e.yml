@@ -102,14 +102,30 @@ jobs:
           avdmanager list device -c | head -40 || true
           echo "--- creating ---"
           IMG="system-images;android-33;google_apis;x86_64"
-          echo no | avdmanager create avd -n dj -k "$IMG" -d pixel_5 --force && echo "created with pixel_5" \
-            || echo no | avdmanager create avd -n dj -k "$IMG" -d pixel --force && echo "created with pixel" \
-            || echo no | avdmanager create avd -n dj -k "$IMG" --force && echo "created with the default device" \
-            || echo "avdmanager failed, writing the AVD by hand"
-          if [ ! -f "$HOME/.android/avd/dj.avd/config.ini" ]; then
+          # One attempt at a time: a helper, so a success stops the chain instead of every
+          # later attempt running as well.
+          create_avd() {
+            if [ -n "$1" ]; then echo no | avdmanager create avd -n dj -k "$IMG" -d "$1" --force
+            else echo no | avdmanager create avd -n dj -k "$IMG" --force; fi
+          }
+          create_avd pixel_5 && echo "created with pixel_5" \
+            || create_avd pixel && echo "created with pixel" \
+            || create_avd "" && echo "created with the default device" \
+            || echo "avdmanager could not create the AVD"
+          # avdmanager writes under ANDROID_AVD_HOME when it is set, and $HOME/.android/avd
+          # otherwise; the emulator looks in the same places, so find the config that will boot.
+          CFG=""
+          for c in "${ANDROID_AVD_HOME:-}"$'/dj.avd/config.ini' "$HOME/.android/avd/dj.avd/config.ini" \
+                   "$HOME/.config/.android/avd/dj.avd/config.ini"; do
+            if [ -f "$c" ]; then CFG="$c"; break; fi
+          done
+          echo "AVD config: ${CFG:-none}"
+          # Hand-write only when there is no AVD, or the one there is not an x86_64 AVD.
+          if [ -z "$CFG" ] || ! grep -q "abi.type=x86_64" "$CFG"; then
+            CFG="$HOME/.android/avd/dj.avd/config.ini"
             echo "--- writing the AVD config by hand ---"
-            mkdir -p "$HOME/.android/avd/dj.avd"
-            printf 'avd.ini.encoding=UTF-8\npath=%s/.android/avd/dj.avd\npath.rel=avd/dj.avd\ntarget=android-33\n' "$HOME" > "$HOME/.android/avd/dj.ini"
+            mkdir -p "$(dirname "$CFG")"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/dj.avd\ntarget=android-33\n' "$(dirname "$CFG")" > "$(dirname "$CFG")/../dj.ini"
             {
               echo "AvdId=dj"
               echo "avd.ini.displayname=dj"
@@ -132,12 +148,12 @@ jobs:
               echo "disk.dataPartition.size=6G"
               echo "hw.audioInput=no"
               echo "hw.audioOutput=no"
-            } > "$HOME/.android/avd/dj.avd/config.ini"
+            } > "$CFG"
           fi
-          echo "--- config.ini ---"
-          cat "$HOME/.android/avd/dj.avd/config.ini"
-          grep -q "abi.type=x86_64" "$HOME/.android/avd/dj.avd/config.ini" || { echo "AVD CONFIG HAS NO x86_64 ABI"; exit 1; }
-          grep -q "image.sysdir.1=system-images/android-33/google_apis/x86_64" "$HOME/.android/avd/dj.avd/config.ini" || { echo "AVD CONFIG POINTS AT NO IMAGE"; exit 1; }
+          echo "--- config.ini ($CFG) ---"
+          cat "$CFG"
+          grep -q "abi.type=x86_64" "$CFG" || { echo "AVD CONFIG HAS NO x86_64 ABI"; exit 1; }
+          grep -q "image.sysdir.1=system-images/android-33/google_apis/x86_64" "$CFG" || { echo "AVD CONFIG POINTS AT NO IMAGE"; exit 1; }
           echo "AVD dj ready"
 
       - name: Boot the emulator
@@ -178,18 +194,19 @@ jobs:
           ffmpeg -y -loglevel error -f lavfi -i "color=c=0x4a1b2a:s=400x400" -frames:v 1 c2.jpg
           ffmpeg -y -loglevel error -f lavfi -i "color=c=0x1b4a2a:s=400x400" -frames:v 1 c3.jpg
           # 40s each: the app ignores local files shorter than 30s.
+          # Nine arguments: $3 is unused by gen() and kept so the track number lands in $9.
           gen() { ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=$2:duration=40" -i "$8" \
             -map 0:a -map 1:v -c:v mjpeg -id3v2_version 3 -b:a 128k \
             -metadata title="$4" -metadata artist="$5" -metadata album="$6" -metadata genre="$7" \
             -metadata track="$9" -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" "$1"; }
-          gen 01-first-light.mp3    220 "First Light"    "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 1
-          gen 02-glass-city.mp3     262 "Glass City"     "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 2
-          gen 03-low-tide.mp3       330 "Low Tide"       "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 3
-          gen 04-monsoon-letter.mp3 294 "Monsoon Letter" "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 1
-          gen 05-night-train.mp3    247 "Night Train"    "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 2
-          gen 06-copper-hill.mp3    196 "Copper Hill"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 1
-          gen 07-old-dog.mp3        174 "Old Dog"        "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 2
-          gen 08-winter-road.mp3    208 "Winter Road"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 3
+          gen 01-first-light.mp3    220 40 "First Light"    "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 1
+          gen 02-glass-city.mp3     262 40 "Glass City"     "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 2
+          gen 03-low-tide.mp3       330 40 "Low Tide"       "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 3
+          gen 04-monsoon-letter.mp3 294 40 "Monsoon Letter" "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 1
+          gen 05-night-train.mp3    247 40 "Night Train"    "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 2
+          gen 06-copper-hill.mp3    196 40 "Copper Hill"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 1
+          gen 07-old-dog.mp3        174 40 "Old Dog"        "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 2
+          gen 08-winter-road.mp3    208 40 "Winter Road"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 3
           for f in *.mp3; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")s"; done
           ls *.mp3 | wc -l
 
