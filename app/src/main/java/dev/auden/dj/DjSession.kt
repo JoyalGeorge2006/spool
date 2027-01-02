@@ -70,6 +70,11 @@ data class DjUiState(
     val voice: Voice = Voice.Unavailable,
     /** Why the last start did not happen, if it did not. */
     val problem: Problem? = null,
+    /**
+     * The language the last [problem] is about, when it is about one: a language was asked for and
+     * the set could not be drawn from the catalogue, so it came from the library instead.
+     */
+    val problemLanguage: String? = null,
     /** Why a line could not be spoken, when one could not: shown, so it can be told and fixed. */
     val speechError: String? = null,
 ) {
@@ -83,7 +88,13 @@ data class DjUiState(
         data class Ready(val name: String) : Voice
     }
 
-    enum class Problem { TOO_FEW_SONGS, NO_PLAYER }
+    enum class Problem {
+        TOO_FEW_SONGS, NO_PLAYER,
+        /** A language was named and the catalogue came back with too little of it. */
+        LANGUAGE_THIN,
+        /** A language was named and the catalogue could not be reached at all. */
+        LANGUAGE_OFFLINE,
+    }
 }
 
 /** How long the loading screen waits for an ask at most, before it gives way whatever happened. */
@@ -447,6 +458,8 @@ object DjSession {
         private var searched = false
         /** How many times a catalogue-only ask has been searched again once its results were used up. */
         private var refills = 0
+        /** Whether the catalogue could not be reached at all on the last search, as against reaching it and finding little. */
+        private var searchUnreachable = false
         /** How many songs at the head of [found] were asked for by name: a set of them is made however few they are. */
         private var pinnedFound = 0
         /** How many sets in a row opened with the DJ's voice. */
@@ -1010,6 +1023,9 @@ object DjSession {
                 takeFound()?.let { return it }
             }
             val block = withContext(planning) { planner.next() } ?: return null
+            // A language was asked for and the catalogue did not answer: this set is the library's,
+            // and the DJ says so rather than letting it pass as the set that was asked for.
+            noteLanguageFallback(ask)
             if (skipToIt && !searched && planner.relaxed && requestText.isNotBlank()) {
                 searched = true
                 withContext(planning) { planner.release(block.tracks.map { it.id }) }
@@ -1067,12 +1083,17 @@ object DjSession {
             } else {
                 DjTaste.queries(text, profile, explicit)
             }
+            val answered = java.util.concurrent.atomic.AtomicInteger(0)
+            val failed = java.util.concurrent.atomic.AtomicInteger(0)
             val found = withContext(Dispatchers.IO) {
                 coroutineScope {
                     plan.map { q ->
                         async {
-                            q to com.music.bitchord.data.YtMusicRepository.search(q.text, com.music.bitchord.data.model.SearchFilter.SONGS)
-                                .getOrNull().orEmpty().mapNotNull {
+                            val result = runCatching {
+                                com.music.bitchord.data.YtMusicRepository.search(q.text, com.music.bitchord.data.model.SearchFilter.SONGS).getOrNull()
+                            }.getOrNull()
+                            if (result == null) failed.incrementAndGet() else answered.incrementAndGet()
+                            q to result.orEmpty().mapNotNull {
                                     (it as? com.music.bitchord.data.model.SearchResult.Track)?.song
                                         ?: (it as? com.music.bitchord.data.model.SearchResult.TopTrack)?.song
                                 }
@@ -1081,6 +1102,9 @@ object DjSession {
                 }
             }
             if (closed) return
+            // Nothing reached the catalogue at all: the ask could not be fetched, which is not the
+            // same thing as the catalogue having little of it, and the DJ says which happened.
+            searchUnreachable = answered.get() == 0 && failed.get() > 0
             val byId = HashMap<String, Song>()
             val hits = found.map { (q, songsFound) ->
                 q to songsFound
@@ -1111,6 +1135,20 @@ object DjSession {
             foundTaste = profile.genres.take(2).takeIf { planned == null && !explicit && it.isNotEmpty() }
                 ?.joinToString(if (lang == "es") " y " else " and ")
             lap("search plan=${plan.size} taste=$foundTaste")
+        }
+
+        /**
+         * The on-air line for a set that fell back to the library: the language was named, the
+         * catalogue did not answer, and whether it answered with too little or not at all.
+         */
+        private fun noteLanguageFallback(ask: DjRequest?) {
+            val word = ask?.languages?.firstOrNull()?.takeIf { it.isNotBlank() } ?: return
+            val name = word.replaceFirstChar { it.uppercase() }
+            _state.value = _state.value.copy(
+                problem = if (searchUnreachable || deviceOnly) DjUiState.Problem.LANGUAGE_OFFLINE
+                else DjUiState.Problem.LANGUAGE_THIN,
+                problemLanguage = name,
+            )
         }
 
         /** A set of what was found: [blockSize] songs, or all that is left when what would remain is too few to make another. */

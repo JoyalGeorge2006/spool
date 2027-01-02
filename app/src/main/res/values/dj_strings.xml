@@ -2,6 +2,8 @@
 <!-- The DJ's own copy, taken from Auden's values/strings.xml, where it lives as resources rather
      than hardcoded English. Its own file so Spool's strings.xml is not rewritten for a screen. -->
 <resources>
+<string name="dj_language_thin">I could not find enough %1$s, so this set is from your library.</string>
+<string name="dj_language_offline">I could not reach the catalogue for %1$s, so this set is from your library.</string>
 <string name="dj_theme_focus">Focus</string>
 <string name="dj_theme_chill">Chill</string>
 <string name="dj_theme_energy">Energy</string>
