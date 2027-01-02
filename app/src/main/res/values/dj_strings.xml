@@ -119,4 +119,5 @@
 <string name="dj_session_playlist_saved">Saved as the playlist “%1$s”</string>
 <string name="dj_widened">Widened from your ask to %1$s.</string>
 <string name="dj_end_of_fits">That is the end of what fits.</string>
+<string name="dj_request_not_matched">I could not find that, so here is the closest I have.</string>
 </resources>
