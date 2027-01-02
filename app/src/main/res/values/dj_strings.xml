@@ -10,7 +10,7 @@
 <string name="dj_nav_tab">DJ</string>
 <string name="dj_nav_setting">DJ in the navigation bar</string>
 <string name="dj_nav_setting_subtitle">A DJ button in the middle of the bar</string>
-<string name="dj_title">Auden DJ</string>
+<string name="dj_title">Spool DJ</string>
 <string name="dj_subtitle">Themed sets from your own music, with a voice in between</string>
 <string name="dj_start">Start the DJ</string>
 <string name="dj_stop">Stop the DJ</string>
@@ -37,7 +37,7 @@
 <string name="dj_theme_mix">A bit of everything</string>
 <string name="dj_now_playing_short">Now: %1$s</string>
 <string name="dj_speech_error">The DJ could not speak: %1$s</string>
-<string name="dj_home_title">Auden DJ</string>
+<string name="dj_home_title">Spool DJ</string>
 <string name="dj_home_subtitle">Sets the DJ makes from what you play, keep and have left behind</string>
 <string name="dj_home_loading">The DJ is going through your music…</string>
 <string name="dj_home_empty">Add some music to your library and the DJ will have sets for you.</string>
