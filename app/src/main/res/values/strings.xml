@@ -1637,4 +1637,10 @@
     <string name="app_icon_note">Your launcher draws the icon, so it appears when the launcher next refreshes - usually within a moment, sometimes not until it restarts. A shortcut already on your home screen can keep the old icon until you add it again. Nothing inside the app changes.</string>
     <string name="deep_cuts">Deep Cuts</string>
     <string name="deep_cuts_subtitle">Artists you play, tracks you have not</string>
-    <string name="home_shelf_rediscover">Rediscover</string>\n    <string name="home_shelf_rediscover_subtitle">Songs you loved and haven\u2019t heard in a while</string>\n    <string name="home_shelf_recently_added">Recently added</string>\n    <string name="home_shelf_recently_added_subtitle">New in your library and downloads</string>\n</resources>
+    <!-- The DJ's shelf names. English only, like the DJ's other words: the app's
+         languages fall back to these for any key they do not translate. -->
+    <string name="home_shelf_rediscover" translatable="false">Rediscover</string>
+    <string name="home_shelf_rediscover_subtitle" translatable="false">Songs you loved and haven’t heard in a while</string>
+    <string name="home_shelf_recently_added" translatable="false">Recently added</string>
+    <string name="home_shelf_recently_added_subtitle" translatable="false">New in your library and downloads</string>
+</resources>
