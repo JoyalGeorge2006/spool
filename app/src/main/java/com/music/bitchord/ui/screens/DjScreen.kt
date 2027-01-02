@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -93,7 +94,6 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.stats.ArtistFacts
 import com.music.bitchord.ui.player.DjMeshPalettes
-import com.music.bitchord.ui.player.DjRing
 import com.music.bitchord.ui.player.MESH_CYCLE_MILLIS
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.cyclingMeshPalette
@@ -249,9 +249,24 @@ fun DjScreen(
             modifier = Modifier.fillMaxSize(),
             // Just clear of the floating buttons at the top (the page's own top inset already holds the bar's space),
             // and of the bars at the foot.
-            contentPadding = PaddingValues(top = contentPadding.calculateTopPadding(), bottom = 180.dp),
+            // The bars at the foot are Spool's, and their height is the one the rest of the app
+            // already measures; a constant here would be wrong the moment a bar changes.
+            contentPadding = PaddingValues(
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
         ) {
-            item(key = "header") { Header() }
+            item(key = "header") {
+                // The page's title is drawn pinned by the bar; this is the line under it, and it
+                // fades out as it goes under the title rather than running into it.
+                val under by remember {
+                    derivedStateOf {
+                        if (listState.firstVisibleItemIndex > 0) 1f
+                        else (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 1f)
+                    }
+                }
+                Header(Modifier.graphicsLayer { alpha = 1f - under })
+            }
             if (djState.active) item(key = "on-air") {
                 Box(Modifier.padding(top = ItemGap)) { OnAir(theme = djState.theme, onOpen = onOpenPlayer, onStop = { DjSession.stop() }) }
             }
@@ -317,8 +332,8 @@ private fun variantKey(card: DjSetCard): String = when (card.kind) {
 // ── Page furniture ──────────────────────────────────────────────────────────
 
 @Composable
-private fun Header() {
-    Column(Modifier.padding(horizontal = Gutter)) {
+private fun Header(modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = Gutter)) {
         // The title itself is drawn over the list, pinned; this holds its place.
         Spacer(Modifier.fillMaxWidth().height(com.music.bitchord.ui.components.TAB_TITLE_ROW_HEIGHT + com.music.bitchord.ui.components.TAB_TITLE_GAP))
         Spacer(Modifier.height(4.dp))
@@ -535,7 +550,6 @@ private fun Hero(card: DjSetCard, actions: SetActions) {
         // The listener's own covers, large and dimmed, behind a wash that keeps the words readable.
         Mosaic(card.covers, Modifier.fillMaxSize().alpha(0.55f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.1f)))))
-        DjRing(level = { 0f }, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(150.dp), talking = true)
         Column(Modifier.align(Alignment.CenterStart).padding(start = 22.dp, end = 140.dp)) {
             Text(actions.title(card), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
