@@ -533,6 +533,11 @@ object DjSession {
                 if (parsed.text.isNotBlank() && hints.isNotEmpty()) {
                     parsed = parsed.copy(
                         queries = (parsed.queries + hints.map { "${parsed.text.trim()} $it" }).distinct(),
+                        // A language named is answered from the catalogue. Nothing in the library
+                        // says what language a song is in, so a set drawn from it could only ever
+                        // be a guess; the searches are what make Malayalam mean Malayalam. The
+                        // pool stays as the fallback when the fetch is thin or there is no network.
+                        catalogueOnly = true,
                     )
                 }
             }
