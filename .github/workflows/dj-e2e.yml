@@ -96,10 +96,49 @@ jobs:
 
       - name: Create the AVD
         run: |
-          set -euo pipefail
+          set -uo pipefail
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          echo no | avdmanager create avd -n dj -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
-          grep -E "abi.type|image.sysdir" "$HOME/.android/avd/dj.avd/config.ini"
+          echo "--- avdmanager device ids ---"
+          avdmanager list device -c | head -40 || true
+          echo "--- creating ---"
+          IMG="system-images;android-33;google_apis;x86_64"
+          echo no | avdmanager create avd -n dj -k "$IMG" -d pixel_5 --force && echo "created with pixel_5" \
+            || echo no | avdmanager create avd -n dj -k "$IMG" -d pixel --force && echo "created with pixel" \
+            || echo no | avdmanager create avd -n dj -k "$IMG" --force && echo "created with the default device" \
+            || echo "avdmanager failed, writing the AVD by hand"
+          if [ ! -f "$HOME/.android/avd/dj.avd/config.ini" ]; then
+            echo "--- writing the AVD config by hand ---"
+            mkdir -p "$HOME/.android/avd/dj.avd"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/.android/avd/dj.avd\npath.rel=avd/dj.avd\ntarget=android-33\n' "$HOME" > "$HOME/.android/avd/dj.ini"
+            {
+              echo "AvdId=dj"
+              echo "avd.ini.displayname=dj"
+              echo "avd.ini.encoding=UTF-8"
+              echo "abi.type=x86_64"
+              echo "hw.cpu.arch=x86_64"
+              echo "hw.cpu.ncore=4"
+              echo "image.sysdir.1=system-images/android-33/google_apis/x86_64/"
+              echo "tag.id=google_apis"
+              echo "tag.display=Google APIs"
+              echo "hw.ramSize=2048"
+              echo "vm.heapSize=256"
+              echo "hw.lcd.density=440"
+              echo "hw.lcd.width=1080"
+              echo "hw.lcd.height=2340"
+              echo "hw.keyboard=yes"
+              echo "hw.mainKeys=no"
+              echo "hw.gpu.enabled=yes"
+              echo "hw.gpu.mode=swiftshader_indirect"
+              echo "disk.dataPartition.size=6G"
+              echo "hw.audioInput=no"
+              echo "hw.audioOutput=no"
+            } > "$HOME/.android/avd/dj.avd/config.ini"
+          fi
+          echo "--- config.ini ---"
+          cat "$HOME/.android/avd/dj.avd/config.ini"
+          grep -q "abi.type=x86_64" "$HOME/.android/avd/dj.avd/config.ini" || { echo "AVD CONFIG HAS NO x86_64 ABI"; exit 1; }
+          grep -q "image.sysdir.1=system-images/android-33/google_apis/x86_64" "$HOME/.android/avd/dj.avd/config.ini" || { echo "AVD CONFIG POINTS AT NO IMAGE"; exit 1; }
+          echo "AVD dj ready"
 
       - name: Boot the emulator
         run: |
@@ -120,7 +159,7 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb shell svc power stayon true
+          adb shell svc power stayon true || true
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard || true
 
