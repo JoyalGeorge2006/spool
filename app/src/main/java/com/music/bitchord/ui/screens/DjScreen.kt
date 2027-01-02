@@ -137,6 +137,9 @@ private val GlassRim = Color.White.copy(alpha = 0.22f)
 fun DjScreen(
     contentPadding: PaddingValues,
     onOpenPlayer: () -> Unit,
+    /** The two ways to steer a running set. Both are DjSession's own and were never wired to a control. */
+    onMore: () -> Unit = { DjSession.more() },
+    onLess: () -> Unit = { DjSession.less() },
     modifier: Modifier = Modifier,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
@@ -282,6 +285,18 @@ fun DjScreen(
                         onOpen = onOpenPlayer,
                         onStop = { DjSession.stop() },
                     )
+                }
+            }
+            // Steering, while a set runs: the two things a listener wants to say about what they are
+            // hearing, in the page's own material. They call the session's own more() and less(), which
+            // have existed since the port and had nothing to reach them until now.
+            if (djState.active) item(key = "steer") {
+                Row(
+                    Modifier.padding(start = Gutter, end = Gutter, top = ItemGap),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SteerChip(stringResource(R.string.dj_more_like_this), onMore)
+                    SteerChip(stringResource(R.string.dj_less_like_this), onLess)
                 }
             }
             // The DJ's own words, as text: the line is stored whether or not anything speaks it, and
@@ -560,6 +575,26 @@ private fun StartBlock(cards: List<DjSetCard>, actions: SetActions, onTyped: (St
         // Spool has no downloaded DJ voice, so there is nothing to read: the field always shows.
         val downloaded = false
         if (!downloaded) AskField(onSend = onTyped)
+    }
+}
+
+/** One way to steer the set: a glass pill, the same material as the surprise chip, sized for a thumb. */
+@Composable
+private fun SteerChip(label: String, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val press = pressScale(source)
+    Row(
+        modifier = Modifier
+            .graphicsLayer { scaleX = press; scaleY = press }
+            .clip(CircleShape)
+            .background(Glass)
+            .border(1.dp, GlassRim, CircleShape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
