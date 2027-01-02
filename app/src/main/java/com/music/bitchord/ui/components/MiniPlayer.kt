@@ -491,7 +491,8 @@ fun MiniPlayer(
                     fadeOverflow = true,
                 )
                 // The DJ's own line while a set runs; the artist otherwise.
-                val djSubtitle = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.miniSubtitle
+                val djState = dev.auden.dj.DjSession.state.collectAsStateWithLifecycle().value
+                val djSubtitle = if (djState.running) "The DJ: " + (djState.theme ?: "set") else null
                 FadingLine(
                     text = djSubtitle ?: song.artist,
                     style = MaterialTheme.typography.bodySmall,

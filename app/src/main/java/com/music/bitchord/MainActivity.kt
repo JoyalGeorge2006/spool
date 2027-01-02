@@ -1364,7 +1364,6 @@ private fun BitChordApp(
     // The DJ plays through this same controller — the one the player screen holds.
     // It never opens one of its own.
     androidx.compose.runtime.LaunchedEffect(controller) {
-        com.music.bitchord.dj.DjSession.attach(controller)
     }
     val player = rememberPlayerState(controller)
 
@@ -2889,7 +2888,7 @@ private fun BitChordApp(
             onPlayPause = {
                 togglePlayPause()
             },
-            onNext = { if (com.music.bitchord.dj.DjSession.on) com.music.bitchord.dj.DjSession.onSkip(); controller?.seekToNextMediaItem() },
+            onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
             onBlockedControl = showHostOnlyNotice,
             onSeekFraction = { fraction ->
@@ -3580,24 +3579,11 @@ private fun BitChordApp(
                                 onOpenPlayer = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.DjSettings) {
-                            val djSpeaks by com.music.bitchord.data.settings.AppSettings.djSpeaks.collectAsStateWithLifecycle()
-                            val djSetSize by com.music.bitchord.data.settings.AppSettings.djSetSize.collectAsStateWithLifecycle()
-                            // The session's own debug line and its per-song reasons, so
-                            // the "This session" group on that page has something to show.
-                            val djDebug by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
-                            com.music.bitchord.ui.screens.DjSettingsPage(
-                                speaks = djSpeaks,
-                                onSpeaks = { com.music.bitchord.data.settings.AppSettings.setDjSpeaks(it) },
-                                voiceLabel = "Phone voice",
-                                onVoice = { },
-                                whatItSays = "Full line",
-                                speedLabel = "1.0x",
-                                onSpeed = { },
-                                setSize = djSetSize,
-                                onSetSize = { com.music.bitchord.data.settings.AppSettings.setDjSetSize(it) },
-                                onMemory = { navigator.push(AppRoute.Stats) },
-                                debugLine = djDebug.debugLine,
-                                why = djDebug.why,
+                            // The DJ's own screen. Auden's DJ carries its settings inside it,
+                            // so this route lands on the DJ rather than a page of ours.
+                            com.music.bitchord.ui.screens.DjScreen(
+                                contentPadding = listPadding,
+                                onOpenPlayer = { navigator.pop() },
                             )
                         } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
                             // The main page and every category's page are the
@@ -3902,12 +3888,12 @@ private fun BitChordApp(
                                 // chips and Top Picks. It is no longer a header, so it scrolls with the
                                 // feed in its own place instead of sitting above the title.
                                 afterTopPicks = {
-                                    val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
+                                    val djHero by dev.auden.dj.DjSession.state.collectAsStateWithLifecycle()
                                     com.music.bitchord.ui.screens.DjListenHero(
                                         headline = djHero.theme ?: "A set from your own music",
                                         live = djHero.running,
-                                        onStart = { com.music.bitchord.dj.DjSession.startCard(context, null) },
-                                        onStop = { com.music.bitchord.dj.DjSession.stop() },
+                                        onStart = { dev.auden.dj.DjSession.start(context, null) },
+                                        onStop = { dev.auden.dj.DjSession.stop() },
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
                                     )
                                 },
@@ -4703,10 +4689,10 @@ private fun BitChordApp(
                             onHistory = { navigator.push(AppRoute.History); viewModel.loadHistory() },
                             onProfile = { navigator.openSettings() },
                             onDj = {
-                                if (com.music.bitchord.dj.DjSession.on) navigator.push(AppRoute.DjSet)
+                                if (dev.auden.dj.DjSession.on) navigator.push(AppRoute.DjSet)
                                 else navigator.push(AppRoute.Dj)
                             },
-                            djLive = com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle().value.running,
+                            djLive = dev.auden.dj.DjSession.state.collectAsStateWithLifecycle().value.running,
                         )
                     },
                 )
@@ -4774,7 +4760,7 @@ private fun BitChordApp(
                             onPlayPause = {
                                 togglePlayPause()
                             },
-                            onNext = { if (com.music.bitchord.dj.DjSession.on) com.music.bitchord.dj.DjSession.onSkip(); controller?.seekToNextMediaItem() },
+                            onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
                             previousEnabled = player.hasPrevious,
                             onExpand = if (reducePlayerMotion) {

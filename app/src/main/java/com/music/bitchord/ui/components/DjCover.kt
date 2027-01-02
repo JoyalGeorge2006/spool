@@ -14,7 +14,7 @@ import com.music.bitchord.ui.player.cyclingMeshPalette
  * The DJ's cover while it speaks: its mesh of colours drifting and moving on, and the ring of its visualizer
  * breathing and talking over it — the DJ's player in a few dp. What the DJ's voice is shown as in the mini player
  * and the glass bar, in the cover's place; the notification and the lock screen get the same thing as a picture
- * ([com.music.bitchord.dj.DjCoverArt]).
+ * ([dev.auden.dj.DjCoverArt]).
  */
 @Composable
 fun DjCover(modifier: Modifier = Modifier) {

@@ -71,7 +71,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.bitchord.data.StartupTrace.mark("crashlog")
         com.music.bitchord.data.UpdateDownloads.initialize(this)
         // The DJ: its history and the pool it reads, started once with the rest.
-        com.music.bitchord.dj.DjSession.init(this)
+        dev.auden.dj.DjSession.init(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()

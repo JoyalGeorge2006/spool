@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,16 +97,16 @@ import com.music.bitchord.ui.player.DjRing
 import com.music.bitchord.ui.player.MESH_CYCLE_MILLIS
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.cyclingMeshPalette
-import com.music.bitchord.dj.DjCardKind
-import com.music.bitchord.dj.DjHome
-import com.music.bitchord.dj.DjMood
-import com.music.bitchord.dj.DjPool
-import com.music.bitchord.dj.DjSavedSets
-import com.music.bitchord.dj.DjSection
-import com.music.bitchord.dj.DjSession
-import com.music.bitchord.dj.DjSetCard
-import com.music.bitchord.dj.DjShelves
-import com.music.bitchord.dj.DjTrack
+import dev.auden.dj.DjCardKind
+import dev.auden.dj.DjHome
+import dev.auden.dj.DjMood
+import dev.auden.dj.DjPool
+import dev.auden.dj.DjSavedSets
+import dev.auden.dj.DjSection
+import dev.auden.dj.DjSession
+import dev.auden.dj.DjSetCard
+import dev.auden.dj.DjShelves
+import dev.auden.dj.DjTrack
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.util.Random
@@ -138,9 +137,6 @@ private val GlassRim = Color.White.copy(alpha = 0.22f)
 fun DjScreen(
     contentPadding: PaddingValues,
     onOpenPlayer: () -> Unit,
-    /** The two ways to steer a running set. Both are DjSession's own and were never wired to a control. */
-    onMore: () -> Unit = { DjSession.more() },
-    onLess: () -> Unit = { DjSession.less() },
     modifier: Modifier = Modifier,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
@@ -159,7 +155,7 @@ fun DjScreen(
         tracks?.let {
             DjShelves.build(
                 it, System.currentTimeMillis(), clock.hour, clock.dayOfWeek.value >= 6,
-                variants = variants.toMap(), genresOf = ArtistFacts::genresFor,
+                variants = variants.toMap(), genresOf = ArtistFacts::genresForDj,
             )
         }
     }
@@ -202,34 +198,21 @@ fun DjScreen(
         onOpenPlayer()
     }
 
-    /**
-     * A session's songs, kept as a playlist on this device.
-     *
-     * Spool's own store, not Auden's: LocalPlaylistStore keeps local playlists in preferences and
-     * hands back the playlist it made, so the songs go in the order the set plays them and the list
-     * appears in the library straight away. Auden's GeneratedCovers has no counterpart here - a local
-     * playlist has no cover field at all - so the cover is whatever Spool draws for a local playlist
-     * from its own songs. Nothing is faked to fill that gap.
-     */
+    /** A session's songs, kept as a playlist on this device. */
     fun sessionToPlaylist(entry: DjSavedSets.Entry) {
         val songs = entry.songs.map { s ->
             com.music.bitchord.data.model.Song(
-                videoId = s.id,
-                title = s.title,
-                artist = s.artist,
-                thumbnailUrl = s.art,
-                albumName = s.album,
+                videoId = s.id, title = s.title, artist = s.artist, thumbnailUrl = s.art, albumName = s.album,
             )
         }
         if (songs.isEmpty()) return
         val name = entry.title.ifBlank { context.getString(R.string.dj_home_title) }
-        runCatching { com.music.bitchord.data.spotify.LocalPlaylistStore.savePlaylist(name, songs) }
-            .onSuccess {
-                android.widget.Toast.makeText(context, context.getString(R.string.dj_session_playlist_saved, name), android.widget.Toast.LENGTH_SHORT).show()
-            }
-            .onFailure {
-                android.widget.Toast.makeText(context, "Could not save that set", android.widget.Toast.LENGTH_SHORT).show()
-            }
+        val made = dev.auden.library.LocalPlaylists.create(name, songs)
+        // Its own cover, like Replay's and the daily lists': the sleeves of its first songs under a glass frame.
+        kotlinx.coroutines.MainScope().launch {
+            runCatching { dev.auden.library.GeneratedCovers.ensure(context, made.id, dev.auden.library.GeneratedCovers.sessionRecipe(songs.mapNotNull { it.thumbnailUrl }.distinct().take(9))) }
+        }
+        android.widget.Toast.makeText(context, context.getString(R.string.dj_session_playlist_saved, name), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     fun startTyped(text: String) {
@@ -274,43 +257,7 @@ fun DjScreen(
         ) {
             item(key = "header") { Header() }
             if (djState.active) item(key = "on-air") {
-                Box(Modifier.padding(top = ItemGap)) {
-                    OnAir(
-                        theme = djState.theme,
-                        // Widened wins while both are set; the end only shows once the set has run out.
-                        // Widened first, then a request the DJ could not answer, then the end of the
-                        // library. Never two at once, and never a bar taller than it was.
-                        note = djState.widenedTo?.let { stringResource(R.string.dj_widened, it) }
-                            ?: if (djState.askMissed) stringResource(R.string.dj_request_not_matched)
-                            else if (djState.endOfFits) stringResource(R.string.dj_end_of_fits) else null,
-                        onOpen = onOpenPlayer,
-                        onStop = { DjSession.stop() },
-                    )
-                }
-            }
-            // Steering, while a set runs: the two things a listener wants to say about what they are
-            // hearing, in the page's own material. They call the session's own more() and less(), which
-            // have existed since the port and had nothing to reach them until now.
-            if (djState.active) item(key = "steer") {
-                Row(
-                    Modifier.padding(start = Gutter, end = Gutter, top = ItemGap),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SteerChip(stringResource(R.string.dj_more_like_this), onMore)
-                    SteerChip(stringResource(R.string.dj_less_like_this), onLess)
-                }
-            }
-            // The DJ's own words, as text: the line is stored whether or not anything speaks it, and
-            // with the voice off this is the only place it can be read.
-            val djLine = djState.line
-            if (!djLine.isNullOrBlank()) item(key = "dj-line") {
-                Text(
-                    djLine,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
-                )
+                Box(Modifier.padding(top = ItemGap)) { OnAir(theme = djState.theme, onOpen = onOpenPlayer, onStop = { DjSession.stop() }) }
             }
             when {
                 home == null -> item(key = "loading") { Quiet(stringResource(R.string.dj_home_loading)) }
@@ -427,7 +374,7 @@ private fun Section(title: String, order: Int, trailing: (@Composable () -> Unit
 }
 
 @Composable
-private fun OnAir(theme: String?, note: String? = null, onOpen: () -> Unit, onStop: () -> Unit) {
+private fun OnAir(theme: String?, onOpen: () -> Unit, onStop: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "onAir").animateFloat(
         initialValue = 0.5f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "onAirPulse",
@@ -447,16 +394,7 @@ private fun OnAir(theme: String?, note: String? = null, onOpen: () -> Unit, onSt
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.dj_on_air), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            // One line, in the slot the theme already had, so the bar is exactly as tall as it was.
-            // The note shortens with an ellipsis rather than wrapping the bar taller.
-            val second = note ?: theme
-            if (!second.isNullOrBlank()) Text(
-                second,
-                color = Color.White.copy(alpha = if (note != null) 0.92f else 0.75f),
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!theme.isNullOrBlank()) Text(theme, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
             stringResource(R.string.dj_stop), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
@@ -573,30 +511,8 @@ private fun StartBlock(cards: List<DjSetCard>, actions: SetActions, onTyped: (St
         }
         // The offline DJ takes no requests: there is nobody to understand them, and no line to answer with.
         // The downloaded DJ reads nothing that is typed.
-        // Auden reads its own downloaded-voice flag here (dev.auden.profile.Profiles.djDownloadedFlow).
-        // Spool has no downloaded DJ voice, so there is nothing to read: the field always shows.
-        val downloaded = false
+        val downloaded by dev.auden.profile.Profiles.djDownloadedFlow.collectAsStateWithLifecycle()
         if (!downloaded) AskField(onSend = onTyped)
-    }
-}
-
-/** One way to steer the set: a glass pill, the same material as the surprise chip, sized for a thumb. */
-@Composable
-private fun SteerChip(label: String, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val press = pressScale(source)
-    Row(
-        modifier = Modifier
-            .graphicsLayer { scaleX = press; scaleY = press }
-            .clip(CircleShape)
-            .background(Glass)
-            .border(1.dp, GlassRim, CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
