@@ -1,0 +1,54 @@
+name: DJ compile-only check (no APK, no publish)
+
+# The compiler and nothing else: no assemble, no bundle, no release, no tag, no artifact.
+# Exists so a change can be proved to compile without producing anything anyone could install.
+
+on:
+  push:
+    branches: [dj-compile-check]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: android-actions/setup-android@v3
+      with:
+        log-accepted-android-sdk-licenses: false
+
+    - name: Prepare exact compatible Android SDK
+      run: sdkmanager 'platforms;android-37.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+
+    - name: Write bounded JVM init script
+      run: |
+        cat > /tmp/platform.gradle <<'EOF'
+        allprojects {
+          afterEvaluate { p ->
+            def android = p.extensions.findByName('android')
+            if (android != null) android.compileSdkVersion('android-37.0')
+          }
+        }
+        EOF
+
+    - name: Compile the dev debug variant
+      run: |
+        set -o pipefail
+        bash gradlew --no-daemon --console=plain --init-script /tmp/platform.gradle \
+          :app:compileDevDebugKotlin --max-workers=2 \
+          '-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m' \
+          -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/compile.log
+
+    - name: Errors, if any
+      if: failure()
+      run: grep -E '^e: ' /tmp/compile.log | head -40 || true
