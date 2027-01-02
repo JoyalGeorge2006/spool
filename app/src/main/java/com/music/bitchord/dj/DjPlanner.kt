@@ -45,6 +45,11 @@ class DjPlanner(
      * on moods and playlists: for a library that is all the DJ has (offline), where playlists would otherwise be every set.
      */
     private val varied: Boolean = false,
+    /**
+     * What the phone knows about the moment: route, charger, what he plays at this hour, the place.
+     * Unknown fields change nothing, which is what the phone with none of it gives.
+     */
+    private val context: DjContext = DjContext.NONE,
 ) {
     private val rng = Random(seed)
     private val pool = pool.toMutableList()
@@ -53,6 +58,10 @@ class DjPlanner(
 
     /** What the listener asked for; null on a surprise. [setRequest] changes it from the next set on. */
     var request: DjRequest? = request
+        private set
+
+    /** True when the ask named an artist the library holds nothing of: a miss, never a widening. */
+    var missedArtist: Boolean = false
         private set
 
     /** Set when the request could not be met as asked, so the DJ can say so rather than pretend. */
@@ -69,6 +78,23 @@ class DjPlanner(
 
     private val hour: Int = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
     private val weekend: Boolean = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).dayOfWeek.value >= 6
+
+    /** Company in the car or on a speaker: a longer set, and nothing new in it. */
+    private val shared: Boolean = context.route == DjContext.Route.CAR || context.route == DjContext.Route.BLUETOOTH
+    /** Headphones late at night: quiet, and room for something he has not heard. */
+    private val quietNight: Boolean = context.route == DjContext.Route.HEADPHONES && (hour >= 21 || hour < 6)
+    /** On the charger late at night: the phone is beside the bed, and the set is a wind-down. */
+    private val windDown: Boolean = context.charging == true && (hour >= 21 || hour < 5)
+    /** Skips in the first minute of the set now playing: the theme was wrong, not the songs. */
+    private val earlyBar: Boolean get() = (context.earlySkips?.invoke() ?: 0) >= EARLY_SKIP_BAR
+    /**
+     * How many familiar songs sit between two new ones. Two, except where the moment is tolerant of the
+     * unfamiliar: headphones late at night, or a place he mostly plays things he has not heard at. The
+     * seven-in-ten mix is already the shape's own maximum, so wanting more new songs means this, not a
+     * bigger number.
+     */
+    private val spacing: Int
+        get() = if (quietNight || (context.placeFamiliar ?: 1.0) <= 0.3) 1 else 2
 
     /** The ask the sets are being chosen for. */
     val currentRequest: DjRequest? get() = request
@@ -113,6 +139,11 @@ class DjPlanner(
         // all, and no theme, widening or mix may talk itself into one. Under four songs the DJ does
         // not start, which is the playbook's rule and the session's too.
         if (pool.size < MIN_BLOCK) return null
+        // A set that has already run long finishes rather than starting another block on top of itself.
+        // An ask is not another block in the same run: the listener has said what he wants to hear, so
+        // the long set does not stand in its way.
+        val running = context.elapsedMs?.invoke()
+        if (running != null && running >= LONG_SET_MS && request?.understood != true) return null
         // A request the DJ did not understand is no reason to fall back on the most played: it is a surprise, drawn
         // across the library's families of sets, not weighted by plays (which put one artist in nearly every set).
         val surprise = request == null || !request!!.understood
@@ -135,7 +166,25 @@ class DjPlanner(
             val literal = candidates.filter { requestMatch(it.theme) >= 1.0 }
             if (literal.isNotEmpty()) candidates = literal
         }
-        if (candidates.isEmpty()) candidates = widened(unheld, surprise)
+        // An artist named outright is honoured down to a single song. The four-song floor is about a
+        // library, not about a name: the listener said who, so a set of the two songs they have by them
+        // is what was asked for, and widening to the whole library instead both ignores the ask and
+        // claims a widening that did not happen. Only the artist case - every other theme keeps the floor.
+        if (candidates.isEmpty() && asked?.artist != null) {
+            val named = scope.filter { it.leadArtist.equals(asked.artist, ignoreCase = true) && it.id !in used }
+            if (named.isNotEmpty()) {
+                candidates = listOf(Candidate(DjTheme.ByArtist(asked.artist), named))
+            } else {
+                // The library holds nothing by that artist at all. That is a miss, not a widening: say so
+                // by making no set, and let the session put the words up rather than play someone else.
+                // Nothing was widened to get here, so the flag that says a set was stretched stays down.
+                missedArtist = true
+                relaxed = false
+                return null
+            }
+        }
+        // After early skips a widened, weaker set is not offered: the bar is a theme with room of its own.
+        if (candidates.isEmpty() && !earlyBar) candidates = widened(unheld, surprise)
         if (candidates.isEmpty()) return null
 
         val scored = candidates.map { c -> c to scoreOf(c.theme, c.tracks) }
@@ -144,7 +193,11 @@ class DjPlanner(
         // A request: a weighted pick among the best three, the top theme most of the time, not every time. A
         // surprise chooses a family of sets first and a theme within it second, so a kind with many themes
         // (every playlist is one) is not more likely for having many.
-        val chosen = if (surprise) {
+        val chosen = if (earlyBar) {
+            // Skips in the first minute of a set mean the theme was wrong, not the songs: the set that
+            // follows takes the best theme rather than a good one.
+            scored.first().first
+        } else if (surprise) {
             pickByFamily(scored)
         } else {
             val top = scored.take(3)
@@ -176,8 +229,12 @@ class DjPlanner(
     private fun pickByFamily(scored: List<Pair<Candidate, Double>>): Candidate {
         val byKind = scored.groupBy { it.first.theme.kind }
         val kinds = byKind.map { (kind, list) ->
-            val best = list.map { it.second }.sortedDescending().take(2).average()
-            kind to (familyWeight(kind) * best).coerceAtLeast(1e-9)
+            val ranked = list.sortedByDescending { it.second }
+            val best = ranked.take(2).map { it.second }.average()
+            // The moment weighs on the family as well as on the theme inside it: a theme the hour or the
+            // place clearly favours would otherwise be diluted by the weak themes beside it.
+            val moment = momentWeight(ranked.first().first.theme)
+            kind to (familyWeight(kind) * best * moment).coerceAtLeast(1e-9)
         }
         var roll = rng.nextDouble() * kinds.sumOf { it.second }
         var kind = kinds.first().first
@@ -301,7 +358,7 @@ class DjPlanner(
         // songs for that cannot reach the floor without breaking the shape, so it is widened instead of
         // played as a fragment. With nothing familiar at all there is no shape to keep.
         val familiar = tracks.count { isFamiliar(it) }
-        return if (familiar == 0) capped else minOf(capped, familiar + (familiar + 1) / 2)
+        return if (familiar == 0) capped else minOf(capped, familiar + familiar / spacing)
     }
 
     /** Whether [theme] still has a song free to play: the library can make this theme tonight. */
@@ -440,10 +497,62 @@ class DjPlanner(
         val artist = artistAffinity(tracks)
         val recency = recencyFit(theme, tracks)
         val liked = likedShare(tracks)
-        val language = LANGUAGE_FIT_UNKNOWN
+        val language = languageFit(tracks)
         val mood = prior(theme).coerceIn(0.0, 1.0)
         val base = 0.35 * artist + 0.25 * recency + 0.20 * liked + 0.10 * language + 0.10 * mood
-        return base * (bias[theme.key] ?: 1.0) * artistBias(theme) * pastPenalty(theme) * (0.9 + 0.2 * rng.nextDouble())
+        return base * (bias[theme.key] ?: 1.0) * artistBias(theme) * pastPenalty(theme) *
+            momentWeight(theme) * (0.9 + 0.2 * rng.nextDouble())
+    }
+
+    /**
+     * How much the moment weighs on a theme: what he plays at this hour on this weekday, the place he is
+     * in, and what the phone says about the way he is listening. Every part is 1.0 when its signal is
+     * unknown, so a phone with nothing to say scores exactly as it did before.
+     */
+    private fun momentWeight(theme: DjTheme): Double {
+        var w = 1.0
+        // What he actually played at this hour on this weekday, over the last several weeks: up to 1.8
+        // for a theme he lives in, never less than what it had.
+        val here = context.themesHere[theme.key] ?: 0
+        if (here > 0) w *= 1.0 + 2.0 * minOf(here, 3) / 3.0
+        // A place he only ever plays one kind of thing at. Strongest at home in the evening, which is
+        // when a place says the most about what he wants.
+        if (context.placeTheme == theme.key) w *= if (hour in 18..23) 3.0 else 2.0
+        // In a car or on a speaker, the familiar wins: the quiet and the new belong to the headphones.
+        if (shared && (theme is DjTheme.Fresh || theme is DjTheme.Discover)) w *= 0.4
+        val mood = (theme as? DjTheme.ByMood)?.mood
+        if (windDown) {
+            // Charging late at night: soft and slow over whatever the hour would otherwise have chosen.
+            w *= when (mood) {
+                DjMood.SLEEP, DjMood.CHILL, DjMood.MELANCHOLY, DjMood.ACOUSTIC -> 2.0
+                DjMood.ENERGY, DjMood.PARTY, DjMood.WORKOUT -> 0.3
+                else -> 1.0
+            }
+        } else if (quietNight) {
+            // Headphones late at night: quiet, without shutting out what he has not heard.
+            w *= when (mood) {
+                DjMood.SLEEP, DjMood.CHILL, DjMood.MELANCHOLY -> 1.6
+                DjMood.ENERGY, DjMood.PARTY, DjMood.WORKOUT -> 0.4
+                else -> 1.0
+            }
+        }
+        return w
+    }
+
+    /**
+     * How much of a set is in the language the settings are already in. No language on the songs or none
+     * in settings is the neutral half it has always been, so the two settings change nothing until a
+     * file carries a language tag. The region has no rule of its own and is not read here.
+     */
+    private fun languageFit(tracks: List<DjTrack>): Double {
+        val want = context.language?.substringBefore('-')?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
+            ?: return LANGUAGE_FIT_UNKNOWN
+        if (tracks.isEmpty()) return LANGUAGE_FIT_UNKNOWN
+        val known = tracks.mapNotNull {
+            it.language?.substringBefore('-')?.lowercase(Locale.ROOT)?.takeIf { l -> l.isNotBlank() }
+        }
+        if (known.isEmpty()) return LANGUAGE_FIT_UNKNOWN
+        return known.count { it == want }.toDouble() / known.size
     }
 
     /** How much the listener has lived with the artists behind a set, capped so one giant cannot carry it. */
@@ -474,7 +583,19 @@ class DjPlanner(
         return tracks.count { it.liked || it.playlists.isNotEmpty() }.toDouble() / tracks.size
     }
 
-    private fun fit(t: DjTrack): Double = ln(1.0 + t.plays) + 1.5 * ln(1.0 + t.plays30)
+    private fun fit(t: DjTrack): Double =
+        ln(1.0 + t.plays) + 1.5 * ln(1.0 + t.plays30) + hourFit(t)
+
+    /**
+     * What he plays at this hour on this weekday, by artist: up to a full point of fit, which is enough
+     * to lift a song into a set without outweighing what the listener has lived with. Zero when the
+     * history is unknown.
+     */
+    private fun hourFit(t: DjTrack): Double {
+        if (context.playedHere.isEmpty()) return 0.0
+        val plays = context.playedHere[t.leadArtist.lowercase(Locale.ROOT)] ?: 0
+        return if (plays <= 0) 0.0 else minOf(plays, 3) / 3.0
+    }
 
     private fun novelty(theme: DjTheme): Double = if (theme.kind == previous?.theme?.kind) 0.4 else 1.0
 
@@ -519,6 +640,24 @@ class DjPlanner(
 
     // ── Assembling a set ────────────────────────────────────────────────────
 
+    /** The set's length: company in a car or on a speaker gets a longer one, up to the biggest block. */
+    private val setLength: Int
+        get() = if (shared) (blockSize * 3 / 2).coerceAtMost(maxOf(blockSize, MAX_BLOCK)) else blockSize
+
+    /**
+     * How many of a set's songs are new to him. Seven in ten by default; none at all in a car or on a
+     * speaker, where he cannot skip what he does not know and the company did not ask for a first
+     * listen; one more with headphones late at night, where a new song is welcome; and two either way
+     * for a place he mostly knows or mostly does not. Unknown place, route and hour leave it at 7:3.
+     */
+    private fun newTargetFor(n: Int): Int {
+        if (shared) return 0
+        var target = (n * 3 + 5) / 10
+        if (quietNight) target += 1
+        context.placeFamiliar?.let { share -> if (share >= 0.8) target -= 2 else if (share <= 0.3) target += 2 }
+        return target.coerceIn(0, n)
+    }
+
     /**
      * The songs of a set, in the playbook's shape.
      *
@@ -533,7 +672,7 @@ class DjPlanner(
      * session": the opener is taken out of the list the rest of the set is drawn from.
      */
     private fun assemble(theme: DjTheme, eligible: List<DjTrack>, surprise: Boolean): List<DjTrack> {
-        val n = minOf(blockSize, eligible.size)
+        val n = minOf(setLength, eligible.size)
         if (n == 0) return emptyList()
         // An album plays in its own order; its caps are the album's shape, not ours.
         if (theme is DjTheme.ByAlbum) return eligible.sortedBy { it.trackNumber ?: Int.MAX_VALUE }.take(n)
@@ -551,8 +690,9 @@ class DjPlanner(
         // Nothing familiar in the theme at all: there is no 7:3 shape to hold, only the songs there are.
         val shape = familiar.isNotEmpty()
 
-        // Seven familiar to three new, and never more new songs than the familiar ones can separate.
-        var newTarget = if (shape) (n * 3 + 5) / 10 else 0
+        // Seven familiar to three new, moved by the moment, and never more new songs than the familiar
+        // ones can separate.
+        var newTarget = if (shape) newTargetFor(n) else 0
         newTarget = minOf(newTarget, newer.size)
 
         val left = ranked.toMutableList()
@@ -590,7 +730,7 @@ class DjPlanner(
         /** The best song for the next slot, or null when the shape has nothing left to give it. */
         fun pickNext(relaxed: Boolean): DjTrack? {
             if (!shape) return left.firstOrNull { fits(it, relaxed) }
-            if (newLeft > 0 && familiarRun >= 2) {
+            if (newLeft > 0 && familiarRun >= spacing) {
                 left.firstOrNull { !isFamiliar(it) && fits(it, relaxed) }?.let { return it }
             }
             left.firstOrNull { isFamiliar(it) && fits(it, relaxed) }?.let { return it }
@@ -844,5 +984,10 @@ class DjPlanner(
         private const val REDISCOVER_MIN_PLAYS = 5
         private const val REDISCOVER_AFTER_MS = 90 * DAY_MS
         private const val FRESH_MS = 45 * DAY_MS
+        /** A set that has run this long finishes rather than starting another block. */
+        private const val LONG_SET_MS = 45L * 60 * 1000
+        /** Skips this early in a set mean the theme is wrong, so the theme is not offered again yet. */
+        private const val EARLY_SKIP_BAR = 2
+        private const val MAX_BLOCK = 30
     }
 }

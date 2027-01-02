@@ -16,6 +16,14 @@
          this, so granting it doesn't override a user who turned buzzing off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!--
+      Coarse only, and only when the listener turns the DJ's place switch on: it is asked for at that
+      moment, never at app start and never in the background. The DJ uses it to work out, on the phone,
+      which theme it plays at a place it has seen before. No fix, no permission or the switch off means
+      the DJ behaves exactly as it does without it, and nothing about a place leaves the device.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <!-- Bit-perfect output: setting Android 14's preferred mixer attributes
          for a USB DAC. A normal permission, granted at install. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

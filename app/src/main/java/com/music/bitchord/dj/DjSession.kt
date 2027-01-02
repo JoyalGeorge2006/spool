@@ -80,6 +80,8 @@ object DjSession {
 
     private const val MIN_SONGS = 4
     private const val BROKEN_SET_SKIPS = 3
+    /** A skip this early in a set says the theme was wrong, not the song. */
+    private const val EARLY_SKIP_WINDOW_MS = 60_000L
     private const val CHOOSING_FLOOR_MS = 400L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -107,6 +109,10 @@ object DjSession {
     private var setIndex = 0
     private var plannedAhead = false
     private var skipsInARow = 0
+    /** When the set now playing began, and what it has cost him: the moment's two live readings. */
+    private var setStartedAt = 0L
+    private var setSkips = 0
+    private var setEarlySkips = 0
     private var setsSinceSpeech = 0
     private var lastLine: String? = null
 
@@ -198,6 +204,14 @@ object DjSession {
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
                 pastOpeners = DjHistory.openers(app),
+                // What the phone can say about this moment. Anything it cannot say comes back unknown,
+                // and the planner then behaves exactly as it did without any of it.
+                context = DjContextReader.read(
+                    app,
+                    elapsed = { setElapsed() },
+                    skips = { setSkips },
+                    earlySkips = { setEarlySkips },
+                ),
             )
             writer = DjWriter(
                 AndroidPhrases(app, AppSettings.djLanguage.value),
@@ -232,7 +246,18 @@ object DjSession {
             val elapsed = System.currentTimeMillis() - chooseStartedAt
             if (elapsed < CHOOSING_FLOOR_MS) delay(CHOOSING_FLOOR_MS - elapsed)
             if (block == null) {
-                fail(DjUiState.Problem.TOO_FEW_SONGS)
+                // An artist the library holds nothing of is a miss, not a thin library: the words go up
+                // instead of "not enough music", and no set is started at all.
+                if (planner?.missedArtist == true) {
+                    _state.value = _state.value.copy(
+                        choosing = false,
+                        running = false,
+                        askMissed = true,
+                        request = text,
+                    )
+                } else {
+                    fail(DjUiState.Problem.TOO_FEW_SONGS)
+                }
                 return@launch
             }
             openSet(block)
@@ -318,6 +343,10 @@ object DjSession {
         }
     }
 
+    /** How long the set now playing has run, or null before one has started. */
+    private fun setElapsed(): Long? =
+        if (setStartedAt <= 0L) null else (System.currentTimeMillis() - setStartedAt).coerceAtLeast(0L)
+
     fun more() {
         val track = currentTrack() ?: return
         planner?.more(track)
@@ -342,6 +371,10 @@ object DjSession {
      */
     fun onSkip() {
         skipsInARow++
+        // Every skip in this set counts here, early or not: two in the first minute are what tell the
+        // planner the theme was wrong, and the three-in-a-row rule below is left to itself.
+        setSkips++
+        if (setStartedAt > 0L && System.currentTimeMillis() - setStartedAt <= EARLY_SKIP_WINDOW_MS) setEarlySkips++
         if (skipsInARow < BROKEN_SET_SKIPS) return
         skipsInARow = 0
         val loaded = pool ?: return
@@ -381,6 +414,19 @@ object DjSession {
         if (pos == 0) {
             appContext?.let { app -> runCatching { DjHistory.recordOpener(app, id) } }
             skipsInARow = 0
+            // The set starts now: its age and its skips are read from here by the next block's planning.
+            setStartedAt = System.currentTimeMillis()
+            setSkips = 0
+            setEarlySkips = 0
+            // What was played, and where, for the DJ's own history of the moment.
+            appContext?.let { app ->
+                runCatching {
+                    val share = block?.tracks?.takeIf { it.isNotEmpty() }?.let { ts ->
+                        ts.count { it.plays > 0 || it.liked || it.playlists.isNotEmpty() }.toDouble() / ts.size
+                    }
+                    DjContextReader.note(app, track?.artist, setThemes.getOrNull(set), share)
+                }
+            }
             // The set's line, spoken on the transition into it rather than over the last song of
             // the one before. The song is held while it speaks and resumed after.
             speakSetLine(set)

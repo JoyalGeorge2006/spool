@@ -28,6 +28,8 @@ data class DjTrack(
     val liked: Boolean = false,
     /** For a discovery: the artist of the song it was found from, the reason it was chosen. */
     val because: String? = null,
+    /** The language tag on the file's own tags, when it has one. Nothing else fills it. */
+    val language: String? = null,
 ) {
     /** The lead of a credit: "A & B", "A, B" and "A feat. B" are all A's. */
     val leadArtist: String by lazy { leadOf(artist) }
@@ -157,4 +159,49 @@ data class DjRequest(
         get() = artist != null || allDecades.isNotEmpty() || genre != null || mood != null || favorites || fresh || rediscover ||
             localOnly || album != null || playlist != null || discover ||
             artists.isNotEmpty() || excludeArtists.isNotEmpty() || excludeGenres.isNotEmpty() || songIds.isNotEmpty() || queries.isNotEmpty() || songQueries.isNotEmpty()
+}
+
+/**
+ * What the phone knows about the moment the DJ is playing into: where the sound is going, whether it is
+ * charging, what he played at this hour on this weekday, how the set is going, and the place it is in.
+ *
+ * Every field is null or empty when the phone cannot say, and an unknown field changes nothing: the
+ * planner then behaves exactly as it did before any of this existed. That is the rule these signals
+ * live under, and the tests hold every one of them to it. None of it needs a key, and only the place
+ * needs a permission, which is asked for when the listener turns it on and not before.
+ */
+data class DjContext(
+    /** Where the sound is going. [Route.CAR] and [Route.BLUETOOTH] mean company rather than ears. */
+    val route: Route? = null,
+    /** On the charger or not. Late at night it means the phone is beside the bed. */
+    val charging: Boolean? = null,
+    /** The language already in settings, as a tag: "en", "ml". */
+    val language: String? = null,
+    /** The region already in settings, as a tag: "IN". The DJ has no rule of its own for it. */
+    val region: String? = null,
+    /** Plays at this weekday and this hour over the last several weeks: lowercase artist to plays. */
+    val playedHere: Map<String, Int> = emptyMap(),
+    /** Themes played at this weekday and this hour: [DjTheme.key] to times. */
+    val themesHere: Map<String, Int> = emptyMap(),
+    /** How long the set now playing has run; null when nothing is playing or it cannot be known. */
+    val elapsedMs: (() -> Long?)? = null,
+    /** Skips in the set now playing, and how many of them came in its first minute. */
+    val skips: (() -> Int?)? = null,
+    val earlySkips: (() -> Int?)? = null,
+    /** The theme this place is for, learned on the phone; null when no place is known. */
+    val placeTheme: String? = null,
+    /** How much of what is played at this place is familiar to him, 0..1; null when not known yet. */
+    val placeFamiliar: Double? = null,
+) {
+    enum class Route { HEADPHONES, SPEAKER, BLUETOOTH, CAR }
+
+    /** Nothing known: the context a phone with no Bluetooth, no charger and no history gives. */
+    val known: Boolean
+        get() = route != null || charging != null || language != null || region != null ||
+            playedHere.isNotEmpty() || themesHere.isNotEmpty() || placeTheme != null ||
+            placeFamiliar != null
+
+    companion object {
+        val NONE = DjContext()
+    }
 }

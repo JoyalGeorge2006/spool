@@ -612,6 +612,12 @@ object AppSettings {
     /** The Listen tab's DJ entry, dark until the approved hero replaces the slot. */
     val djListenSlot = MutableStateFlow(false)
 
+    /**
+     * Whether the DJ may read the place it is playing in. Off by default; the location permission is
+     * asked for at the moment this is turned on and never before, and with it off nothing is read.
+     */
+    val djUsePlace = MutableStateFlow(false)
+
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(false)
 
@@ -1240,6 +1246,7 @@ object AppSettings {
         djSpeed.value = prefs.getFloat("dj_speed", 1.0f).coerceIn(0.5f, 1.6f)
         djFishKey.value = prefs.getString("dj_fish_key", "") ?: ""
         djSetSize.value = prefs.getInt("dj_set_size", 20).coerceIn(4, 50)
+        djUsePlace.value = prefs.getBoolean("dj_use_place", false)
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
@@ -1639,6 +1646,11 @@ object AppSettings {
     fun setDjSetSize(value: Int) {
         djSetSize.value = value.coerceIn(4, 50)
         prefs.edit().putInt("dj_set_size", djSetSize.value).apply()
+    }
+
+    fun setDjUsePlace(value: Boolean) {
+        djUsePlace.value = value
+        prefs.edit().putBoolean("dj_use_place", value).apply()
     }
 
     fun setAppFont(value: AppFont) {

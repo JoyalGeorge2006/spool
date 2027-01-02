@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +21,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.dj.DjContextReader
 
 private val Gutter = 12.dp
 private val PanelShape = RoundedCornerShape(12.dp)
@@ -167,6 +173,10 @@ fun DjSettingsPage(
             }
         }
 
+        // Off until he turns it on, and the only place the location permission is ever asked for.
+        item { GroupTitle("Place") }
+        item { PlaceRow() }
+
         // A debug line nobody can see is not a debug line: this is where a strange pick gets explained.
         if (debugLine.isNotBlank()) {
             item { GroupTitle("This session") }
@@ -249,6 +259,66 @@ private fun SettingRow(label: String, value: String, onClick: (() -> Unit)?) {
                 Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/**
+ * The place switch, and the only place the location permission is ever asked for.
+ *
+ * Off by default: with it off nothing about where he is is read or written, and the DJ behaves
+ * exactly as it does without it. Turning it on asks for coarse location at that moment, never at
+ * start and never in the background; a refusal leaves the switch off and changes nothing. A
+ * permission revoked later reads as off here, because with no permission nothing is read.
+ */
+@Composable
+private fun PlaceRow() {
+    val context = LocalContext.current
+    val stored by AppSettings.djUsePlace.collectAsState()
+    val permission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        // Only a yes turns it on: a no leaves the switch off and nothing else changes.
+        if (granted) AppSettings.setDjUsePlace(true)
+    }
+    val on = stored && DjContextReader.hasPermission(context)
+    Row(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clip(PanelShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Use the place I'm in",
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.W600),
+            )
+            Text(
+                if (on) {
+                    "Sets lean on the place you are in. Worked out on the phone; nothing leaves it."
+                } else {
+                    "Off. Nothing about where you are is read."
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = on,
+            onCheckedChange = { want ->
+                when {
+                    !want -> AppSettings.setDjUsePlace(false)
+                    // Already allowed: no dialog, just the flag.
+                    DjContextReader.hasPermission(context) -> AppSettings.setDjUsePlace(true)
+                    // Coarse only, asked for here and nowhere else.
+                    else -> permission.launch(DjContextReader.PERMISSION)
+                }
+            },
+        )
     }
 }
 
