@@ -509,6 +509,33 @@ object DjSession {
             val ruled = structured ?: text.takeIf { it.isNotBlank() }?.let { DjRequestParser.parse(it, poolTracks, renderer.spokenAliases) }
             // The keyword reader's reading of the ask, and a language model's when the service is there: the model's wins.
             var parsed = if (structured == null) understand(text, poolTracks, ruled) else ruled
+            // A music language named in the ask: the set is drawn from it, and the searches are
+            // steered to it even when the library holds nothing in that language - the steering is
+            // what actually changes what is heard. With no language named, the pool keeps to the
+            // listener's chosen languages, which DjPool has already applied.
+            if (parsed.languages.isNotEmpty()) {
+                val want = parsed.languages.toSet()
+                val fitting = poolTracks.filter { track ->
+                    com.music.bitchord.data.MusicRegion.fitsLanguages(
+                        track.title, track.artist,
+                        com.music.bitchord.data.MusicRegion.State(selected = want),
+                    )
+                }
+                // Only narrow when a set still fits in what is left: an empty pool would trade a
+                // set in the wrong language for no set at all.
+                if (fitting.size >= DjPlanner.MIN_BLOCK) poolTracks = fitting
+                // The words the shelves use for a language steer the catalogue searches.
+                val hints = com.music.bitchord.data.MusicRegion.languages.values
+                    .filter { it.id in want }
+                    .flatMap { it.hints }
+                    .filterNot { parsed.text.contains(it, ignoreCase = true) }
+                    .take(2)
+                if (parsed.text.isNotBlank() && hints.isNotEmpty()) {
+                    parsed = parsed.copy(
+                        queries = (parsed.queries + hints.map { "${parsed.text.trim()} $it" }).distinct(),
+                    )
+                }
+            }
             withContext(planning) {
                 planner = DjPlanner(poolTracks, now, seed = now, blockSize = blockSize, request = parsed, genresOf = ArtistFacts::genresForDj,
                     recently = DjHistory.recent(app), recentOrder = DjHistory.recentOrdered(app),
