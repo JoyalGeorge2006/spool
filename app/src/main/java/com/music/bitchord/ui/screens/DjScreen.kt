@@ -274,8 +274,11 @@ fun DjScreen(
                     OnAir(
                         theme = djState.theme,
                         // Widened wins while both are set; the end only shows once the set has run out.
+                        // Widened first, then a request the DJ could not answer, then the end of the
+                        // library. Never two at once, and never a bar taller than it was.
                         note = djState.widenedTo?.let { stringResource(R.string.dj_widened, it) }
-                            ?: if (djState.endOfFits) stringResource(R.string.dj_end_of_fits) else null,
+                            ?: if (djState.askMissed) stringResource(R.string.dj_request_not_matched)
+                            else if (djState.endOfFits) stringResource(R.string.dj_end_of_fits) else null,
                         onOpen = onOpenPlayer,
                         onStop = { DjSession.stop() },
                     )
