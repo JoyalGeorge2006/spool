@@ -96,74 +96,52 @@ jobs:
 
       - name: Create the AVD
         run: |
-          set -uo pipefail
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          echo "--- avdmanager device ids ---"
-          avdmanager list device -c | head -40 || true
-          echo "--- creating ---"
-          IMG="system-images;android-33;google_apis;x86_64"
-          # One attempt at a time: a helper, so a success stops the chain instead of every
-          # later attempt running as well.
-          create_avd() {
-            if [ -n "$1" ]; then echo no | avdmanager create avd -n dj -k "$IMG" -d "$1" --force
-            else echo no | avdmanager create avd -n dj -k "$IMG" --force; fi
-          }
-          create_avd pixel_5 && echo "created with pixel_5" \
-            || create_avd pixel && echo "created with pixel" \
-            || create_avd "" && echo "created with the default device" \
-            || echo "avdmanager could not create the AVD"
-          # avdmanager writes under ANDROID_AVD_HOME when it is set, and $HOME/.android/avd
-          # otherwise; the emulator looks in the same places, so find the config that will boot.
-          CFG=""
-          for c in "${ANDROID_AVD_HOME:-}"$'/dj.avd/config.ini' "$HOME/.android/avd/dj.avd/config.ini" \
-                   "$HOME/.config/.android/avd/dj.avd/config.ini"; do
-            if [ -f "$c" ]; then CFG="$c"; break; fi
-          done
-          echo "AVD config: ${CFG:-none}"
-          # Hand-write only when there is no AVD, or the one there is not an x86_64 AVD.
-          if [ -z "$CFG" ] || ! grep -q "abi.type=x86_64" "$CFG"; then
-            CFG="$HOME/.android/avd/dj.avd/config.ini"
-            echo "--- writing the AVD config by hand ---"
-            mkdir -p "$(dirname "$CFG")"
-            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/dj.avd\ntarget=android-33\n' "$(dirname "$CFG")" > "$(dirname "$CFG")/../dj.ini"
-            {
-              echo "AvdId=dj"
-              echo "avd.ini.displayname=dj"
-              echo "avd.ini.encoding=UTF-8"
-              echo "abi.type=x86_64"
-              echo "hw.cpu.arch=x86_64"
-              echo "hw.cpu.ncore=4"
-              echo "image.sysdir.1=system-images/android-33/google_apis/x86_64/"
-              echo "tag.id=google_apis"
-              echo "tag.display=Google APIs"
-              echo "hw.ramSize=2048"
-              echo "vm.heapSize=256"
-              echo "hw.lcd.density=440"
-              echo "hw.lcd.width=1080"
-              echo "hw.lcd.height=2340"
-              echo "hw.keyboard=yes"
-              echo "hw.mainKeys=no"
-              echo "hw.gpu.enabled=yes"
-              echo "hw.gpu.mode=swiftshader_indirect"
-              echo "disk.dataPartition.size=6G"
-              echo "hw.audioInput=no"
-              echo "hw.audioOutput=no"
-            } > "$CFG"
-          fi
+          set -euo pipefail
+          # The hand-written AVD, always. An AVD avdmanager creates boots from its own
+          # defaults, and on a headless runner with no GPU that is a renderer that hangs;
+          # this config pins swiftshader, which is the one that boots here.
+          CFG="$HOME/.android/avd/dj.avd/config.ini"
+          mkdir -p "$(dirname "$CFG")"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/dj.avd\ntarget=android-33\n' "$(dirname "$CFG")" > "$HOME/.android/avd/dj.ini"
+          {
+            echo "AvdId=dj"
+            echo "avd.ini.displayname=dj"
+            echo "avd.ini.encoding=UTF-8"
+            echo "abi.type=x86_64"
+            echo "hw.cpu.arch=x86_64"
+            echo "hw.cpu.ncore=4"
+            echo "image.sysdir.1=system-images/android-33/google_apis/x86_64/"
+            echo "tag.id=google_apis"
+            echo "tag.display=Google APIs"
+            echo "hw.ramSize=2048"
+            echo "vm.heapSize=256"
+            echo "hw.lcd.density=440"
+            echo "hw.lcd.width=1080"
+            echo "hw.lcd.height=2340"
+            echo "hw.keyboard=yes"
+            echo "hw.mainKeys=no"
+            echo "hw.gpu.enabled=yes"
+            echo "hw.gpu.mode=swiftshader_indirect"
+            echo "disk.dataPartition.size=6G"
+            echo "hw.audioInput=no"
+            echo "hw.audioOutput=no"
+          } > "$CFG"
           echo "--- config.ini ($CFG) ---"
           cat "$CFG"
-          grep -q "abi.type=x86_64" "$CFG" || { echo "AVD CONFIG HAS NO x86_64 ABI"; exit 1; }
-          grep -q "image.sysdir.1=system-images/android-33/google_apis/x86_64" "$CFG" || { echo "AVD CONFIG POINTS AT NO IMAGE"; exit 1; }
+          grep -q "^abi.type=x86_64$" "$CFG" || { echo "AVD CONFIG HAS NO x86_64 ABI"; exit 1; }
+          grep -q "^image.sysdir.1=system-images/android-33/google_apis/x86_64/$" "$CFG" || { echo "AVD CONFIG POINTS AT NO IMAGE"; exit 1; }
+          grep -q "^hw.gpu.mode=swiftshader_indirect$" "$CFG" || { echo "AVD CONFIG DOES NOT PIN SWIFTSHADER"; exit 1; }
           echo "AVD dj ready"
 
       - name: Boot the emulator
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           nohup emulator -avd dj -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
             -accel on -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
           adb start-server
-          adb wait-for-device
+          timeout 90 adb wait-for-device || { echo "ADB NEVER SAW THE DEVICE"; tail -60 /tmp/emulator.log; exit 1; }
           for i in $(seq 1 90); do
             b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             if [ "$b" = "1" ]; then echo "booted after ~$((i*5))s"; break; fi
