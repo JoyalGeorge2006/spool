@@ -268,7 +268,16 @@ fun DjScreen(
                 Header(Modifier.graphicsLayer { alpha = 1f - under })
             }
             if (djState.active) item(key = "on-air") {
-                Box(Modifier.padding(top = ItemGap)) { OnAir(theme = djState.theme, onOpen = onOpenPlayer, onStop = { DjSession.stop() }) }
+                val languageNote = when (djState.problem) {
+                    dev.auden.dj.DjUiState.Problem.LANGUAGE_THIN ->
+                        stringResource(R.string.dj_language_thin, djState.problemLanguage.orEmpty())
+                    dev.auden.dj.DjUiState.Problem.LANGUAGE_OFFLINE ->
+                        stringResource(R.string.dj_language_offline, djState.problemLanguage.orEmpty())
+                    else -> null
+                }
+                Box(Modifier.padding(top = ItemGap)) {
+                    OnAir(theme = djState.theme, note = languageNote, onOpen = onOpenPlayer, onStop = { DjSession.stop() })
+                }
             }
             when {
                 home == null -> item(key = "loading") { Quiet(stringResource(R.string.dj_home_loading)) }
@@ -385,7 +394,7 @@ private fun Section(title: String, order: Int, trailing: (@Composable () -> Unit
 }
 
 @Composable
-private fun OnAir(theme: String?, onOpen: () -> Unit, onStop: () -> Unit) {
+private fun OnAir(theme: String?, note: String? = null, onOpen: () -> Unit, onStop: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "onAir").animateFloat(
         initialValue = 0.5f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "onAirPulse",
@@ -406,6 +415,9 @@ private fun OnAir(theme: String?, onOpen: () -> Unit, onStop: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.dj_on_air), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             if (!theme.isNullOrBlank()) Text(theme, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A language was asked for and the set came from the library instead: said here, in the
+            // DJ's own line, so the fallback cannot pass for the set that was asked for.
+            if (!note.isNullOrBlank()) Text(note, color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, lineHeight = 16.sp)
         }
         Text(
             stringResource(R.string.dj_stop), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
