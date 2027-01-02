@@ -238,6 +238,8 @@ jobs:
           test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" || { echo "DEVICE IS NOT BOOTED"; exit 1; }
           adb logcat -c
           adb logcat -v time > "$ARTIFACTS/logcat-live.txt" &
+          # The tracks step left the shell in /tmp/tracks; the harness lives in the repo.
+          cd "$GITHUB_WORKSPACE"
           python3 tools/dj_e2e.py
 
       - name: Pull logcat and the emulator log
