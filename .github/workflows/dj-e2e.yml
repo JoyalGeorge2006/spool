@@ -138,8 +138,10 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          nohup emulator -avd dj -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-            -accel on -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
+          # setsid: its own session, so the runner's clean-up at the end of a step does not
+          # take the emulator with it. Without it the emulator was gone by the next step.
+          setsid nohup emulator -avd dj -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
+            -accel on -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 < /dev/null &
           adb start-server
           timeout 90 adb wait-for-device || { echo "ADB NEVER SAW THE DEVICE"; tail -60 /tmp/emulator.log; exit 1; }
           for i in $(seq 1 90); do
@@ -233,6 +235,11 @@ jobs:
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           mkdir -p "$ARTIFACTS"
+          # A device that vanished between steps is the failure, not a test result: say so
+          # here with adb's own view instead of letting every assertion report it.
+          adb devices
+          timeout 60 adb wait-for-device || { echo "NO DEVICE BEFORE THE TEST"; tail -40 /tmp/emulator.log; exit 1; }
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" || { echo "DEVICE IS NOT BOOTED"; exit 1; }
           adb logcat -c
           adb logcat -v time > "$ARTIFACTS/logcat-live.txt" &
           python3 tools/dj_e2e.py
