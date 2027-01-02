@@ -1,0 +1,208 @@
+name: DJ end-to-end (macOS arm64 emulator)
+
+# Runs the Spool DJ on a real Android emulator with the arm64-v8a system image,
+# which is the only emulator that can load the app's arm64-only native libraries.
+# Fails loudly: every step asserts its own outcome, and the harness exits 1 if
+# any check FAILed, so a green run means the checks actually happened.
+
+on:
+  # Push to a throwaway branch named dj-e2e, or dispatch it by hand. Deliberately
+  # not on main and not on the release branch, so it can never fire on its own
+  # for anyone else's push.
+  push:
+    branches: [dj-e2e]
+    paths:
+      - ".github/workflows/dj-e2e.yml"
+      - "tools/dj_e2e.py"
+      - "tools/dj-e2e-inputs.json"
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "Release asset URL of the APK to test (blank: read tools/dj-e2e-inputs.json)"
+        required: false
+      apk_sha256:
+        description: "Expected sha256 of that APK (blank: read tools/dj-e2e-inputs.json)"
+        required: false
+      run_label:
+        description: "Release tag or run id for the artifact name (blank: read tools/dj-e2e-inputs.json)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  dj-e2e:
+    runs-on: macos-14
+    timeout-minutes: 120
+    env:
+      ARTIFACTS: /tmp/dj-artifacts
+      SPOOL_PKG: app.spool.music.dev
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve the APK to test
+        run: |
+          set -euo pipefail
+          url="${{ inputs.apk_url }}"
+          sha="${{ inputs.apk_sha256 }}"
+          label="${{ inputs.run_label }}"
+          if [ -z "$url" ] || [ -z "$sha" ] || [ -z "$label" ]; then
+            test -f tools/dj-e2e-inputs.json || { echo "NO INPUTS: dispatch with apk_url/apk_sha256/run_label or commit tools/dj-e2e-inputs.json"; exit 1; }
+            url=$(jq -r .apk_url tools/dj-e2e-inputs.json)
+            sha=$(jq -r .apk_sha256 tools/dj-e2e-inputs.json)
+            label=$(jq -r .run_label tools/dj-e2e-inputs.json)
+          fi
+          for v in "$url" "$sha" "$label"; do
+            if [ -z "$v" ] || [ "$v" = "null" ]; then echo "MISSING INPUT"; exit 1; fi
+          done
+          { echo "APK_URL=$url"; echo "APK_SHA=$sha"; echo "RUN_LABEL=$label"; } >> "$GITHUB_ENV"
+          echo "testing $url"
+
+      - name: Host facts
+        run: |
+          set -euo pipefail
+          uname -a
+          echo "cores: $(sysctl -n hw.ncpu)"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" | head
+
+      - name: Install emulator, platform-tools and the arm64 system image
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "emulator" "system-images;android-33;google_apis;arm64-v8a" > /tmp/sdkmanager.log 2>&1 || { tail -40 /tmp/sdkmanager.log; exit 1; }
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -d "$ANDROID_HOME/system-images/android-33/google_apis/arm64-v8a"
+          adb version
+
+      - name: Create the AVD
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo no | avdmanager create avd -n dj -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_5 --force
+          grep -E "abi.type|image.sysdir" "$HOME/.android/avd/dj.avd/config.ini"
+
+      - name: Boot the emulator
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          nohup emulator -avd dj -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
+            -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
+          adb start-server
+          adb wait-for-device
+          for i in $(seq 1 90); do
+            b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            if [ "$b" = "1" ]; then echo "booted after ~$((i*5))s"; break; fi
+            sleep 5
+          done
+          b=$(adb shell getprop sys.boot_completed | tr -d '\r')
+          if [ "$b" != "1" ]; then echo "EMULATOR DID NOT BOOT"; tail -60 /tmp/emulator.log; exit 1; fi
+          adb shell getprop ro.product.cpu.abi | tr -d '\r'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard || true
+
+      - name: Install ffmpeg
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || brew install ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Generate the eight tagged tracks
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tracks
+          cd /tmp/tracks
+          ffmpeg -y -loglevel error -f lavfi -i "color=c=0x1b2a41:s=400x400" -frames:v 1 c1.jpg
+          ffmpeg -y -loglevel error -f lavfi -i "color=c=0x4a1b2a:s=400x400" -frames:v 1 c2.jpg
+          ffmpeg -y -loglevel error -f lavfi -i "color=c=0x1b4a2a:s=400x400" -frames:v 1 c3.jpg
+          # 40s each: the app ignores local files shorter than 30s.
+          gen() { ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=$2:duration=40" -i "$8" \
+            -map 0:a -map 1:v -c:v mjpeg -id3v2_version 3 -b:a 128k \
+            -metadata title="$4" -metadata artist="$5" -metadata album="$6" -metadata genre="$7" \
+            -metadata track="$9" -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" "$1"; }
+          gen 01-first-light.mp3    220 "First Light"    "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 1
+          gen 02-glass-city.mp3     262 "Glass City"     "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 2
+          gen 03-low-tide.mp3       330 "Low Tide"       "Neon Harbour"    "Harbour Nights" "Electronic" c1.jpg 3
+          gen 04-monsoon-letter.mp3 294 "Monsoon Letter" "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 1
+          gen 05-night-train.mp3    247 "Night Train"    "Kavya Raman"     "Letters Home"   "Pop"        c2.jpg 2
+          gen 06-copper-hill.mp3    196 "Copper Hill"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 1
+          gen 07-old-dog.mp3        174 "Old Dog"        "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 2
+          gen 08-winter-road.mp3    208 "Winter Road"    "The Slow Rivers" "Riverbed"       "Folk"       c3.jpg 3
+          for f in *.mp3; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")s"; done
+          ls *.mp3 | wc -l
+
+      - name: Download and verify the APK
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/spool.apk "$APK_URL"
+          actual=$(shasum -a 256 /tmp/spool.apk | cut -d' ' -f1)
+          echo "expected $APK_SHA"
+          echo "actual   $actual"
+          test "$actual" = "$APK_SHA" || { echo "APK HASH MISMATCH"; exit 1; }
+          ls -l /tmp/spool.apk
+
+      - name: Install the app and put the tracks in the library
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb install -r -t /tmp/spool.apk
+          adb shell pm list packages | tr -d '\r' | grep -x "package:$SPOOL_PKG" || { echo "APP NOT INSTALLED"; exit 1; }
+          adb shell pm grant "$SPOOL_PKG" android.permission.READ_MEDIA_AUDIO || true
+          adb shell pm grant "$SPOOL_PKG" android.permission.POST_NOTIFICATIONS || true
+          # the app reads MediaStore rows whose path contains its own folder name
+          adb shell mkdir -p /sdcard/Music/spool
+          for f in /tmp/tracks/*.mp3; do adb push "$f" /sdcard/Music/spool/ > /dev/null; done
+          for f in $(adb shell ls /sdcard/Music/spool | tr -d '\r'); do
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/spool/$f" > /dev/null 2>&1 || true
+          done
+          # second route in case the broadcast is refused on this API level
+          adb shell content call --uri content://media/external --method scan_volume --arg external_primary > /dev/null 2>&1 || true
+          sleep 8
+          n=$(adb shell content query --uri content://media/external/audio/media \
+              --projection _id:title:duration --where "duration>=30000" 2>/dev/null | grep -c "title=" || true)
+          echo "media rows >=30s: $n"
+          adb shell content query --uri content://media/external/audio/media --projection title:artist:album \
+            --where "duration>=30000" | tr -d '\r' | head -12
+          test "$n" -ge 8 || { echo "MEDIA INDEX DID NOT PICK UP THE TRACKS"; exit 1; }
+
+      - name: Run the seven steps
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ARTIFACTS"
+          adb logcat -c
+          adb logcat -v time > "$ARTIFACTS/logcat-live.txt" &
+          python3 tools/dj_e2e.py
+
+      - name: Pull logcat and the emulator log
+        if: always()
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ARTIFACTS"
+          adb logcat -d -v time > "$ARTIFACTS/logcat.txt" || true
+          cp /tmp/emulator.log "$ARTIFACTS/emulator.log" || true
+          adb shell uiautomator dump /sdcard/final.xml > /dev/null 2>&1 || true
+          adb shell cat /sdcard/final.xml > "$ARTIFACTS/final-ui.xml" 2>/dev/null || true
+          adb exec-out screencap -p > "$ARTIFACTS/final-screen.png" || true
+          ls -l "$ARTIFACTS"
+
+      - name: Summarise the report on the run page
+        if: always()
+        run: |
+          if [ -f "$ARTIFACTS/report.md" ]; then cat "$ARTIFACTS/report.md" >> "$GITHUB_STEP_SUMMARY"; else echo "no report was produced" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload screenshots, report and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dj-e2e-${{ env.RUN_LABEL }}
+          path: |
+            /tmp/dj-artifacts
+          retention-days: 14
+          if-no-files-found: error
