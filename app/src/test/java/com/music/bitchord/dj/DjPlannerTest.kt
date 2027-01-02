@@ -252,6 +252,33 @@ class DjPlannerTest {
     }
 
     @Test
+    fun `a genre said no to is dropped from the plan`() {
+        // End to end, not just the list shape: the parser reads the sentence, the planner plans from
+        // what it understood, and the Bollywood songs must not come out in the set.
+        val pool = listOf(
+            track("b1", "Arijit Singh", genre = "Bollywood"),
+            track("b2", "Arijit Singh", genre = "Bollywood"),
+            track("b3", "Arijit Singh", genre = "Bollywood"),
+            track("m1", "Sushin Shyam", genre = "Malayalam"),
+            track("m2", "Sushin Shyam", genre = "Malayalam"),
+            track("i1", "The Neighbourhood", genre = "Indie Rock"),
+            track("i2", "The Neighbourhood", genre = "Indie Rock"),
+            track("d1", "Bonobo", genre = "Downtempo"),
+            track("d2", "Bonobo", genre = "Downtempo"),
+            track("e1", "Fred again..", genre = "Electronic"),
+            track("e2", "Fred again..", genre = "Electronic"),
+        )
+        val request = DjRequestParser.parse("malayalam songs no bollywood", pool)
+        assertEquals("the ask excludes the genre it said no to", listOf("bollywood"), request.excludeGenres)
+        val block = planner(pool, request = request).next()
+        assertNotNull(block)
+        assertTrue(
+            "no Bollywood song in a set that said no bollywood",
+            block!!.tracks.none { it.genreKey == "bollywood" },
+        )
+    }
+
+    @Test
     fun `a song already played in this session is not played again`() {
         val pool = (1..8).map { track("$it", "Artist $it") }
         val p = planner(pool, blockSize = 4)
