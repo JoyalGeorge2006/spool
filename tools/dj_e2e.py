@@ -47,9 +47,25 @@ def shot(name):
     return path
 
 
-def dump_xml(name=None):
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    xml = adb("shell", "cat", "/sdcard/ui.xml").stdout or ""
+# Every dump starts a uiautomator JVM inside the guest, and the harness used to take a
+# fresh one for every find, tap and wait. One dump is shared for 1.5 s, and any action
+# (a tap, a key, a back, a launch) clears it, so a read after an action is always fresh.
+DUMP_TTL = 1.5
+_dump_cache = {"at": 0.0, "xml": ""}
+
+
+def invalidate_dump():
+    _dump_cache["at"] = 0.0
+    _dump_cache["xml"] = ""
+
+
+def dump_xml(name=None, fresh=False):
+    now = time.time()
+    if fresh or not _dump_cache["xml"] or now - _dump_cache["at"] > DUMP_TTL:
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        _dump_cache["xml"] = adb("shell", "cat", "/sdcard/ui.xml").stdout or ""
+        _dump_cache["at"] = time.time()
+    xml = _dump_cache["xml"]
     if name:
         with open(os.path.join(OUT, name + ".xml"), "w") as f:
             f.write(xml)
@@ -97,11 +113,13 @@ def find(ns, text=None, desc=None, cls=None, min_y=0, max_y=99999, exact=False):
 
 def tap(n):
     adb("shell", "input", "tap", str(n["c"][0]), str(n["c"][1]))
+    invalidate_dump()
     time.sleep(1.5)
 
 
 def swipe_up():
     adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
+    invalidate_dump()
     time.sleep(1.5)
 
 
@@ -191,11 +209,13 @@ def check_playing(settle=6):
 
 def key(code):
     adb("shell", "input", "keyevent", code)
+    invalidate_dump()
     time.sleep(1.5)
 
 
 def type_text(s):
     adb("shell", "input", "text", s.replace(" ", "%s"))
+    invalidate_dump()
     time.sleep(1)
 
 
@@ -205,6 +225,7 @@ def back():
 
 def launch():
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    invalidate_dump()
     time.sleep(6)
 
 
