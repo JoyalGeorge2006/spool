@@ -51,4 +51,4 @@ jobs:
 
     - name: Errors, if any
       if: failure()
-      run: grep -E '^e: ' /tmp/compile.log | head -40 || true
+      run: "grep -E '^e: ' /tmp/compile.log | head -40 || true"
