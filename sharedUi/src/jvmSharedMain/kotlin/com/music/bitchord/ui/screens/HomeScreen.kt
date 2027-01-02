@@ -359,9 +359,10 @@ fun HomeScreen(
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton()
                 }
-                if (afterTopPicks != null) {
-                    item(key = "dj-card", contentType = "dj-card") { afterTopPicks.invoke() }
-                }
+            }
+            // Its own slot, not tied to Top Picks being interactive: the card draws for any caller.
+            if (afterTopPicks != null) {
+                item(key = "dj-card", contentType = "dj-card") { afterTopPicks.invoke() }
             }
             if (!signedIn && !signInBannerDismissed && onSignIn != null) {
                 item {
