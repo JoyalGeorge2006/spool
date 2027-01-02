@@ -55,6 +55,9 @@ data class DjUiState(
     /** True once the library has nothing left to make another set from. The set already playing finishes. */
     val endOfFits: Boolean = false,
 ) {
+    /** A set is running or being chosen: what the entry circle and the page both read. */
+    val active: Boolean get() = running || choosing
+
     /** What the mini player's subtitle reads while a set runs. The line itself never goes there. */
     val miniSubtitle: String? get() = if (running) "The DJ: ${theme ?: "set"}" else null
 
@@ -185,7 +188,7 @@ object DjSession {
                 seed = now,
                 blockSize = AppSettings.djSetSize.value,
                 request = request,
-                genresOf = ArtistFacts::genresForDj,
+                genresOf = ArtistFacts::genresFor,
                 recently = DjHistory.recent(app),
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
@@ -207,7 +210,7 @@ object DjSession {
             val hour = LocalTime.now().hour
             val weekend = java.time.LocalDate.now().dayOfWeek.value >= 6
             val shelves = runCatching {
-                DjShelves.build(tracks = loaded.tracks, now = now, hour = hour, weekend = weekend, genresOf = ArtistFacts::genresForDj).all
+                DjShelves.build(tracks = loaded.tracks, now = now, hour = hour, weekend = weekend, genresOf = ArtistFacts::genresFor).all
             }.getOrDefault(emptyList())
             val heroCovers = loaded.tracks
                 .sortedByDescending { it.plays * 2 + it.plays30 * 3 }
