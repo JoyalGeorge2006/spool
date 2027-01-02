@@ -21,6 +21,12 @@ object DjRequestParser {
         val q = fold(text)
         if (q.isBlank()) return DjRequest(text = text)
 
+        // A music language named in the ask ("malayalam", "tamil", "mollywood", "kollywood"):
+        // the set is drawn from it. The words are MusicRegion's own, so there is one list of them.
+        val languages = com.music.bitchord.data.MusicRegion.languages.values
+            .filter { lang -> (listOf(lang.id) + lang.hints).any { containsWord(q, it) } }
+            .map { it.id }
+
         val artist = artistIn(q, pool, aliases)
         // "como X", "something like X": new music in X's line, not X's own songs.
         val like = artist != null && LIKE_WORDS.any { containsWord(q, it) }
@@ -53,6 +59,7 @@ object DjRequestParser {
 
         return DjRequest(
             text = text.trim(),
+            languages = languages,
             artist = artist.takeUnless { like },
             decade = decades.firstOrNull(),
             decades = decades,
