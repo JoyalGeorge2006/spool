@@ -156,8 +156,6 @@ fun HomeScreen(
      * status bar or above the title.
      */
     header: (@Composable () -> Unit)? = null,
-    /** Drawn directly under Top Picks, inside the feed: the DJ card. */
-    afterTopPicks: (@Composable () -> Unit)? = null,
     /** The page's heading, or null for none — the desktop's pages carry no heading. */
     title: String?,
     showTitle: Boolean = true,
@@ -214,6 +212,8 @@ fun HomeScreen(
      * drawn by a caller that can act on it, i.e. passes [onTopPickClick].
      */
     topPicks: List<TopPick>? = null,
+    /** Drawn straight after the Top Picks shelf: the DJ's card, which sits third on the page. */
+    afterTopPicks: (@Composable () -> Unit)? = null,
     topPicksLoading: Boolean = false,
     /** The signed-in account's name, for the personal station's "Name's Station". */
     listenerName: String? = null,
@@ -359,8 +359,10 @@ fun HomeScreen(
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton()
                 }
+                if (afterTopPicks != null) {
+                    item(key = "dj-card", contentType = "dj-card") { afterTopPicks.invoke() }
+                }
             }
-            if (afterTopPicks != null) item(key = "dj-card", contentType = "dj-card") { afterTopPicks.invoke() }
             if (!signedIn && !signInBannerDismissed && onSignIn != null) {
                 item {
                     // Read in this item, so a scroll starting or ending

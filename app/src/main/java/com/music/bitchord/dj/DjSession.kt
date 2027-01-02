@@ -8,6 +8,7 @@ import androidx.media3.session.MediaController
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.dj.voice.OfflineVoice
 import com.music.bitchord.data.stats.ArtistFacts
 import com.music.bitchord.playback.QueueShuffle
 import com.music.bitchord.playback.playSongs
@@ -45,15 +46,15 @@ data class DjUiState(
     val covers: List<String> = emptyList(),
     val heroCovers: List<String> = emptyList(),
     val choosingFrom: Int = 0,
-
     /** One line for the debug row in settings: pool, theme, and how the set was chosen. */
     val debugLine: String = "",
     /** Why each song of the current set is in it, in order: the debug line's detail. */
     val why: List<String> = emptyList(),
+    /** The theme the ask was widened to, when the library could not answer it as asked. Null when nothing was widened. */
+    val widenedTo: String? = null,
+    /** True once the library has nothing left to make another set from. The set already playing finishes. */
+    val endOfFits: Boolean = false,
 ) {
-    /** A set is running or being chosen: what the entry circle and the page both read. */
-    val active: Boolean get() = running || choosing
-
     /** What the mini player's subtitle reads while a set runs. The line itself never goes there. */
     val miniSubtitle: String? get() = if (running) "The DJ: ${theme ?: "set"}" else null
 
@@ -184,7 +185,7 @@ object DjSession {
                 seed = now,
                 blockSize = AppSettings.djSetSize.value,
                 request = request,
-                genresOf = ArtistFacts::genresFor,
+                genresOf = ArtistFacts::genresForDj,
                 recently = DjHistory.recent(app),
                 recentOrder = DjHistory.recentOrdered(app),
                 pastThemes = DjHistory.themes(app),
@@ -206,14 +207,7 @@ object DjSession {
             val hour = LocalTime.now().hour
             val weekend = java.time.LocalDate.now().dayOfWeek.value >= 6
             val shelves = runCatching {
-                DjShelves.build(
-                    tracks = loaded.tracks,
-                    now = now,
-                    hour = hour,
-                    weekend = weekend,
-                    variants = emptyMap(),
-                    genresOf = ArtistFacts::genresFor,
-                ).sections.flatMap { it.second }
+                DjShelves.build(tracks = loaded.tracks, now = now, hour = hour, weekend = weekend, genresOf = ArtistFacts::genresForDj).all
             }.getOrDefault(emptyList())
             val heroCovers = loaded.tracks
                 .sortedByDescending { it.plays * 2 + it.plays30 * 3 }
@@ -404,7 +398,12 @@ object DjSession {
         if (plannedAhead) return
         plannedAhead = true
         scope.launch {
-            val block = p.next() ?: return@launch
+            val block = p.next()
+            if (block == null) {
+                // The library has nothing left that makes a set. Say so; the set playing finishes.
+                _state.value = _state.value.copy(endOfFits = true)
+                return@launch
+            }
             // A disliked song is never played, even if it was in the pool when the session began.
             val pieces = block.tracks
                 .filterNot { LikeState.isDisliked(it.id) }
@@ -438,7 +437,24 @@ object DjSession {
             shuffleTurnedOff = true
         }
 
-        val line = writer?.opening(LocalTime.now().hour, block, writer?.request, planner?.relaxed == true).orEmpty()
+        // The downloaded voice, when one is installed for this language. It renders the line from the
+        // same theme the writer would, and hands back both the audio and the words, so what is spoken
+        // and what is shown are the same sentence by construction rather than two that happen to match.
+        val language = AppSettings.djLanguage.value
+        val offline = appContext?.takeIf { OfflineVoice.ready(it, language) }?.let { app ->
+            runCatching {
+                OfflineVoice.opening(
+                    context = app,
+                    language = language,
+                    theme = block.theme,
+                    match = planner?.relaxed == true,
+                    hour = LocalTime.now().hour,
+                    outDir = OfflineVoice.dirFor(app, language),
+                    seed = System.currentTimeMillis(),
+                )
+            }.getOrNull()
+        }
+        val line = offline?.text ?: writer?.opening(LocalTime.now().hour, block, writer?.request, planner?.relaxed == true).orEmpty()
         setIndex = 0
         queued.clear()
         place.clear()
@@ -455,6 +471,10 @@ object DjSession {
         _state.value = _state.value.copy(
             running = true,
             choosing = false,
+            // The planner knows whether it had to loosen a rule to make this set. Surface it instead of
+            // letting the opening line mention it and nothing else.
+            widenedTo = if (planner?.relaxed == true) label(block.theme) else null,
+            endOfFits = false,
             theme = label(block.theme),
             request = writer?.request?.text.orEmpty(),
             line = lastLine,
@@ -472,11 +492,32 @@ object DjSession {
         )
         // The opening line comes before the first song: there is nothing to pause, and speaking it
         // once is the whole of what fix 2 asked for.
+        // Discoveries are fetched after the set is under way, never before it: a set must not wait on a
+        // network call, and a failure here costs nothing - Discover simply stays out of the themes until
+        // a later set. The songs are filtered against the pool so a discovery is never something the
+        // listener already has.
+        scope.launch {
+            runCatching {
+                val seed = loaded.tracks.maxByOrNull { it.plays * 2 + it.plays30 * 3 } ?: return@launch
+                val found = DjDiscover.fromSeed(seed)
+                    .filterNot { it.id in loaded.songs }
+                if (found.isNotEmpty()) planner?.addDiscoveries(found)
+            }
+        }
+
         val start = { scope.launch { c.playSongs(pieces, 0) } }
-        if (line.isNotBlank() && shouldSpeakNow() && voice?.ready == true) {
+        // A downloaded clip is preferred; the phone's own voice speaks the same words when there is
+        // none, or when the clip will not play, so a set is never left silent.
+        val spoken = if (offline != null && voice?.sayClip(offline.file, c) { start() } == true) {
+            spokenSets += 0
+            true
+        } else {
+            false
+        }
+        if (!spoken && line.isNotBlank() && shouldSpeakNow() && voice?.ready == true) {
             spokenSets += 0
             voice?.say(line, c) { start() } ?: start()
-        } else {
+        } else if (!spoken) {
             start()
         }
     }

@@ -39,6 +39,34 @@ object DjPool {
         fun plays30Of(id: String): Int =
             heard[id]?.days?.filterKeys { it >= cutoff }?.values?.sumOf { it.plays } ?: 0
 
+        /**
+         * The year and the genre a file states about itself, or nulls when it states nothing.
+         *
+         * Only ever asked of a file on this phone. A YouTube Music row carries no tags at all, and a
+         * guessed year is worse than no year: a decade set built on a guess puts the wrong songs in it
+         * and never says so. Cached per uri, because the pool is rebuilt on every start.
+         */
+        val tags = HashMap<String, Pair<Int?, String?>>()
+
+        fun tagsOf(uri: String?): Pair<Int?, String?> {
+            if (uri.isNullOrBlank()) return null to null
+            tags[uri]?.let { return it }
+            val read = runCatching {
+                val r = android.media.MediaMetadataRetriever()
+                try {
+                    r.setDataSource(app, android.net.Uri.parse(uri))
+                    val year = yearFromTag(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR))
+                    val genre = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_GENRE)
+                        ?.trim()?.takeIf { it.isNotEmpty() }
+                    year to genre
+                } finally {
+                    runCatching { r.release() }
+                }
+            }.getOrDefault(null to null)
+            tags[uri] = read
+            return read
+        }
+
         fun put(song: Song, playlist: String? = null) {
             val id = song.videoId.takeIf { it.isNotBlank() } ?: song.localUri ?: return
             // A song the listener thumbed down is never the DJ's to play, whatever else it has.
@@ -52,11 +80,14 @@ object DjPool {
                 songs.putIfAbsent(id, song)
                 return
             }
+            val (year, genre) = tagsOf(song.localUri)
             byId[id] = DjTrack(
                 id = id,
                 title = song.title,
                 artist = song.artist.ifBlank { "—" },
                 album = song.albumName,
+                genre = genre,
+                year = year,
                 art = song.thumbnailUrl,
                 localUri = song.localUri,
                 plays = entry?.plays ?: 0,
@@ -74,11 +105,14 @@ object DjPool {
             if (LikeState.isDisliked(entry.id)) return@forEach
             val isFile = entry.id.startsWith("content://") || entry.id.startsWith("file://")
             if (isFile && entry.plays < LOCAL_MIN_PLAYS) return@forEach
+            val (year, genre) = tagsOf(entry.id.takeIf { isFile })
             byId[entry.id] = DjTrack(
                 id = entry.id,
                 title = entry.title,
                 artist = entry.artist,
                 album = entry.album,
+                genre = genre,
+                year = year,
                 art = entry.art,
                 localUri = entry.id.takeIf { isFile },
                 plays = entry.plays,
@@ -123,3 +157,14 @@ object DjPool {
         Loaded(capped, songs)
     }
 }
+
+/**
+ * The year a tag states, or null when it states nothing usable.
+ *
+ * Kept out of the retriever on purpose, so the rule can be tested without a phone: a tag is trusted
+ * only when it is four digits that make a year a decade set could mean. "2021" is 2021, "2021-03-04"
+ * is 2021, and "0", "", "abcd" and "1899" are all null - a guessed year is worse than no year,
+ * because a decade set built on one puts the wrong songs in it and never says so.
+ */
+internal fun yearFromTag(raw: String?): Int? =
+    raw?.trim()?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2099 }

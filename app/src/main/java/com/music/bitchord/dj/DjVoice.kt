@@ -35,6 +35,8 @@ class DjVoice(private val context: Context) {
     private var resumeAfter = false
     private var controller: MediaController? = null
     private var onFinished: (() -> Unit)? = null
+    /** The clip playing right now, when the downloaded voice is the one speaking. */
+    private var clipPlayer: android.media.MediaPlayer? = null
     private val utterance = AtomicInteger(0)
 
     /** The phone can speak the DJ's language right now. */
@@ -123,10 +125,48 @@ class DjVoice(private val context: Context) {
         }
     }
 
+    /**
+     * Says a line that was rendered to a file, by the downloaded voice, the same way [say] says one
+     * through the phone's own engine: the music pauses under it and starts again after it, and the
+     * controller is put back exactly as it was. Returns false when the clip cannot be played, so the
+     * caller can fall back to the phone voice rather than leaving the set silent.
+     */
+    fun sayClip(clip: java.io.File, player: MediaController?, onDone: () -> Unit = {}): Boolean {
+        if (!clip.exists() || clip.length() == 0L) return false
+        if (speaking) stop()
+        controller = player
+        onFinished = onDone
+        resumeAfter = player?.isPlaying == true
+        speaking = true
+        if (resumeAfter) runCatching { player?.pause() }
+        val mp = android.media.MediaPlayer()
+        clipPlayer = mp
+        val played = runCatching {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            mp.setDataSource(clip.absolutePath)
+            mp.setOnCompletionListener { finish(null) }
+            mp.setOnErrorListener { _, _, _ -> finish(null); true }
+            mp.prepare()
+            mp.start()
+            true
+        }.getOrDefault(false)
+        if (!played) {
+            finish(null)
+            return false
+        }
+        return true
+    }
+
     /** Stops a line in progress and restores the music. */
     fun stop() {
         if (!speaking) return
         runCatching { engine?.stop() }
+        runCatching { clipPlayer?.stop() }
         finish(null)
     }
 
@@ -139,6 +179,8 @@ class DjVoice(private val context: Context) {
 
     private fun finish(utteranceId: String?) {
         if (!speaking) return
+        runCatching { clipPlayer?.release() }
+        clipPlayer = null
         // A late callback from an older line must not restore the music under a newer one.
         if (utteranceId != null && utteranceId != "spool-dj-${utterance.get()}") return
         speaking = false

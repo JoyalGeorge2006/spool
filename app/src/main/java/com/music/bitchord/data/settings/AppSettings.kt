@@ -599,6 +599,13 @@ object AppSettings {
     /** How fast it speaks. */
     val djSpeed = MutableStateFlow(1.0f)
 
+    /**
+     * The Fish Audio key the DJ's downloaded voice is fetched with. Empty until someone sets one:
+     * Spool ships no key, and the downloaded voice stays unavailable, on the phone's own voice, until
+     * this has a value.
+     */
+    val djFishKey = MutableStateFlow("")
+
     /** Songs in a set. */
     val djSetSize = MutableStateFlow(20)
 
@@ -1231,6 +1238,7 @@ object AppSettings {
         djSpeaks.value = prefs.getInt("dj_speaks", 1).coerceIn(0, 2)
         djLanguage.value = prefs.getString("dj_language", "en") ?: "en"
         djSpeed.value = prefs.getFloat("dj_speed", 1.0f).coerceIn(0.5f, 1.6f)
+        djFishKey.value = prefs.getString("dj_fish_key", "") ?: ""
         djSetSize.value = prefs.getInt("dj_set_size", 20).coerceIn(4, 50)
         lyricsBlur.value = false // Flat design: lyrics are never blurred.
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1616,6 +1624,11 @@ object AppSettings {
     fun setDjLanguage(tag: String) {
         djLanguage.value = tag
         prefs.edit().putString("dj_language", tag).apply()
+    }
+
+    fun setDjFishKey(value: String) {
+        djFishKey.value = value.trim()
+        prefs.edit().putString("dj_fish_key", djFishKey.value).apply()
     }
 
     fun setDjSpeed(value: Float) {

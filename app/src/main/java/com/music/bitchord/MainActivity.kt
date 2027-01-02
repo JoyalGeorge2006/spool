@@ -3896,8 +3896,11 @@ private fun BitChordApp(
                             TAB_HOME -> if (holdHomeForFirstFrame) {
                                 Box(Modifier.fillMaxSize())
                             } else HomeScreen(
-                                // The DJ card, inside the page's own list and under Top Picks for You:
-                                // it scrolls with the feed and inherits the list's insets.
+                                // The approved hero, inside the page's own list: it scrolls with the
+                                // feed, sits under the title, and inherits the list's insets.
+                                // The DJ's card, third on the page: after the search field, the mood
+                                // chips and Top Picks. It is no longer a header, so it scrolls with the
+                                // feed in its own place instead of sitting above the title.
                                 afterTopPicks = {
                                     val djHero by com.music.bitchord.dj.DjSession.state.collectAsStateWithLifecycle()
                                     com.music.bitchord.ui.screens.DjListenHero(

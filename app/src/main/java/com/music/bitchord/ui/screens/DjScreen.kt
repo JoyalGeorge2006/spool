@@ -155,7 +155,7 @@ fun DjScreen(
         tracks?.let {
             DjShelves.build(
                 it, System.currentTimeMillis(), clock.hour, clock.dayOfWeek.value >= 6,
-                variants = variants.toMap(), genresOf = ArtistFacts::genresFor,
+                variants = variants.toMap(), genresOf = ArtistFacts::genresForDj,
             )
         }
     }
@@ -201,12 +201,31 @@ fun DjScreen(
     /**
      * A session's songs, kept as a playlist on this device.
      *
-     * NOT PORTED: Auden writes it through dev.auden.library.LocalPlaylists and GeneratedCovers, which
-     * Spool does not have; Spool's nearest is data/spotify/LocalPlaylistStore, a different API. The row
-     * is drawn and says so rather than failing silently.
+     * Spool's own store, not Auden's: LocalPlaylistStore keeps local playlists in preferences and
+     * hands back the playlist it made, so the songs go in the order the set plays them and the list
+     * appears in the library straight away. Auden's GeneratedCovers has no counterpart here - a local
+     * playlist has no cover field at all - so the cover is whatever Spool draws for a local playlist
+     * from its own songs. Nothing is faked to fill that gap.
      */
     fun sessionToPlaylist(entry: DjSavedSets.Entry) {
-        android.widget.Toast.makeText(context, "Saving a set as a playlist is not wired in Spool yet", android.widget.Toast.LENGTH_SHORT).show()
+        val songs = entry.songs.map { s ->
+            com.music.bitchord.data.model.Song(
+                videoId = s.id,
+                title = s.title,
+                artist = s.artist,
+                thumbnailUrl = s.art,
+                albumName = s.album,
+            )
+        }
+        if (songs.isEmpty()) return
+        val name = entry.title.ifBlank { context.getString(R.string.dj_home_title) }
+        runCatching { com.music.bitchord.data.spotify.LocalPlaylistStore.savePlaylist(name, songs) }
+            .onSuccess {
+                android.widget.Toast.makeText(context, context.getString(R.string.dj_session_playlist_saved, name), android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .onFailure {
+                android.widget.Toast.makeText(context, "Could not save that set", android.widget.Toast.LENGTH_SHORT).show()
+            }
     }
 
     fun startTyped(text: String) {
@@ -251,7 +270,16 @@ fun DjScreen(
         ) {
             item(key = "header") { Header() }
             if (djState.active) item(key = "on-air") {
-                Box(Modifier.padding(top = ItemGap)) { OnAir(theme = djState.theme, onOpen = onOpenPlayer, onStop = { DjSession.stop() }) }
+                Box(Modifier.padding(top = ItemGap)) {
+                    OnAir(
+                        theme = djState.theme,
+                        // Widened wins while both are set; the end only shows once the set has run out.
+                        note = djState.widenedTo?.let { stringResource(R.string.dj_widened, it) }
+                            ?: if (djState.endOfFits) stringResource(R.string.dj_end_of_fits) else null,
+                        onOpen = onOpenPlayer,
+                        onStop = { DjSession.stop() },
+                    )
+                }
             }
             when {
                 home == null -> item(key = "loading") { Quiet(stringResource(R.string.dj_home_loading)) }
@@ -368,7 +396,7 @@ private fun Section(title: String, order: Int, trailing: (@Composable () -> Unit
 }
 
 @Composable
-private fun OnAir(theme: String?, onOpen: () -> Unit, onStop: () -> Unit) {
+private fun OnAir(theme: String?, note: String? = null, onOpen: () -> Unit, onStop: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "onAir").animateFloat(
         initialValue = 0.5f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "onAirPulse",
@@ -388,7 +416,16 @@ private fun OnAir(theme: String?, onOpen: () -> Unit, onStop: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.dj_on_air), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            if (!theme.isNullOrBlank()) Text(theme, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // One line, in the slot the theme already had, so the bar is exactly as tall as it was.
+            // The note shortens with an ellipsis rather than wrapping the bar taller.
+            val second = note ?: theme
+            if (!second.isNullOrBlank()) Text(
+                second,
+                color = Color.White.copy(alpha = if (note != null) 0.92f else 0.75f),
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(
             stringResource(R.string.dj_stop), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
