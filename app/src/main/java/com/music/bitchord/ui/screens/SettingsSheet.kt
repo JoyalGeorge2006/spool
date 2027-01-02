@@ -885,7 +885,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_app),
-            dividerStart = ROW_INSET,
         ) {
             val showDjTab by AppSettings.showDjTab.collectAsStateWithLifecycle()
             val djNavTitle = stringResource(R.string.dj_nav_setting)
@@ -907,7 +906,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_voice),
-            dividerStart = ROW_INSET,
         ) {
             val djVoice by AppSettings.djVoice.collectAsStateWithLifecycle()
             val djChatty by AppSettings.djChatty.collectAsStateWithLifecycle()
@@ -961,7 +959,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_sets),
-            dividerStart = ROW_INSET,
         ) {
             val djBlockSize by AppSettings.djBlockSize.collectAsStateWithLifecycle()
             val djBlockTitle = stringResource(R.string.dj_setting_block)
@@ -1095,7 +1092,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_app),
-            dividerStart = ROW_INSET,
         ) {
             val showDjTab by AppSettings.showDjTab.collectAsStateWithLifecycle()
             val djNavTitle = stringResource(R.string.dj_nav_setting)
@@ -1117,7 +1113,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_voice),
-            dividerStart = ROW_INSET,
         ) {
             val djVoice by AppSettings.djVoice.collectAsStateWithLifecycle()
             val djChatty by AppSettings.djChatty.collectAsStateWithLifecycle()
@@ -1171,7 +1166,6 @@ fun SettingsScreen(
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.settings_block_dj_sets),
-            dividerStart = ROW_INSET,
         ) {
             val djBlockSize by AppSettings.djBlockSize.collectAsStateWithLifecycle()
             val djBlockTitle = stringResource(R.string.dj_setting_block)
