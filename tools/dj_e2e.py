@@ -144,7 +144,10 @@ def wait_text(t, timeout=45, **kw):
 
 
 def record(step, status, evidence, shot_name=None):
-    if shot_name:
+    # A picture only of what went wrong. A passing step's screenshot says nothing,
+    # and the screenshots are what the emulator competes with for memory on a
+    # 7 GB runner, so the peak comes down by not taking them.
+    if shot_name and status != "PASS":
         shot(shot_name)
     RESULTS.append({"step": step, "status": status, "evidence": evidence, "screenshot": shot_name})
     print("[%s] %s :: %s" % (status, step, evidence), flush=True)

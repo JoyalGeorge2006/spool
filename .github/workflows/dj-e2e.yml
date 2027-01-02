@@ -109,11 +109,11 @@ jobs:
             echo "avd.ini.encoding=UTF-8"
             echo "abi.type=x86_64"
             echo "hw.cpu.arch=x86_64"
-            echo "hw.cpu.ncore=4"
+            echo "hw.cpu.ncore=2"
             echo "image.sysdir.1=system-images/android-33/google_apis/x86_64/"
             echo "tag.id=google_apis"
             echo "tag.display=Google APIs"
-            echo "hw.ramSize=2048"
+            echo "hw.ramSize=1536"
             echo "vm.heapSize=256"
             echo "hw.lcd.density=440"
             echo "hw.lcd.width=1080"
@@ -122,7 +122,7 @@ jobs:
             echo "hw.mainKeys=no"
             echo "hw.gpu.enabled=yes"
             echo "hw.gpu.mode=swiftshader_indirect"
-            echo "disk.dataPartition.size=6G"
+            echo "disk.dataPartition.size=2048M"
             echo "hw.audioInput=no"
             echo "hw.audioOutput=no"
           } > "$CFG"
@@ -240,7 +240,24 @@ jobs:
           adb logcat -v time > "$ARTIFACTS/logcat-live.txt" &
           # The tracks step left the shell in /tmp/tracks; the harness lives in the repo.
           cd "$GITHUB_WORKSPACE"
+          # Host side, before and after: if the emulator is being killed from outside,
+          # dmesg says so by name and the memory numbers say who was asking for what.
+          host_facts() {
+            echo "----- host facts: $1 -----"
+            adb devices || true
+            free -m || true
+            ps -eo pid,rss,comm --sort=-rss | head -20 || true
+            (sudo dmesg 2>/dev/null || dmesg 2>/dev/null || true) | tail -40 || true
+            echo "----- end host facts: $1 -----"
+          }
+          host_facts before-the-harness
+          set +e
           python3 tools/dj_e2e.py
+          harness_status=$?
+          set -e
+          host_facts after-the-harness
+          echo "harness exited $harness_status"
+          test "$harness_status" -eq 0
 
       - name: Pull logcat and the emulator log
         if: always()
