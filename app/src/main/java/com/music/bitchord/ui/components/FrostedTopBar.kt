@@ -765,6 +765,9 @@ fun FloatingHistoryProfileCapsule(
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         }
         TopBarAccountButton(account = account, onClick = onProfile, plain = true)
-        com.music.bitchord.ui.screens.DjEntryCircle(live = djLive, onClick = onDj)
+        // Auden's "DJ in the navigation bar": off hides the DJ's button from the bar.
+        if (com.music.bitchord.data.settings.AppSettings.showDjTab.collectAsStateWithLifecycle().value) {
+            com.music.bitchord.ui.screens.DjEntryCircle(live = djLive, onClick = onDj)
+        }
     }
 }

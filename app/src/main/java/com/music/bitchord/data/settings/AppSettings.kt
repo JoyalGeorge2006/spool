@@ -477,6 +477,9 @@ object AppSettings {
     /** Songs in a set. */
     val djBlockSize = MutableStateFlow(8)
 
+    /** The DJ's own button in the bar across the top. */
+    val showDjTab = MutableStateFlow(true)
+
     /** Whether the queue is held in shuffled order (Mix button). */
     val shuffleEnabled = MutableStateFlow(false)
 
@@ -1192,6 +1195,7 @@ object AppSettings {
         djVoice.value = prefs.getBoolean(KEY_DJ_VOICE, true)
         djChatty.value = prefs.getBoolean(KEY_DJ_CHATTY, false)
         djBlockSize.value = prefs.getInt(KEY_DJ_BLOCK_SIZE, 8).coerceIn(5, 12)
+        showDjTab.value = prefs.getBoolean(KEY_SHOW_DJ_TAB, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
@@ -1469,6 +1473,11 @@ object AppSettings {
         val clean = value.coerceIn(5, 12)
         djBlockSize.value = clean
         prefs.edit().putInt(KEY_DJ_BLOCK_SIZE, clean).apply()
+    }
+
+    fun setShowDjTab(value: Boolean) {
+        showDjTab.value = value
+        prefs.edit().putBoolean(KEY_SHOW_DJ_TAB, value).apply()
     }
 
     fun setShuffleEnabled(value: Boolean) {
@@ -2650,6 +2659,7 @@ object AppSettings {
     private const val KEY_DJ_VOICE = "dj_voice"
     private const val KEY_DJ_CHATTY = "dj_chatty"
     private const val KEY_DJ_BLOCK_SIZE = "dj_block_size"
+    private const val KEY_SHOW_DJ_TAB = "show_dj_tab"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"
     private const val KEY_NERD_STATS = "show_nerd_stats"

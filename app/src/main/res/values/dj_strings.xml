@@ -120,4 +120,7 @@
 <string name="dj_widened">Widened from your ask to %1$s.</string>
 <string name="dj_end_of_fits">That is the end of what fits.</string>
 <string name="dj_request_not_matched">I could not find that, so here is the closest I have.</string>
+    <string name="settings_block_dj_app">In the app</string>
+    <string name="settings_block_dj_voice">Voice and comments</string>
+    <string name="settings_block_dj_sets">Sets</string>
 </resources>

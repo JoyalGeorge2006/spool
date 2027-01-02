@@ -884,6 +884,102 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
             search,
+            header = stringResource(R.string.settings_block_dj_app),
+            dividerStart = ROW_INSET,
+        ) {
+            val showDjTab by AppSettings.showDjTab.collectAsStateWithLifecycle()
+            val djNavTitle = stringResource(R.string.dj_nav_setting)
+            row(djNavTitle, "dj", "navigation", "bar", "button", "tab") {
+                SettingsRow(
+                    title = djNavTitle,
+                    subtitle = stringResource(R.string.dj_nav_setting_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showDjTab,
+                            onCheckedChange = AppSettings::setShowDjTab,
+                        )
+                    },
+                    onClick = { AppSettings.setShowDjTab(!showDjTab) },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_block_dj_voice),
+            dividerStart = ROW_INSET,
+        ) {
+            val djVoice by AppSettings.djVoice.collectAsStateWithLifecycle()
+            val djChatty by AppSettings.djChatty.collectAsStateWithLifecycle()
+            val djLanguage by AppSettings.djLanguage.collectAsStateWithLifecycle()
+            val djVoiceTitle = stringResource(R.string.dj_setting_voice)
+            row(djVoiceTitle, "dj", "voice", "speech", "talk") {
+                SettingsRow(
+                    title = djVoiceTitle,
+                    subtitle = stringResource(R.string.dj_setting_voice_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = djVoice,
+                            onCheckedChange = AppSettings::setDjVoice,
+                        )
+                    },
+                    onClick = { AppSettings.setDjVoice(!djVoice) },
+                )
+            }
+            val djChattyTitle = stringResource(R.string.dj_setting_chatty)
+            row(djChattyTitle, "dj", "comments", "talk") {
+                SettingsRow(
+                    title = djChattyTitle,
+                    subtitle = stringResource(R.string.dj_setting_chatty_subtitle),
+                    enabled = djVoice,
+                    trailing = {
+                        IosSwitch(
+                            checked = djChatty,
+                            onCheckedChange = AppSettings::setDjChatty,
+                            enabled = djVoice,
+                        )
+                    },
+                    onClick = { AppSettings.setDjChatty(!djChatty) },
+                )
+            }
+            val djLanguageTitle = stringResource(R.string.dj_setting_language)
+            val djState by dev.auden.dj.DjSession.state.collectAsStateWithLifecycle()
+            row(djLanguageTitle, "dj", "language", "idioma", "spanish", "english", "voice") {
+                val voice = djState.voice
+                SettingsRow(
+                    title = djLanguageTitle,
+                    subtitle = when (voice) {
+                        dev.auden.dj.DjUiState.Voice.Unavailable -> stringResource(R.string.dj_voice_none)
+                        is dev.auden.dj.DjUiState.Voice.Ready -> stringResource(R.string.dj_voice_ready, voice.name)
+                    },
+                    value = stringResource(if (djLanguage == "es") R.string.dj_language_es else R.string.dj_language_en),
+                    onClick = { AppSettings.setDjLanguage(if (djLanguage == "es") "en" else "es") },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_block_dj_sets),
+            dividerStart = ROW_INSET,
+        ) {
+            val djBlockSize by AppSettings.djBlockSize.collectAsStateWithLifecycle()
+            val djBlockTitle = stringResource(R.string.dj_setting_block)
+            row(djBlockTitle, "dj", "set", "block", "songs") {
+                SliderRow(
+                    icon = SfIcons.GraphicEq,
+                    title = djBlockTitle,
+                    value = djBlockSize.toString(),
+                    sliderValue = djBlockSize.toFloat(),
+                    onSliderValue = { AppSettings.setDjBlockSize(it.roundToInt()) },
+                    valueRange = 5f..12f,
+                    steps = 6,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
             header = stringResource(R.string.settings_section_output),
             keepPageHeader = true,
         ) {
@@ -994,6 +1090,102 @@ fun SettingsScreen(
                 subtitle = "Sets the DJ makes from your own music",
                 onClick = { onOpenDj() },
             )
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_block_dj_app),
+            dividerStart = ROW_INSET,
+        ) {
+            val showDjTab by AppSettings.showDjTab.collectAsStateWithLifecycle()
+            val djNavTitle = stringResource(R.string.dj_nav_setting)
+            row(djNavTitle, "dj", "navigation", "bar", "button", "tab") {
+                SettingsRow(
+                    title = djNavTitle,
+                    subtitle = stringResource(R.string.dj_nav_setting_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showDjTab,
+                            onCheckedChange = AppSettings::setShowDjTab,
+                        )
+                    },
+                    onClick = { AppSettings.setShowDjTab(!showDjTab) },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_block_dj_voice),
+            dividerStart = ROW_INSET,
+        ) {
+            val djVoice by AppSettings.djVoice.collectAsStateWithLifecycle()
+            val djChatty by AppSettings.djChatty.collectAsStateWithLifecycle()
+            val djLanguage by AppSettings.djLanguage.collectAsStateWithLifecycle()
+            val djVoiceTitle = stringResource(R.string.dj_setting_voice)
+            row(djVoiceTitle, "dj", "voice", "speech", "talk") {
+                SettingsRow(
+                    title = djVoiceTitle,
+                    subtitle = stringResource(R.string.dj_setting_voice_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = djVoice,
+                            onCheckedChange = AppSettings::setDjVoice,
+                        )
+                    },
+                    onClick = { AppSettings.setDjVoice(!djVoice) },
+                )
+            }
+            val djChattyTitle = stringResource(R.string.dj_setting_chatty)
+            row(djChattyTitle, "dj", "comments", "talk") {
+                SettingsRow(
+                    title = djChattyTitle,
+                    subtitle = stringResource(R.string.dj_setting_chatty_subtitle),
+                    enabled = djVoice,
+                    trailing = {
+                        IosSwitch(
+                            checked = djChatty,
+                            onCheckedChange = AppSettings::setDjChatty,
+                            enabled = djVoice,
+                        )
+                    },
+                    onClick = { AppSettings.setDjChatty(!djChatty) },
+                )
+            }
+            val djLanguageTitle = stringResource(R.string.dj_setting_language)
+            val djState by dev.auden.dj.DjSession.state.collectAsStateWithLifecycle()
+            row(djLanguageTitle, "dj", "language", "idioma", "spanish", "english", "voice") {
+                val voice = djState.voice
+                SettingsRow(
+                    title = djLanguageTitle,
+                    subtitle = when (voice) {
+                        dev.auden.dj.DjUiState.Voice.Unavailable -> stringResource(R.string.dj_voice_none)
+                        is dev.auden.dj.DjUiState.Voice.Ready -> stringResource(R.string.dj_voice_ready, voice.name)
+                    },
+                    value = stringResource(if (djLanguage == "es") R.string.dj_language_es else R.string.dj_language_en),
+                    onClick = { AppSettings.setDjLanguage(if (djLanguage == "es") "en" else "es") },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.settings_block_dj_sets),
+            dividerStart = ROW_INSET,
+        ) {
+            val djBlockSize by AppSettings.djBlockSize.collectAsStateWithLifecycle()
+            val djBlockTitle = stringResource(R.string.dj_setting_block)
+            row(djBlockTitle, "dj", "set", "block", "songs") {
+                SliderRow(
+                    icon = SfIcons.GraphicEq,
+                    title = djBlockTitle,
+                    value = djBlockSize.toString(),
+                    sliderValue = djBlockSize.toFloat(),
+                    onSliderValue = { AppSettings.setDjBlockSize(it.roundToInt()) },
+                    valueRange = 5f..12f,
+                    steps = 6,
+                )
+            }
         }
 
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
