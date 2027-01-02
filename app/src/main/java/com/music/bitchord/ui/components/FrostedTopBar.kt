@@ -235,22 +235,30 @@ fun FrostedTopBar(
 ) {
     if (controlsOnly) {
         // Only the controls float. There is no full-width pane, scrim or title.
-        Column(modifier.fillMaxWidth().onSizeChanged { onRootHeaderMeasured(it.height) }.windowInsetsPadding(statusBarInsets)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.Top) {
-                if (onBack != null) HeaderActionButton(onBack, bare = false) {
-                    HeaderIcon(SfIcons.ArrowBack, stringResource(R.string.back))
-                }
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    CompositionLocalProvider(LocalHeaderBare provides false, LocalHeaderHaze provides null) {
-                        actions()
+        Box(modifier.fillMaxWidth().onSizeChanged { onRootHeaderMeasured(it.height) }) {
+            // The page's own colour behind the floating controls, solid at the top and gone by
+            // their bottom edge, so list headings scroll under the controls and not through them.
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0f to MaterialTheme.colorScheme.background,
+                0.62f to MaterialTheme.colorScheme.background,
+                1f to Color.Transparent)))
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(statusBarInsets)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.Top) {
+                    if (onBack != null) HeaderActionButton(onBack, bare = false) {
+                        HeaderIcon(SfIcons.ArrowBack, stringResource(R.string.back))
+                    }
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        CompositionLocalProvider(LocalHeaderBare provides false, LocalHeaderHaze provides null) {
+                            actions()
+                        }
                     }
                 }
+                RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
             }
-            RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
         }
         return
     }
