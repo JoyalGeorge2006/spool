@@ -104,6 +104,9 @@ data class DjPlan(
             strict = strict.map { it.trim().lowercase() }.toSet(),
             title = title?.trim()?.trim('"', '.', '!')?.takeIf { it.isNotEmpty() && it.length <= MAX_TITLE },
             catalogueOnly = unmetGenres.isNotEmpty() || (artists.isNotEmpty() && libraryArtists.isEmpty()),
+            // The model's plan has no languages of its own, so the keyword reader's reading keeps
+            // the one the ask named: the same rule as every other field the plan leaves empty.
+            languages = base.languages,
         )
         return planned
     }
