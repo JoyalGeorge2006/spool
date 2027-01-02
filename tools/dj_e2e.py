@@ -521,6 +521,14 @@ def step7_entry_points():
 
 
 def main():
+    abi = (adb("shell", "getprop", "ro.product.cpu.abi").stdout or "").strip()
+    label = os.environ.get("RUN_LABEL", "")
+    record("0 scope", "COULD NOT TEST",
+           "device ABI %s, APK %s. This x86_64 build omits libffmpegJNI (media3 loads it lazily, nothing "
+           "loads it at startup), so ffmpeg-decoded formats and the DSD/USB exclusive paths were not "
+           "exercised. The eight test tracks are MP3, which the platform decoder handles, so every "
+           "playback assertion below is on a format this device can decode." % (abi or "unknown", label or "unknown"),
+           None)
     steps = [step1_library, step2_play_five, step3_start_dj, step4_controls, step5_stop_start, step6_next_set, step7_entry_points]
     for fn in steps:
         try:
@@ -534,7 +542,11 @@ def main():
     adb("logcat", "-d", "-v", "time", timeout=120)
     with open(os.path.join(OUT, "logcat.txt"), "w") as f:
         f.write(adb("logcat", "-d", "-v", "time", timeout=180).stdout or "")
-    lines = ["# Spool DJ end-to-end", "", "| step | result | evidence |", "|---|---|---|"]
+    lines = ["# Spool DJ end-to-end", "",
+             "APK: %s  " % (os.environ.get("RUN_LABEL", "unknown")),
+             "Device: %s %s" % ((adb("shell", "getprop", "ro.product.cpu.abi").stdout or "").strip(),
+                                (adb("shell", "getprop", "ro.build.version.release").stdout or "").strip()),
+             "", "| step | result | evidence |", "|---|---|---|"]
     for r in RESULTS:
         lines.append("| %s | %s | %s |" % (r["step"], r["status"], r["evidence"].replace("|", "/")))
     lines.append("")

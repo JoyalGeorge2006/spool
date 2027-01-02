@@ -1,7 +1,9 @@
 name: DJ end-to-end (macOS arm64 emulator)
 
-# Runs the Spool DJ on a real Android emulator with the arm64-v8a system image,
-# which is the only emulator that can load the app's arm64-only native libraries.
+# Runs the Spool DJ on a real Android emulator (x86_64, KVM) against the x86_64
+# build. That build carries 13 of the 14 native libraries; only libffmpegJNI is
+# missing, and media3 loads it lazily, so MP3 (platform decoder) plays while
+# ffmpeg-only formats are out of scope here and are reported as COULD NOT TEST.
 # Fails loudly: every step asserts its own outcome, and the harness exits 1 if
 # any check FAILed, so a green run means the checks actually happened.
 
@@ -32,7 +34,7 @@ permissions:
 
 jobs:
   dj-e2e:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       ARTIFACTS: /tmp/dj-artifacts
@@ -63,25 +65,40 @@ jobs:
         run: |
           set -euo pipefail
           uname -a
-          echo "cores: $(sysctl -n hw.ncpu)"
+          echo "cores: $(nproc)"
+          free -m
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME" | head
+          ls /dev/kvm || echo "NO /dev/kvm"
 
-      - name: Install emulator, platform-tools and the arm64 system image
+      - name: Enable KVM and install ffmpeg
+        run: |
+          set -euo pipefail
+          # the runner image already carries the emulator's runtime libraries; only
+          # ffmpeg and jq are needed on top of it
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg unzip jq
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || { echo "KVM NOT AVAILABLE - the emulator cannot run here"; exit 1; }
+
+      - name: Install emulator, platform-tools and the x86_64 system image
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "emulator" "system-images;android-33;google_apis;arm64-v8a" > /tmp/sdkmanager.log 2>&1 || { tail -40 /tmp/sdkmanager.log; exit 1; }
+          sdkmanager "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64" > /tmp/sdkmanager.log 2>&1 || { tail -40 /tmp/sdkmanager.log; exit 1; }
           test -x "$ANDROID_HOME/emulator/emulator"
-          test -d "$ANDROID_HOME/system-images/android-33/google_apis/arm64-v8a"
+          test -d "$ANDROID_HOME/system-images/android-33/google_apis/x86_64"
           adb version
 
       - name: Create the AVD
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          echo no | avdmanager create avd -n dj -k "system-images;android-33;google_apis;arm64-v8a" -d pixel_5 --force
+          echo no | avdmanager create avd -n dj -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
           grep -E "abi.type|image.sysdir" "$HOME/.android/avd/dj.avd/config.ini"
 
       - name: Boot the emulator
@@ -89,7 +106,7 @@ jobs:
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           nohup emulator -avd dj -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-            -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
+            -accel on -no-snapshot -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
           adb start-server
           adb wait-for-device
           for i in $(seq 1 90); do
@@ -107,10 +124,10 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard || true
 
-      - name: Install ffmpeg
+      - name: Check ffmpeg
         run: |
           set -euo pipefail
-          command -v ffmpeg || brew install ffmpeg
+          command -v ffmpeg || { echo "ffmpeg missing"; exit 1; }
           ffmpeg -version | head -1
 
       - name: Generate the eight tagged tracks
@@ -141,11 +158,16 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSL -o /tmp/spool.apk "$APK_URL"
-          actual=$(shasum -a 256 /tmp/spool.apk | cut -d' ' -f1)
+          actual=$(sha256sum /tmp/spool.apk | cut -d' ' -f1)
           echo "expected $APK_SHA"
           echo "actual   $actual"
           test "$actual" = "$APK_SHA" || { echo "APK HASH MISMATCH"; exit 1; }
           ls -l /tmp/spool.apk
+          mkdir -p "$ARTIFACTS"
+          unzip -l /tmp/spool.apk | grep -E "lib/" | awk '{print $4}' > "$ARTIFACTS/apk-libs.txt"
+          echo "--- ABIs in the APK ---"; cat "$ARTIFACTS/apk-libs.txt"
+          grep -q "^lib/x86_64/" "$ARTIFACTS/apk-libs.txt" || { echo "NO x86_64 NATIVE LIBS IN THIS APK"; exit 1; }
+          if grep -q "libffmpegJNI.so" "$ARTIFACTS/apk-libs.txt"; then echo "libffmpegJNI: present"; else echo "libffmpegJNI: absent, ffmpeg-only formats are out of scope"; fi
 
       - name: Install the app and put the tracks in the library
         run: |

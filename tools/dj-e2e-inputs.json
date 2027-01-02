@@ -1,5 +1,5 @@
 {
-  "apk_url": "https://github.com/JoyalGeorge2006/spool/releases/download/dj-dev-53273154933/Spool-DJ-test-arm64.apk",
-  "apk_sha256": "d1b49e06b4ba661a9d8edd5f3d8253b708cf773c212ef304749a6c6f931d3d88",
-  "run_label": "53273154933"
+  "apk_url": "https://github.com/JoyalGeorge2006/spool/releases/download/dj-dev-53273154933/Spool-DJ-test-x86_64-emulator-only.apk",
+  "apk_sha256": "02168d8d02b3b7afecd003f05bedc0ccb7b168db6678ad07b3dc83cbdb0f3312",
+  "run_label": "53273154933-x86_64"
 }
