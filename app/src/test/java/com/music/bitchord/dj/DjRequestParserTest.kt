@@ -50,7 +50,10 @@ class DjRequestParserTest {
     @Test
     fun `a genre said no to is left out`() {
         val r = DjRequestParser.parse("malayalam songs no bollywood", pool)
-        assertTrue("Bollywood" in r.excludeGenres)
+        // The exclusion list holds normalised keys by design: DjTrack.genreKey lower-cases the genre
+        // once, and exclusionsIn() builds its list from that same key, so "Bollywood" here would be
+        // asserting a display form against a normalised key.
+        assertTrue("bollywood" in r.excludeGenres)
         assertTrue(r.genre != "Bollywood")
     }
 
